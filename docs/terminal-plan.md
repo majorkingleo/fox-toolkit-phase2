@@ -2030,6 +2030,18 @@ Bugs and gaps found in review:
   Windows. The new `scripts/gate-wayland-foxterm.sh` covers the tab and window
   lifetime on headless sway; see "Fix result (B1, B2)" below.
 
+- **B7 Output that overflows the grid blanks the window and stops following.
+  FIXED.** With `ls -al` in a directory of a few dozen entries the grid went
+  empty. `onPaint()` placed row `r` at `contentY + padding + (r-firstVisibleRow)
+  * cellh`, which is one `firstVisibleRow*cellh` too high, so as soon as the
+  view was scrolled every row landed above the window and nothing was painted.
+  The view also stopped following: `contentheight` and the position were only
+  set in `layout()`, and on Wayland a window is laid out on a configure event
+  only, so the grid froze at the size the last configure produced. The scroll bar
+  re-ranging inside `placeScrollBars()` moves the contents through
+  `SEL_CHANGED`, which cleared `follow` mid-update, and the wheel and
+  Shift+PageUp/Down cleared `follow` unconditionally, so returning to the end
+  never resumed following. See "Fix result (B7)" below.
 - **B6 Detaching the last tab, then right-clicking, crashes. FIXED.** `Detach
   Tab` was enabled with a single tab, so `detachTab()` moved the session into a
   new window and deleted the old one. The moved `FXTerminal` kept reporting to
@@ -2725,6 +2737,55 @@ plus `gate-wayland-menu`, `gate-wayland-tooltip`, `gate-wayland-prefs`,
 `terminalmodel` and `pty`. Not verified: the X11 and Win32 runtime for the theme
 switch (the library change is backend neutral; the Win32 target is
 cross-compiled, see the N2 result).
+
+### Fix result (B7)
+
+Reported as "typing `ls -al` and pressing Enter clears the console". Two
+independent defects plus two smaller ones made a scrolled terminal look empty:
+
+1. **The paint offset.** Row `r` is an absolute content row (scrollback rows
+   first), so it belongs at `contentY + padding + r*cellh`. The old
+   `(r-firstVisibleRow)` term cancelled the rows the view was scrolled down by:
+   with `firstVisibleRow` at 4074 of 4279 rows every row was drawn 73 000 pixels
+   above the window. With `firstVisibleRow` 0 (an unscrolled grid) the term is
+   zero, which is why only scrolled output was blank.
+2. **The follow position.** `updateContentSize()` is new: it recomputes the
+   content height from the scrollback and screen rows after output arrives
+   (`onRead()`, `feed()`) and, while output is followed, puts the view back at
+   the end. It replaces the assumption that `layout()` runs after a read. On
+   Wayland it does not - a window is laid out on a configure event only - so the
+   grid froze at the size of the last configure and stopped following after the
+   first screenful.
+3. **`placeScrollBars()` clobbers the position.** Re-ranging a scroll bar fires
+   `SEL_CHANGED` when the position is clamped, which lands in
+   `onVScrollerChanged()` -> `setPosition()` -> `moveContents()` and recomputes
+   `follow`/`pos_y` in the middle of an update. `updateContentSize()` and
+   `layout()` now remember the follow intent, re-range, and re-anchor with
+   `moveContents()` afterwards.
+4. **The wheel and Shift+PageUp/Down cleared `follow` unconditionally.**
+   `moveContents()` already keeps `follow` in step with the position, so the
+   extra assignment is gone: scrolling back to the end resumes following, which
+   is what every other terminal does.
+
+Gate: `scripts/gate-wayland-foxterm-scroll.sh`, five phases on headless sway.
+The child prints 120 rows on a red background and 120 on a green one, so a frame
+says which part of the output is on screen without OCR:
+
+1. after the output the grid shows the end of the green block and no red row -
+   the view follows and paints what it claims to paint;
+2. four pages of Shift+PageUp reach the red block;
+3. Shift+PageDown returns to the green end;
+4. while scrolled up, a typed line leaves the frame unchanged (14 differing
+   pixels: the half-visible cursor block), so new output does not move the view;
+5. back at the end, the next typed line appears (855 differing pixels), so
+   following resumed.
+
+Result: the gate passes, and the terminal gates still pass on the same build:
+`gate-wayland-foxterm`, `-metrics`, `-chrome`, `-context`, `-encoding`,
+`-theme`, plus `terminalmodel` and `pty`. Not verified: the X11 and Win32
+runtime for scrolling (the change is backend neutral; the Win32 target is
+cross-compiled).
+
 
 ## 14. Tests and verification
 
