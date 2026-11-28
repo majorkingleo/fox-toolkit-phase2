@@ -32,6 +32,8 @@ document are closed unless a build or test proves one of them impossible.
 | R19 | Right-click context menu in the terminal view: Copy, Paste, Select All, Find, Clear Scrollback, Reset Terminal, Character Encoding submenu, New Tab, Detach Tab, Close Tab. A right-click context menu on a tab offers Duplicate, Rename, Detach, Close, Close Others. When mouse reporting is active, Shift+right-click opens the menu. Items that cannot act are disabled, not hidden. |
 | R20 | The character encoding of each session is selectable at run time, not only in the profile. Switching between UTF-8 and Latin-1 takes one menu choice and applies to output decoding, keyboard/paste encoding and cell width. It does not restart the child or clear the screen. The set includes at least UTF-8, ISO-8859-1 (Latin-1), ISO-8859-2, ISO-8859-15, Windows-1250, Windows-1251, Windows-1252, KOI8-R, CP437 and CP850. A profile sets the default encoding. The `LANG`/`LC_ALL` value given to the child follows the profile, not the live choice. |
 | R21 | The hamburger menu offers the built-in theme presets (FOX default, FOX dark, FOX Breeze Light, FOX Breeze Dark, FOX Breeze Dark Layan, FOX BonaFides Dark) as chartdemo does: one radio entry per preset, the check follows the theme in use, choosing an entry applies it to every window at once and reports it in the status line, and the choice is remembered in the registry across a restart. |
+| R22 | Session log. Every session writes a text transcript of what scrolled through the primary screen, with a timestamp per line, to a compressed log on disk. Output of full-screen programs on the alternate screen (`vi`, `less`, `htop`) is not logged; only a marker with the time span is. The log of one session is bounded to 1 MiB compressed by default (oldest content is dropped first) and the latest 20 sessions are kept by default. Both limits, and logging itself, are settings. A profile or a single tab can turn logging off. |
+| R23 | Session history viewer. The user can list the latest sessions (running and finished), open one, scroll through its whole content beyond the in-memory scrollback, show timestamps, jump to a time of day ("what happened at 14:00 yesterday"), search, copy and export the text, and delete sessions. A running session can be opened too and follows new output. |
 
 ## 2. Decisions
 
@@ -54,6 +56,16 @@ document are closed unless a build or test proves one of them impossible.
   Wayland. The tab strip keeps the compact Windows Terminal proportions; its
   colouring and its buttons are the accepted style of the current tree, see the
   closed visual plan in section 13.
+- **The session log is a transcript, not a recording.** It stores the lines
+  that leave the primary screen (what would sit in the scrollback), as logical
+  lines with a timestamp, not the raw PTY bytes. Replaying escape sequences
+  would reproduce `vi` garbage and cannot be searched or cut by time. The cost
+  is that screen redraw animations are not reproducible; that is intended.
+  Details in section 11.4.
+- **The log is compressed in independent blocks.** Blocks make the size limit
+  cheap (delete the oldest file), make a crash lose at most the last block, and
+  let the viewer find a time of day from block headers without inflating the
+  whole session.
 - **One process per tab.** A tab owns one shell and one PTY. Split panes,
   sessions attached to an external server and cross-process tab transfer are
   out of scope.
@@ -200,6 +212,9 @@ Library:
 | `fox2/lib/fxpty_win32.cpp` | ConPTY, process creation and reader/writer thread implementation. |
 | `fox2/include/FXWindow.h` | Public whole-window opacity API for `window` mode. |
 | `fox2/lib/FXWindow_x11.cpp`, `FXWindow_win32.cpp`, `FXWindow_wayland.cpp` | Platform implementations of whole-window opacity; X11 property, Win32 layered alpha, Wayland premultiplied surface alpha. |
+| `fox2/include/FXTerminalLog.h`, `fox2/lib/FXTerminalLog.cpp` | Public session log API: `FXTerminalLogWriter`, `FXTerminalLogStore` (list, prune, delete) and `FXTerminalLogReader` (blocks, time seek). Display independent. |
+| `fox2/lib/fxterminallogformat.h/.cpp` | Private on-disk format: segment and block headers, record encoding, CRC check, varints. |
+| `fox2/lib/fxdeflate.h/.cpp` | Private deflate/inflate wrapper over zlib (`HAVE_ZLIB_H`); without zlib it stores blocks uncompressed. |
 | `fox2/lib/fxwayland.cpp` | Per-surface opacity applied to the finished ARGB frame. |
 | `fox2/lib/fxraster.h`, `FXRaster.cpp` | Alpha-preserving fill, blending, image blit; current opaque behavior stays byte-identical. |
 | `fox2/lib/FXVisual_x11.cpp` | ARGB visual capability for X11 `background` mode. |
@@ -214,6 +229,7 @@ Application:
 | `fox2/apps/foxterm/TerminalTab.h/.cpp` | Tab state: profile, title, view, running/exit state, bell. No widgets are owned here beyond the view. |
 | `fox2/apps/foxterm/Profiles.h/.cpp` | Profile and color-scheme model, defaults, discovery, registry load/save. |
 | `fox2/apps/foxterm/PreferencesDialog.h/.cpp` | Minimal settings dialog for profiles and appearance. |
+| `fox2/apps/foxterm/HistoryDialog.h/.cpp` | Session history viewer: session list, log view, time jump, find, export, delete. |
 | `fox2/apps/foxterm/CMakeLists.txt` | CMake target. |
 | `fox2/apps/foxterm/Makefile.am` | Autotools target. |
 | `fox2/apps/foxterm/foxterm.1` | Manual page. |
@@ -224,6 +240,7 @@ Tests and documentation:
 | --- | --- |
 | `fox2/tests/terminalmodel.cpp` | Display-free model and parser tests. |
 | `fox2/tests/pty.cpp` | PTY smoke test that starts the test binary itself as the child. |
+| `fox2/tests/terminallog.cpp` | Display-free tests of the session log format, limits, time seek and the screen hooks. |
 | `docs/terminal.md` | User guide: keys, profiles, settings, limitations. |
 | `screenshots/tests/fox2/x11/foxterm-tabs.png` etc. | Acceptance screenshots. |
 
@@ -1071,6 +1088,7 @@ struct TerminalProfile {
   FXbool   altSendsEscape;
   FXbool   warnOnMultilinePaste;
   FXbool   copyOnSelect;
+  FXbool   logSessions;         // write a session log for tabs of this profile
   };
 
 struct TerminalColorScheme {
@@ -1118,6 +1136,10 @@ font0, size0, scrollback0, cursor0, confirm0, closeonexit0
 scheme, font, size, cursor, scrollback, confirmClose,
 warnOnMultilinePaste, copyOnSelect, transparencyMode, backgroundOpacity
 
+[SESSIONLOG]
+enabled, maxSessionKiB, keepSessions, maxTotalMiB, directory,
+showTimestamps, idleGapSeconds
+
 [SCHEMES]
 count
 name0..n, foreground0..n, background0..n, cursor0..n,
@@ -1134,6 +1156,10 @@ read with the matching `read*Entry` calls. Validate every loaded value:
 - `scrollback` is clamped to 0..100000.
 - `fontSize` is clamped to 6..72.
 - `cursor` is clamped to the three supported styles.
+- `maxSessionKiB` is clamped to 64..65536 (default 1024), `keepSessions` to
+  1..200 (default 20), `maxTotalMiB` to 1..4096 (default 64). `directory` empty
+  means the platform state directory; a directory that cannot be created or
+  written turns logging off for the process and says so in the status line.
 - `transparencyMode` is clamped to 0..2 and defaults to `off`.
 - `backgroundOpacity` is clamped to 0..100 and defaults to 100.
 - Color values that fail to parse fall back to the scheme default.
@@ -1148,6 +1174,10 @@ read with the matching `read*Entry` calls. Validate every loaded value:
   starting directory, terminal type, color scheme, font, font size, scrollback,
   cursor, close-on-exit, confirm-close, paste warning. Buttons: New, Duplicate,
   Delete, Set Default.
+- **Session log**: enable check box, per-session size limit (KiB/MiB spin),
+  number of sessions kept, total size limit, directory (empty is the default),
+  a read-only label with the current disk use and whether the log is
+  compressed, and the buttons Open History and Delete All History.
 - **Appearance**: color-scheme combo, font selector (`FXFontDialog`), font size,
   cursor style, scrollback, confirm-close, warn-on-multiline-paste,
   copy-on-select, transparency-mode combo (Off/Window/Background), a
@@ -1158,10 +1188,292 @@ read with the matching `read*Entry` calls. Validate every loaded value:
 Apply semantics:
 
 - Appearance changes apply live to every open terminal and tab bar.
+- Session log limits apply at once: lowering a limit prunes at the next
+  segment switch and on the next start, never while the dialog is open.
 - Profile changes apply to new tabs. Existing tabs keep their profile values
   until the profile is explicitly re-applied from the tab context menu.
 - Cancel discards changes; OK writes the registry immediately.
 - The dialog must be usable with the keyboard and must not depend on a mouse.
+
+### 11.4 Session log and history viewer (R22, R23)
+
+How it is achieved, in one paragraph: the screen reports every row that leaves
+the primary screen together with the time the row was written. A log object
+joins soft-wrapped rows into logical lines, queues them, and a writer thread
+packs them into blocks of about 64 KiB, deflates each block and appends it to a
+segment file in a per-session directory. When the files of a session exceed the
+limit, the oldest segment file is deleted. The viewer lists the session
+directories, reads the blocks it needs, and finds a time of day by reading only
+the small block headers.
+
+#### 11.4.1 What is logged
+
+| Content | Logged? |
+| --- | --- |
+| Rows that scroll off the top of the primary screen (the same rows that enter the in-memory scrollback) | Yes, as logical lines with a timestamp. |
+| Rows still on the primary screen when the session ends, the tab closes, the screen is erased (`ESC [ 2 J`, `ESC [ 3 J`) or the terminal is reset (RIS) | Yes, committed at that moment, trailing blank rows dropped. |
+| Everything drawn on the alternate screen (`vi`, `less`, `htop`, `tmux`, `man`) | No. The log gets two event records, `ALT_ENTER` and `ALT_EXIT`, with their times and the window title at entry, so the viewer shows `[full-screen program 14:03:02 - 14:09:40, title "vim main.c"]`. |
+| Programs that redraw lines in place on the primary screen (progress bars, `\r` updates, line editing by the shell) | Only the final state of each row, because the row is logged when it scrolls off, not when it is written. |
+| Typed input | Not as such. What the shell echoes is on the screen and so in the log; a password that is not echoed is not logged. |
+| Colors and attributes | Not in version 1 (decided: plain text first). The format has a flags field so a later version can add them. |
+| Title changes (OSC 0/2), working directory changes (OSC 7), exit code | Yes, as small event records; the viewer uses them as navigation marks. |
+| Resize | One event record with the new size. Reflow does not matter because lines are logical. |
+
+#### 11.4.2 Capture point
+
+- `FXTerminalRow` gains `FXTime stamp`. `FXTerminalScreen::setClock(FXTime)`
+  is called by `FXTerminal` once per parse turn with the time the PTY bytes were
+  read. A blank row takes the clock value on its first write. A row that scrolls
+  off therefore carries the time its content was produced, not the time it
+  scrolled off (a prompt that stays on the screen for ten minutes keeps its own
+  time). The screen never reads a clock itself, so `terminalmodel` stays
+  deterministic.
+- `FXTerminalScreen` gets a private sink interface:
+
+  ```cpp
+  struct FXTerminalHistorySink {
+    virtual void rowCommitted(const FXTerminalRow& row)=0;   // left the primary screen
+    virtual void screenFlushed()=0;                          // erase-all, RIS, exit: commit the visible rows first
+    virtual void alternateScreen(FXbool on)=0;               // ALT_ENTER / ALT_EXIT
+    virtual void eventTitle(const FXString& title)=0;
+    virtual void eventDirectory(const FXString& dir)=0;
+    virtual ~FXTerminalHistorySink(){}
+    };
+  ```
+
+  `dumpRowToHistory()` calls the sink before it checks `scrollcap`, so a session
+  with scrollback 0 still logs. The sink is not called for rows on the
+  alternate screen.
+- The log joins rows with `wrapped` set into one logical line (the timestamp of
+  the first row), trims trailing blanks, converts cells to UTF-8 and drops the
+  continuation cells of wide characters. A logical line is capped at 64 KiB;
+  longer lines are split and the split is marked.
+- Control characters never reach the log: cells hold only printable text, and
+  titles and directories are already sanitized (section 15).
+
+#### 11.4.3 Storage format
+
+Location: `FXSystem::getStateDirectory()` (new library function, so the
+application stays free of platform conditionals) plus `FoxTerm/sessions/`.
+Linux: `$XDG_STATE_HOME` or `~/.local/state`. Windows: `%LOCALAPPDATA%`. The
+`[SESSIONLOG] directory` setting overrides it.
+
+```
+sessions/
+  20261128T130613Z-a3f9/        one directory per session, UTC start time + 4 hex
+    session.meta                text, key=value, rewritten atomically
+    0001.seg                    segment files in order
+    0002.seg
+```
+
+`session.meta` holds `version`, `id`, `start` (ms since the Unix epoch, UTC),
+`end` (absent while running or after a crash), `exit` (child status), `profile`,
+`shell`, `cwd`, `term`, `encoding`, `columns`, `rows`, `title` (last), `host`,
+`dropped` (bytes of old content deleted for the size limit) and `truncated`
+(first retained timestamp). It is written at start, at every segment switch and
+at the end, with write-to-temp plus rename, so a reader never sees a torn file.
+
+Segment file:
+
+```
+header   "FXTL" u16 version  u16 flags  u32 sequence  i64 firstMs        (20 bytes)
+block*   "BLK1" u8 method  u8 reserved  u16 reserved
+         u32 storedLength  u32 rawLength  u32 crc32(raw)
+         i64 firstMs  i64 lastMs  u32 recordCount
+         storedLength bytes of payload
+```
+
+- `method` is 1 for deflate and 0 for stored. A block is written stored when
+  zlib is missing, so the format never depends on one library. A later version
+  can add a method for zstd without changing the layout.
+- All integers are little endian. `crc32` uses `CRC32` from `fxcrc.h`.
+- Every block is independent. A reader can skip a block by its `storedLength`,
+  and a truncated last block (crash, full disk) is detected by length or CRC and
+  ignored; the earlier blocks stay readable.
+- Records inside the raw payload: `u8 kind`, varint `delta` (ms since the
+  previous record, first record relative to `firstMs`), varint `length`, then
+  `length` bytes of UTF-8. Kinds: `0` line, `1` line continued (split of an
+  over-long line), `2` alternate screen entered (text = title), `3` alternate
+  screen left, `4` title, `5` directory, `6` resize (`"COLSxROWS"`), `7` gap
+  (text = number of lines not logged, see 11.4.5), `8` end (text = exit status),
+  `9` logging paused or resumed (text = `off` or `on`).
+- The format is documented in `docs/terminal.md` so other tools can read it.
+
+#### 11.4.4 Size limits and retention
+
+Decided: the limit applies to each session on its own, not to all sessions
+together. With the defaults the latest 20 sessions can use up to 20 MiB, and the
+total guard below caps the sum.
+
+- **Per session, default 1 MiB compressed** (`maxSessionKiB`, 64 KiB to 64 MiB).
+  Terminal text deflates about 8:1 to 15:1, so 1 MiB holds roughly 100,000 to
+  200,000 lines of 80 columns. A segment is closed when its stored size reaches
+  one eighth of the limit (128 KiB by default), and the next one is started.
+  After a switch, while the sum of the segment sizes exceeds the limit, the
+  oldest segment file is deleted. No file is rewritten and a crash cannot leave
+  a half-compacted log. The retained history is between 87.5 % and 100 % of the
+  limit, and `session.meta` records the time of the first retained line.
+- **Number of sessions, default 20** (`keepSessions`). When a session starts or
+  ends, directories beyond the newest `keepSessions` are deleted, oldest first.
+- **Total size, default 64 MiB** (`maxTotalMiB`) as a second guard, because the
+  per-session limit can be raised. The oldest sessions go first.
+- Only finished sessions are pruned: the process never deletes a session it has
+  open, and a session without `end` that was last written less than 7 days ago
+  is kept because another `foxterm` process may be running it.
+- Without zlib the blocks are stored uncompressed, the same limit is applied to
+  the stored size (so less history fits) and the settings page says so.
+- A write error (disk full, permission) stops logging for that session, adds a
+  `gap` record if it can, and shows one line in the status line. It never
+  blocks or ends the terminal.
+
+#### 11.4.5 Writer thread and flushing
+
+- The UI thread only converts committed rows to records and appends them to a
+  bounded queue (2 MiB). It never deflates and never touches the disk.
+- One writer thread per process (`FXThread`, the same pattern as the ConPTY
+  reader) takes records, packs a block when it holds 64 KiB of records or when
+  the oldest pending record is 5 s old, deflates it (level 6), appends it and
+  updates `session.meta` on a segment switch. All sessions of a process share
+  the thread.
+- If the queue is full (a runaway `cat` of a huge file), the UI thread drops
+  the new lines, counts them and queues a single `gap` record when space
+  returns. It never waits. The gap is visible in the viewer as
+  `[N lines not logged]`.
+- Flush points: block full, 5 s timer, tab close, session end, application
+  quit, `SEL_SIGNAL` termination and when the viewer opens the running session.
+  The final flush on exit commits the visible primary screen rows and writes
+  the `end` record, then joins the writer with a timeout (no unbounded wait).
+- The log of a running session on disk lags the screen by at most about 5 s; the
+  viewer states that and the visible screen of the tab is always current.
+
+#### 11.4.6 Library API
+
+`FXTerminalLog.h` is public so the application does not include private headers:
+
+```cpp
+struct FXTerminalLogOptions {
+  FXString directory;        // root of the sessions, empty means the default
+  FXlong   maxSessionBytes;  // per-session limit, stored bytes
+  FXint    keepSessions;
+  FXlong   maxTotalBytes;
+  FXbool   enabled;
+  };
+
+struct FXTerminalLogInfo {   // one row of the session list
+  FXString id;
+  FXTime   start;
+  FXTime   end;              // 0 while running or after a crash
+  FXTime   firstRetained;    // start of the content still on disk
+  FXString profile;
+  FXString title;
+  FXlong   storedBytes;
+  FXlong   lineCount;        // from block headers, not by inflating
+  FXint    exitStatus;       // -1 unknown
+  FXbool   running;          // open in this process
+  FXbool   truncated;
+  };
+
+class FXAPI FXTerminalLogStore {
+public:
+  static FXbool list(const FXTerminalLogOptions& o,std::vector<FXTerminalLogInfo>& out,FXint limit=20);
+  static void   prune(const FXTerminalLogOptions& o);
+  static FXbool remove(const FXTerminalLogOptions& o,const FXString& id);
+  static void   removeAll(const FXTerminalLogOptions& o);
+  };
+
+class FXAPI FXTerminalLogReader {          // one session, read-only
+public:
+  FXbool open(const FXTerminalLogOptions& o,const FXString& id);
+  FXint  blockCount() const;
+  FXTime blockFirst(FXint block) const;    // from headers only
+  FXTime blockLast(FXint block) const;
+  FXint  findBlock(FXTime t) const;        // binary search over block headers
+  FXbool readBlock(FXint block,std::vector<FXTerminalLogLine>& lines);   // inflate + CRC
+  };
+```
+
+`FXTerminal` has `setSessionLog(FXTerminalLogWriter*)`/`getSessionLogId()`.
+`FXTerminalLogWriter` is owned by the application (one per process) and given to
+every tab, so tabs detached into another window keep writing to the same
+session directory. Detach does not start a new session.
+
+#### 11.4.7 History viewer
+
+`HistoryDialog` is a non-modal `FXDialogBox` that opens from `Menu > Session
+History...` (`Ctrl+Shift+H`) and from the terminal view menu entry `Session
+History` (preselects the session of that tab). Layout, top to bottom:
+
+- **Toolbar**: Find field with Prev/Next, `Go to` field, `Timestamps` check,
+  `Save As...`, `Delete`, `Delete All`.
+- **Left, the latest sessions** (an `FXTable`, newest first, 20 by default):
+  Started (local date and time), Duration, Profile, Title, Lines, Size
+  (compressed) and a state column (`running`, `ended`, `crashed`, `truncated`).
+  Selecting a row loads the session. The running sessions of this process are
+  marked.
+- **Right, the content** (`FXConsole`, read only, selection and Copy work): the
+  log lines with an optional `HH:MM:SS` prefix. The viewer adds marks between
+  lines: a date and hour separator (`--- 2026-11-28 14:00 ---`) when the hour
+  changes, `[idle 12 min]` for a gap over `idleGapSeconds` (default 300),
+  `[full-screen program ...]` for alternate-screen spans and `[title ...]` for
+  title events. Marks are drawn from records, not stored text, and are not part
+  of an export unless asked.
+- **Status line**: session time range, lines shown, whether older content was
+  dropped (`older content removed, first line 13:41:07`) and the lag note for a
+  running session.
+
+Behavior:
+
+- The viewer loads blocks newest first through a chore (a few blocks per turn)
+  and keeps the scroll position at the end, like a terminal. Older blocks are
+  prepended while the user scrolls up, so a 1 MiB session opens at once. If
+  `FXConsole` cannot hold the decompressed text of a full session (about 10 to
+  15 MiB at the default limit), the viewer keeps a window of blocks around the
+  viewport instead; this is checked in Phase 13 with a 1 MiB log of real text.
+- `Go to` accepts `HH:MM`, `HH:MM:SS` and `YYYY-MM-DD HH:MM` (local time; a bare
+  time means the latest such time inside the session). It calls `findBlock()`,
+  loads that block and the neighbours, and scrolls to the first line at or after
+  the time. A time outside the session is reported, not clamped silently.
+- Find searches the whole session block by block on demand (in a chore, with a
+  progress count) and jumps between matches, also across blocks not yet shown.
+- The running session follows new output when the view is at the end. Opening
+  it asks the writer for a flush first.
+- `Save As...` writes UTF-8 text, with timestamps if the check box is on.
+- `Delete` removes the selected finished session after a confirmation. A running
+  session cannot be deleted. `Delete All` keeps running sessions.
+- Clear Scrollback, `ESC [ 3 J` and Reset Terminal never clear the log
+  (decided). The rows on screen are committed first, then cleared, so nothing a
+  user saw is lost to the log. The Clear Scrollback menu entry says
+  `Clear Scrollback (the session log is kept)` in its status message, and
+  History has its own Delete.
+
+#### 11.4.8 Control and command line
+
+- Master switch: `[SESSIONLOG] enabled` (default on) and `--no-session-log` /
+  `--session-log-dir DIR` on the command line (also for the tests and gates).
+- Per profile: `logSessions`. Per tab: the tab menu and the view menu get a
+  checked `Log This Session` entry; turning it off stops writing and adds a
+  `paused` record, and turning it on starts again in the same session. The
+  status line shows `Logging off` for a session that is not logged.
+- The tab title does not change.
+
+#### 11.4.9 Privacy and security
+
+- Session directories are created with mode `0700` and files with `0600` on
+  POSIX; on Windows the files inherit the user profile ACL and no extra
+  sharing is granted. The directory is never created in a world-writable place.
+- The log contains whatever the screen showed, including secrets that a program
+  printed. The default is on (decided), but it is one
+  setting away from off (global, profile, tab), the settings page states what is
+  stored, and `Delete All History` is one button.
+- The viewer treats the log as untrusted input: block lengths are checked
+  against the file size and a 16 MiB raw limit, a CRC mismatch drops the block,
+  record kinds and lengths are validated, and text is shown as plain text (no
+  escape sequence interpretation, control characters replaced by U+FFFD).
+- Session ids and file names come from the application, never from the child.
+  `remove()` accepts only ids that match the directory name pattern and never
+  follows a path component.
+- The writer thread is the only code that does file I/O for the log; the UI
+  thread never waits for it (section 15, no unbounded waits).
 
 ## 12. Build and registration
 
@@ -1613,6 +1925,46 @@ Acceptance:
   background and one whole-window opacity shot per supported backend.
 - No new compiler warnings in the new files under the project warning flags.
 
+### Phase 13: session log and history viewer (R22, R23)
+
+Independent of Phases 10 to 12; start after Phase 5 (tabs) and before the final
+hardening. Steps in order, each ending with a build and `terminallog`:
+
+1. `FXTerminalRow::stamp`, `setClock()` and `FXTerminalHistorySink` in the screen
+   model; `terminalmodel` cases for row commit, wrapped-line joining, erase-all
+   commit, RIS commit and no commit on the alternate screen.
+2. `fxdeflate`, `fxterminallogformat`, `FXTerminalLogWriter` with the writer
+   thread, segment switch, size pruning and `session.meta`; `terminallog` tests.
+3. `FXTerminalLogStore` and `FXTerminalLogReader`, `FXSystem::getStateDirectory()`.
+4. `FXTerminal`/`TerminalWindow` wiring: one writer per process, session start
+   and end, final flush on close and on `SEL_SIGNAL`, detach keeps the session.
+5. `HistoryDialog`, menu entries, `[SESSIONLOG]` settings and the Session log
+   page of the preferences dialog.
+6. Gate `scripts/gate-wayland-foxterm-history.sh`, `docs/terminal.md` section,
+   `foxterm.1`.
+
+Acceptance:
+
+- A shell session that prints 5,000 lines, then runs `vi` for a few seconds,
+  then prints more, leaves a log with all the shell lines, one alternate-screen
+  marker with the right time span and none of the `vi` screen content.
+- Every logged line has a timestamp within one parse turn of the time it was
+  printed. A line printed at a known time is found with `Go to` at that time.
+- A session that logs more than the limit stays at or under 1 MiB of stored
+  data (checked on disk), keeps the newest lines, drops whole segments only and
+  records the first retained time.
+- 25 sessions leave 20 directories; the running ones are never removed.
+- Killing the process (`SIGKILL`) in the middle of a block leaves a log that
+  opens, contains everything up to the last complete block and shows `crashed`.
+- A 1 MiB-per-session log opens in the viewer in under 1 s and scrolling to the
+  top loads older blocks without blocking the UI for more than 100 ms per turn.
+- With logging off (global, profile or tab) no file is created or written.
+- `cat` of a 200 MiB file leaves the UI responsive, the log within its limit
+  and a `gap` marker if the queue overflowed.
+- Without zlib the build passes, blocks are stored and the limit still holds.
+- No new warnings in the new files; the application keeps no platform
+  conditionals.
+
 ### Status review (Wayland build)
 
 Reviewed against the tree on the `foxterm` Wayland target
@@ -1756,6 +2108,19 @@ acceptance lists:
   legacy profile changes how the view decodes bytes and not what the shell
   believes its locale is; a run-time switch of a *multibyte* legacy encoding
   (Shift_JIS, GBK) is out of scope by the same decision.
+
+- **N3 Session log and history viewer. Not started.** New requests R22 and R23.
+  The design is section 11.4 and the steps are Phase 13. Summary: the screen
+  reports rows that leave the primary screen with their write time; a writer
+  thread packs logical lines into 64 KiB blocks, deflates them and appends them
+  to segment files of a per-session directory; the oldest segment is deleted
+  when the session exceeds 1 MiB (default), the latest 20 sessions are kept; the
+  alternate screen (`vi`) is logged as a marker only; a history dialog lists the
+  sessions, scrolls the whole content, shows timestamps and jumps to a time of
+  day by block headers. Decided: the 1 MiB limit is per session (20 sessions
+  can use up to 20 MiB, the 64 MiB total guard stays), Clear Scrollback and
+  `ESC [ 3 J` never clear the log, logging is on by default, and version 1 logs
+  plain text only. Open: the viewer capacity (11.4.7), measured in Phase 13.
 
 ### Visual plan: reaching the Windows Terminal / Konsole look
 
@@ -2012,7 +2377,7 @@ Acceptance for the visual goals, decided after the review:
   documentation (V7 through Step S8); they are not a reason to change the
   style.
 
-Next steps in order: B4 gate script, Phase 5 and 6 follow-ups, Phase 8
+Next steps in order: N3 (session log, Phase 13), B4 gate script, Phase 5 and 6 follow-ups, Phase 8
 follow-ups, Phase 9 color schemes, Phase 11, Phase 12. The visual work is
 closed: S1, S2 and S9 are done and gated, S3 to S7 are not planned any more.
 B1, B2, B6, N1 and N2 are done; see the fix results below.
@@ -2519,6 +2884,53 @@ Run the existing `hello`, `button`, `console`, `tabbook`, `process`,
 - Measure with a release build and record the results in `docs/terminal.md`.
 - Do not optimize before the correctness tests pass.
 
+### 14.8 Session log tests
+
+`fox2/tests/terminallog.cpp` (no display, no PTY):
+
+1. Round trip: write lines with known timestamps through the writer, read them
+   back with the reader; text, order and timestamps (ms) are identical,
+   including non-ASCII text and an empty line.
+2. Block layout: `blockFirst`/`blockLast` are monotonic; `findBlock(t)` returns
+   the block that holds `t` for the first, a middle and the last timestamp and
+   for a time between blocks; a time before the start returns block 0, after the
+   end returns the last.
+3. Corruption: flip one byte in a payload (CRC fails, block skipped, the others
+   readable); truncate the last block (ignored); truncate in a header; a block
+   length larger than the file; a raw length above 16 MiB (all rejected, no
+   crash, no over-allocation).
+4. Size limit: write 20 MiB of text through the writer with a 1 MiB limit; the
+   directory never exceeds the limit by more than one segment, the newest lines
+   are present, the oldest are gone, `truncated` and `firstRetained` are set.
+5. Retention: create 25 sessions, `prune()` keeps the newest 20; a running
+   session and a session without `end` newer than 7 days are never removed;
+   `maxTotalBytes` removes the oldest first.
+6. Overflow: a stalled writer plus a full queue produces one `gap` record with
+   the right count and never blocks the caller (time-bounded test).
+7. Screen hooks: the display-free screen with a sink: scroll off 100 rows (100
+   commits in order, with stamps), a wrapped row pair gives one logical line,
+   `ESC [ 2 J` and RIS commit the visible rows once, the alternate screen
+   commits nothing and sends `ALT_ENTER`/`ALT_EXIT`, a row keeps the stamp of
+   its first write after later edits and after scrolling.
+8. Stored fallback: build the format with method 0 and read it with the same
+   reader; a method 1 file is refused with a clear error when zlib is missing.
+9. Safety: a fuzz run feeds random bytes and mutated valid segments to the
+   reader under `-fsanitize=address,undefined`.
+10. Names: `remove()` rejects `..`, a path separator, an empty id and an id that
+    does not match the directory name pattern.
+
+UI gate `scripts/gate-wayland-foxterm-history.sh` (headless sway, a temporary
+state directory through `--session-log-dir`, a fixed clock through
+`FOX_TERMINAL_CLOCK` for repeatable timestamps):
+
+- print numbered lines, open `Ctrl+Shift+H`, assert the session row, the first
+  and last line in the view and the timestamp prefix (pixels or the dump);
+- `Go to` a time between two known prints and assert the first visible line;
+- run `vi` through the child, assert the marker line and that no `vi` text is
+  in the log files (`grep` on the inflated text through a small test tool);
+- quit and restart, assert the session is listed as `ended` and opens;
+- 25 starts leave 20 sessions; the disabled tab writes nothing.
+
 ## 15. Security and robustness
 
 The child process is untrusted. A terminal emulator is a parser for attacker
@@ -2551,12 +2963,22 @@ controlled bytes.
   screenshot, color key or wallpaper copy.
 - The parser must be safe with `-fsanitize=address,undefined` under the fuzz
   mode.
+- The session log follows section 11.4.9: private file modes, untrusted-input
+  reader with length, CRC and size checks, no escape interpretation in the
+  viewer, a log that never blocks the UI thread and that the user can turn off
+  or delete.
 
 ## 16. Risks and mitigations
 
 | Risk | Mitigation |
 | --- | --- |
 | ConPTY is missing on older Windows. | Detect the API, show a clear error, require Windows 10 1809+. Do not fall back to pipes. |
+| The log fills the disk or leaks secrets. | Hard per-session, count and total limits; private modes; off switch at three levels; Delete All; a write error stops logging, not the terminal. |
+| A huge output stream makes the log writer fall behind. | Bounded queue, never block the UI, `gap` record with the dropped count; the writer thread owns all compression and disk work. |
+| zlib is optional in the tree and may be missing on a target. | Stored blocks (method 0) behind the same format; the limit applies to stored bytes; the settings page says logs are not compressed. |
+| A crash loses the tail of the log. | Independent blocks, a 5 s flush timer and a final flush on exit and on `SEL_SIGNAL`; a truncated block is skipped on read. |
+| `FXConsole` may not hold a whole decompressed session. | The viewer loads blocks on demand and keeps a window; measured in Phase 13 before the choice is fixed. |
+| The scrollback and the log disagree (`Clear Scrollback`, `ESC [ 3 J`). | The log is a separate record and is not cleared by these; the confirmation text and `docs/terminal.md` say so, and History has its own Delete. |
 | Windows wait-handle limit with many tabs. | Cap 32 running sessions per process; fall back to a 16 ms poll timer when `addInput` fails. |
 | Wayland pointer grab makes drag-out unreliable. | Always provide the context menu and Ctrl+Shift+M; cancel drag on lost grab. Placement is compositor-controlled. |
 | macOS has no native FOX backend. | POSIX PTY code is portable; the application builds against X11/XQuartz. Do not claim Cocoa support. |
@@ -2582,6 +3004,10 @@ controlled bytes.
   performance results.
 - `fox2/apps/foxterm/foxterm.1`: short manual page, installed with the other
   application man pages.
+- `docs/terminal.md` also documents the session log: what is and is not logged,
+  the limits and their defaults, the storage location per platform, the file
+  format (so other tools can read it), the history viewer and the privacy
+  notes.
 - Update `README.md` only with the build target and a one-line description;
   keep the detailed material in `docs/terminal.md`.
 - Screenshots:
@@ -2598,6 +3024,10 @@ controlled bytes.
   - `screenshots/tests/fox2/win32/foxterm-transparent-window.png`
   - `screenshots/tests/fox2/win32/foxterm-transparent-bg.png` (only when the
     DWM capability gate passes; record the downgrade otherwise)
+  - `screenshots/tests/fox2/wayland/foxterm-history.png` (session list, log
+    view with timestamps and a `Go to` result)
+  - `screenshots/tests/fox2/x11/foxterm-history.png`
+  - `screenshots/tests/fox2/win32/foxterm-history.png`
 - Record the final build and test result in this plan under a short
   "Implementation result" section, as the other plans do.
 
@@ -2630,3 +3060,8 @@ The work is complete when:
     padded, and the remaining differences from Windows Terminal and Konsole are
     the documented ones. The visual plan is closed; no further visual adaptation
     is planned.
+13. The session log of section 11.4 works: transcript with timestamps, no
+    alternate-screen content, compressed, bounded to 1 MiB per session and 20
+    sessions by default, readable after a crash, and viewable, searchable and
+    jumpable by time in the history viewer; the limits, the off switch and
+    Delete All are present.
