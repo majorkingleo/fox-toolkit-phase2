@@ -480,7 +480,7 @@ FXTerminal::FXTerminal():FXScrollArea(),priv(nullptr){
 
 
 // Construct and initialize
-FXTerminal::FXTerminal(FXComposite *p,FXObject* tgt,FXSelector sel,FXuint opts,FXint x,FXint y,FXint w,FXint h,FXint pl,FXint pr,FXint pt,FXint pb):FXScrollArea(p,opts,x,y,w,h){
+FXTerminal::FXTerminal(FXComposite *p,FXObject* tgt,FXSelector sel,FXuint opts,FXint x,FXint y,FXint w,FXint h,FXint pl,FXint pr,FXint pt,FXint pb):FXScrollArea(p,opts|HSCROLLER_NEVER,x,y,w,h){
   priv=new FXTerminalPrivate();
 
   // Explicit margins replace the theme padding; otherwise every side gets the
@@ -595,16 +595,19 @@ void FXTerminal::moveContents(FXint x,FXint y){
 // row where that happened
 void FXTerminal::updateContentSize(){
   FXbool follow;
-  FXint height;
+  FXint newheight;
   if(!priv) return;
-  height=priv->margintop+priv->marginbottom+(priv->screen.getScrollbackCount()+priv->screen.getRows())*priv->cellh;
-  if(height==priv->contentheight) return;
+  newheight=priv->margintop+priv->marginbottom+(priv->screen.getScrollbackCount()+priv->screen.getRows())*priv->cellh;
+  if(newheight==priv->contentheight) return;
   follow=priv->follow;
-  priv->contentheight=height;
-  // placeScrollBars() moves the contents while it re-ranges the scroll bars, and
-  // that intermediate move clears follow; re-anchor afterwards like layout()
+  priv->contentheight=newheight;
+  // placeScrollBars() takes the size of the viewport, which is the widget size:
+  // the content height is not that.  The first version named its local
+  // `height`, which hid the member, and so passed the content height as the
+  // viewport: the scroll bar was hidden, the page was the whole content, and a
+  // view that was scrolled up jumped to the top whenever a row arrived
   placeScrollBars(width,height);
-  if(follow) moveContents(pos_x,-FXMAX(0,height-getVisibleHeight()));
+  if(follow) moveContents(pos_x,-FXMAX(0,newheight-getVisibleHeight()));
   }
 
 
@@ -616,14 +619,23 @@ void FXTerminal::layout(){
   FXint rows;
   FXint vw;
   FXint vh;
+  FXint nvw;
+  FXint nvh;
   if(!priv){ FXScrollArea::layout(); return; }
   // placeScrollBars() moves the contents while it re-ranges the scroll bars and
   // that intermediate move can clear follow; the intent is what counts here
   follow=priv->follow;
   updateMetrics(priv);
-  vw=FXMAX(1,width-priv->marginleft-priv->marginright);
-  vh=FXMAX(1,height-priv->margintop-priv->marginbottom);
-  for(pass=0; pass<3; pass++){
+
+  // Start from the area the view has now, scroll bar included: the grid is
+  // sized for the viewport that is left, and the screen is resized (and the
+  // child told, which sends SIGWINCH) only when that size has settled.  The
+  // first version started from the whole widget width every time, so a view
+  // with a scroll bar resized the screen wide, then narrow again on every
+  // layout; each pass reflowed the screen and moved the cursor
+  vw=FXMAX(1,getVisibleWidth()-priv->marginleft-priv->marginright);
+  vh=FXMAX(1,getVisibleHeight()-priv->margintop-priv->marginbottom);
+  for(pass=0; pass<4; pass++){
     columns=FXMAX(1,vw/FXMAX(1,priv->cellw));
     rows=FXMAX(1,vh/FXMAX(1,priv->cellh));
     if(columns!=priv->screen.getColumns() || rows!=priv->screen.getRows()){
@@ -633,8 +645,11 @@ void FXTerminal::layout(){
     priv->contentwidth=priv->marginleft+priv->marginright+columns*priv->cellw;
     priv->contentheight=priv->margintop+priv->marginbottom+(priv->screen.getScrollbackCount()+rows)*priv->cellh;
     placeScrollBars(width,height);
-    vw=FXMAX(1,getVisibleWidth()-priv->marginleft-priv->marginright);
-    vh=FXMAX(1,getVisibleHeight()-priv->margintop-priv->marginbottom);
+    nvw=FXMAX(1,getVisibleWidth()-priv->marginleft-priv->marginright);
+    nvh=FXMAX(1,getVisibleHeight()-priv->margintop-priv->marginbottom);
+    if(nvw==vw && nvh==vh) break;
+    vw=nvw;
+    vh=nvh;
     }
   if(follow) moveContents(0,-FXMAX(0,priv->contentheight-getVisibleHeight()));
   }

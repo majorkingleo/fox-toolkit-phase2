@@ -229,7 +229,8 @@ Application:
 | `fox2/apps/foxterm/TerminalTab.h/.cpp` | Tab state: profile, title, view, running/exit state, bell. No widgets are owned here beyond the view. |
 | `fox2/apps/foxterm/Profiles.h/.cpp` | Profile and color-scheme model, defaults, discovery, registry load/save. |
 | `fox2/apps/foxterm/PreferencesDialog.h/.cpp` | Minimal settings dialog for profiles and appearance. |
-| `fox2/apps/foxterm/HistoryDialog.h/.cpp` | Session history viewer: session list, log view, time jump, find, export, delete. |
+| `fox2/apps/foxterm/HistoryDialog.h/.cpp` | Session history viewer: session list (`FXTable`), time jump, find, export, delete. Follows `apps/stopwatch/HistoryWindow.cpp` (`FXDialogBox` shown with `show(PLACEMENT_OWNER)`, read-only `FXTable`). |
+| `fox2/apps/foxterm/HistoryView.h/.cpp` | Virtual-row read-only text view (`FXScrollArea`) that loads log blocks on demand; replaces `FXConsole` for the history (see 11.4.7). |
 | `fox2/apps/foxterm/CMakeLists.txt` | CMake target. |
 | `fox2/apps/foxterm/Makefile.am` | Autotools target. |
 | `fox2/apps/foxterm/foxterm.1` | Manual page. |
@@ -1253,8 +1254,10 @@ the small block headers.
 
 #### 11.4.3 Storage format
 
-Location: `FXSystem::getStateDirectory()` (new library function, so the
-application stays free of platform conditionals) plus `FoxTerm/sessions/`.
+Location: `FXSystem::getStateDirectory()` plus `FoxTerm/sessions/`. The
+function does not exist yet (checked: only `FXRegistry` knows the XDG config and
+`%LOCALAPPDATA%` rules), so it is a new library function; that keeps the
+application free of platform conditionals.
 Linux: `$XDG_STATE_HOME` or `~/.local/state`. Windows: `%LOCALAPPDATA%`. The
 `[SESSIONLOG] directory` setting overrides it.
 
@@ -1271,7 +1274,9 @@ sessions/
 `shell`, `cwd`, `term`, `encoding`, `columns`, `rows`, `title` (last), `host`,
 `dropped` (bytes of old content deleted for the size limit) and `truncated`
 (first retained timestamp). It is written at start, at every segment switch and
-at the end, with write-to-temp plus rename, so a reader never sees a torn file.
+at the end, with write-to-temp plus `FXFile::move(temp,final,true)`, which is a
+rename on POSIX and the same call `FXRegistry` already uses for its own atomic
+save, so a reader never sees a torn file.
 
 Segment file:
 
@@ -1279,7 +1284,7 @@ Segment file:
 header   "FXTL" u16 version  u16 flags  u32 sequence  i64 firstMs        (20 bytes)
 block*   "BLK1" u8 method  u8 reserved  u16 reserved
          u32 storedLength  u32 rawLength  u32 crc32(raw)
-         i64 firstMs  i64 lastMs  u32 recordCount
+         i64 firstMs  i64 lastMs  u32 recordCount  u32 rowCount
          storedLength bytes of payload
 ```
 
@@ -1287,6 +1292,10 @@ block*   "BLK1" u8 method  u8 reserved  u16 reserved
   zlib is missing, so the format never depends on one library. A later version
   can add a method for zstd without changing the layout.
 - All integers are little endian. `crc32` uses `CRC32` from `fxcrc.h`.
+- `rowCount` is the number of display rows of the block (records of kind 0, 1,
+  2, 3, 7, 8, 9). The viewer adds the `rowCount` of the block headers to get the
+  exact total height and the first row of every block without inflating
+  anything. Kinds 4, 5 and 6 are metadata and are not rows.
 - Every block is independent. A reader can skip a block by its `storedLength`,
   and a truncated last block (crash, full disk) is detected by length or CRC and
   ignored; the earlier blocks stay readable.
@@ -1330,8 +1339,9 @@ total guard below caps the sum.
 
 - The UI thread only converts committed rows to records and appends them to a
   bounded queue (2 MiB). It never deflates and never touches the disk.
-- One writer thread per process (`FXThread`, the same pattern as the ConPTY
-  reader) takes records, packs a block when it holds 64 KiB of records or when
+- One writer thread per process (`FXThread`, `start()`/`FXRunnable`, the same
+  pattern as the ConPTY reader; timestamps come from `FXThread::time()`, which
+  is `FXTime` nanoseconds, stored as milliseconds) takes records, packs a block when it holds 64 KiB of records or when
   the oldest pending record is 5 s old, deflates it (level 6), appends it and
   updates `session.meta` on a segment switch. All sessions of a process share
   the thread.
@@ -1342,7 +1352,10 @@ total guard below caps the sum.
 - Flush points: block full, 5 s timer, tab close, session end, application
   quit, `SEL_SIGNAL` termination and when the viewer opens the running session.
   The final flush on exit commits the visible primary screen rows and writes
-  the `end` record, then joins the writer with a timeout (no unbounded wait).
+  the `end` record, then waits for the writer with a timeout. `FXThread::join()`
+  has no timeout, so the writer signals an `FXSemaphore` when it is done and the
+  UI waits with `FXSemaphore::wait(FXTime nsec)` (2 s); on a timeout the thread is
+  detached and the process exits anyway.
 - The log of a running session on disk lags the screen by at most about 5 s; the
   viewer states that and the visible screen of the tab is always current.
 
@@ -1367,7 +1380,7 @@ struct FXTerminalLogInfo {   // one row of the session list
   FXString profile;
   FXString title;
   FXlong   storedBytes;
-  FXlong   lineCount;        // from block headers, not by inflating
+  FXlong   rowCount;         // sum of the block headers, not by inflating
   FXint    exitStatus;       // -1 unknown
   FXbool   running;          // open in this process
   FXbool   truncated;
@@ -1387,7 +1400,10 @@ public:
   FXint  blockCount() const;
   FXTime blockFirst(FXint block) const;    // from headers only
   FXTime blockLast(FXint block) const;
+  FXint  blockRows(FXint block) const;     // rowCount of the block header
+  FXlong blockFirstRow(FXint block) const; // total rows before this block
   FXint  findBlock(FXTime t) const;        // binary search over block headers
+  FXint  findBlockOfRow(FXlong row) const; // binary search over blockFirstRow
   FXbool readBlock(FXint block,std::vector<FXTerminalLogLine>& lines);   // inflate + CRC
   };
 ```
@@ -1406,35 +1422,57 @@ History` (preselects the session of that tab). Layout, top to bottom:
 - **Toolbar**: Find field with Prev/Next, `Go to` field, `Timestamps` check,
   `Save As...`, `Delete`, `Delete All`.
 - **Left, the latest sessions** (an `FXTable`, newest first, 20 by default):
-  Started (local date and time), Duration, Profile, Title, Lines, Size
+  Started (local date and time), Duration, Profile, Title, Rows, Size
   (compressed) and a state column (`running`, `ended`, `crashed`, `truncated`).
   Selecting a row loads the session. The running sessions of this process are
   marked.
-- **Right, the content** (`FXConsole`, read only, selection and Copy work): the
-  log lines with an optional `HH:MM:SS` prefix. The viewer adds marks between
-  lines: a date and hour separator (`--- 2026-11-28 14:00 ---`) when the hour
-  changes, `[idle 12 min]` for a gap over `idleGapSeconds` (default 300),
-  `[full-screen program ...]` for alternate-screen spans and `[title ...]` for
-  title events. Marks are drawn from records, not stored text, and are not part
-  of an export unless asked.
+- **Right, the content** (`HistoryView`, read only, selection and Copy work):
+  one row per log row, unwrapped with a horizontal scroll bar, with an optional
+  `HH:MM:SS` gutter. The view adds marks as decoration of the row they precede,
+  not as extra rows, so the row index always equals the index in the file: a
+  thin rule and the date in the gutter when the hour changes, `idle 12 min`
+  in the gutter for a gap over `idleGapSeconds` (default 300). Alternate-screen
+  entry and exit are rows of their own (`[full-screen program: vim main.c]`,
+  `[full-screen program ended after 6m38s]`), as are `gap`, `paused` and `end`
+  records. Title, directory and resize events are listed in the status line for
+  the row at the top and are not rows. Marks are drawn from records, are not
+  stored text and are not part of an export unless asked.
 - **Status line**: session time range, lines shown, whether older content was
   dropped (`older content removed, first line 13:41:07`) and the lag note for a
   running session.
 
+Why not `FXConsole` (checked in `fox2/lib/FXConsole.cpp` through the FOX source
+oracle): `FXConsole` is a ring of `FXString` lines with a fixed capacity
+(default 10,000; `setHistoryLines()` reallocates and `clear()` walks the whole
+capacity), it keeps a style string of the same length as every line (twice the
+memory), it has no way to prepend older lines, and `rebuildRows()` walks every
+retained line and measures every character on each layout (also on every
+resize and every append). That is acceptable for 10,000 log lines and wrong
+for a 100,000 to 200,000 line session of 10 to 15 MiB, so the history uses its
+own virtual view. `FXConsole` stays the right widget for small logs and is not
+changed (R14).
+
 Behavior:
 
-- The viewer loads blocks newest first through a chore (a few blocks per turn)
-  and keeps the scroll position at the end, like a terminal. Older blocks are
-  prepended while the user scrolls up, so a 1 MiB session opens at once. If
-  `FXConsole` cannot hold the decompressed text of a full session (about 10 to
-  15 MiB at the default limit), the viewer keeps a window of blocks around the
-  viewport instead; this is checked in Phase 13 with a 1 MiB log of real text.
+- `HistoryView` is a virtual view. The total height is the sum of the
+  `rowCount` of the block headers times the row height, known as soon as the
+  headers are read (a 1 MiB session holds 10 to 15 MiB of text, so about 160 to
+  240 blocks of 64 KiB; reading that many 40-byte headers takes milliseconds). Only the blocks under the viewport are inflated
+  and kept in a small cache (8 blocks, least recently used), and painting reads
+  rows from the cache, so memory and time do not depend on the session size. The
+  view opens at the end, like a terminal, and scrolling anywhere loads the needed
+  block in a chore.
+- Selection is a pair (row, byte). Copy and Save As read the selected blocks
+  one at a time; a copy over more than 16 MiB of text is refused with a message.
 - `Go to` accepts `HH:MM`, `HH:MM:SS` and `YYYY-MM-DD HH:MM` (local time; a bare
   time means the latest such time inside the session). It calls `findBlock()`,
-  loads that block and the neighbours, and scrolls to the first line at or after
-  the time. A time outside the session is reported, not clamped silently.
-- Find searches the whole session block by block on demand (in a chore, with a
-  progress count) and jumps between matches, also across blocks not yet shown.
+  loads that block, finds the first row at or after the time inside it and
+  scrolls there (`blockFirstRow()` gives the row number). A time outside the
+  session is reported, not clamped silently.
+- Find searches the whole session block by block (in a chore, one block per
+  turn, with a progress count) and jumps between matches; it does not need the
+  blocks to be shown first, because the search inflates each block itself and
+  keeps only the match positions (row, byte).
 - The running session follows new output when the view is at the end. Opening
   it asks the writer for a flush first.
 - `Save As...` writes UTF-8 text, with timestamps if the check box is on.
@@ -1458,8 +1496,8 @@ Behavior:
 
 #### 11.4.9 Privacy and security
 
-- Session directories are created with mode `0700` and files with `0600` on
-  POSIX; on Windows the files inherit the user profile ACL and no extra
+- Session directories are created with `FXDir::create(path,FXIO::OwnerFull)`
+  and files with `FXIO::OwnerReadWrite` (0700 and 0600) on POSIX; on Windows the files inherit the user profile ACL and no extra
   sharing is granted. The directory is never created in a world-writable place.
 - The log contains whatever the screen showed, including secrets that a program
   printed. The default is on (decided), but it is one
@@ -1938,8 +1976,9 @@ hardening. Steps in order, each ending with a build and `terminallog`:
 3. `FXTerminalLogStore` and `FXTerminalLogReader`, `FXSystem::getStateDirectory()`.
 4. `FXTerminal`/`TerminalWindow` wiring: one writer per process, session start
    and end, final flush on close and on `SEL_SIGNAL`, detach keeps the session.
-5. `HistoryDialog`, menu entries, `[SESSIONLOG]` settings and the Session log
-   page of the preferences dialog.
+5. `HistoryView` (virtual rows, block cache, selection) first, with a test
+   program that opens a generated 1 MiB log; then `HistoryDialog`, menu entries,
+   `[SESSIONLOG]` settings and the Session log page of the preferences dialog.
 6. Gate `scripts/gate-wayland-foxterm-history.sh`, `docs/terminal.md` section,
    `foxterm.1`.
 
@@ -1956,8 +1995,10 @@ Acceptance:
 - 25 sessions leave 20 directories; the running ones are never removed.
 - Killing the process (`SIGKILL`) in the middle of a block leaves a log that
   opens, contains everything up to the last complete block and shows `crashed`.
-- A 1 MiB-per-session log opens in the viewer in under 1 s and scrolling to the
-  top loads older blocks without blocking the UI for more than 100 ms per turn.
+- A 1 MiB-per-session log (about 10 to 15 MiB of text) opens in the viewer in
+  under 1 s, the scroll bar covers the whole session at once, and scrolling or
+  `Go to` loads the needed block without blocking the UI for more than 100 ms
+  per turn. Memory use of the viewer stays below 16 MiB beyond the block cache.
 - With logging off (global, profile or tab) no file is created or written.
 - `cat` of a 200 MiB file leaves the UI responsive, the log within its limit
   and a `gap` marker if the queue overflowed.
@@ -2042,6 +2083,18 @@ Bugs and gaps found in review:
   `SEL_CHANGED`, which cleared `follow` mid-update, and the wheel and
   Shift+PageUp/Down cleared `follow` unconditionally, so returning to the end
   never resumed following. See "Fix result (B7)" below.
+- **B8 Output printed after an overflow lands on the wrong rows. FIXED.** After
+  `ls -al` filled the grid, `pwd` and its prompt were drawn near the top of the
+  window, over older output, and the stale rows under them did not change. The
+  screen model was right to start with and then went wrong: once the scroll bar
+  showed, every `layout()` sized the grid for the whole widget width (126
+  columns), then for the width left by the scroll bar (124), then for a
+  horizontal scroll bar that the 126 columns had just caused (32 rows), and
+  resized the screen and the PTY on each step. Each resize reflowed the primary
+  screen, and `reflowRows()` mapped the cursor through a flat offset that was
+  never reset at a line boundary, so the cursor ended on another row and column
+  (`32,2` became `13,107`) and the shell's next output was written there. See
+  "Fix result (B8)" below.
 - **B6 Detaching the last tab, then right-clicking, crashes. FIXED.** `Detach
   Tab` was enabled with a single tab, so `detachTab()` moved the session into a
   new window and deleted the old one. The moved `FXTerminal` kept reporting to
@@ -2132,7 +2185,10 @@ acceptance lists:
   day by block headers. Decided: the 1 MiB limit is per session (20 sessions
   can use up to 20 MiB, the 64 MiB total guard stays), Clear Scrollback and
   `ESC [ 3 J` never clear the log, logging is on by default, and version 1 logs
-  plain text only. Open: the viewer capacity (11.4.7), measured in Phase 13.
+  plain text only. Viewer decided after reading `FXConsole.cpp` through the FOX source oracle:
+  `FXConsole` is not used (linear layout, doubled memory, no prepend), the
+  history gets a virtual `HistoryView` (11.4.7). The numbers (about 10 to 15
+  MiB of text per 1 MiB log) are estimates until Phase 13 measures a real log.
 
 ### Visual plan: reaching the Windows Terminal / Konsole look
 
@@ -2738,6 +2794,50 @@ plus `gate-wayland-menu`, `gate-wayland-tooltip`, `gate-wayland-prefs`,
 switch (the library change is backend neutral; the Win32 target is
 cross-compiled, see the N2 result).
 
+### Fix result (B8)
+
+Four defects, found by tracing every `screen.resize()` of `ls -al /etc` and the
+`pwd` after it on headless sway (the trace showed `124x33 -> 126x33 -> 124x32 ->
+124x33` for each layout):
+
+1. **`layout()` resized the screen three times per call.** It started from the
+   widget width, so with a vertical scroll bar it always went wide, then narrow
+   again. It now starts from the viewport the view has (scroll bar included),
+   sizes the grid for it, and resizes the screen only when the size settled; a
+   layout of an unchanged view resizes nothing and sends no `SIGWINCH`.
+2. **A horizontal scroll bar appeared and went away.** The grid is as wide as
+   the viewport by construction, but the 126 columns of the first pass did not
+   fit once the vertical bar took its 15 px, which showed a horizontal bar and
+   cost a row. `FXTerminal` now sets `HSCROLLER_NEVER`; it wraps by columns and
+   has nothing to scroll sideways.
+3. **`reflowRows()` lost the cursor.** The cursor was mapped through a flat
+   offset accumulated over the whole screen instead of the offset inside its own
+   logical line, and a cursor past the text (after the prompt `$ `) slid back
+   onto the text. The cursor is now mapped when its logical line is complete, by
+   offset/width and offset%width, and keeps its distance past the last
+   character; blank space never adds rows. `terminalmodel` has a new
+   `testreflowcursor()` (prompt after growing and shrinking, three resizes in a
+   row, a cursor inside soft-wrapped text); it fails on the old code with the
+   cursor at `1,0`, `0,3` and `0,5`.
+4. **`updateContentSize()` passed the wrong viewport.** Its local `height` hid
+   the member, so `placeScrollBars(width,height)` received the content height as
+   the viewport: the scroll bar was hidden and its page became the whole
+   content, and a view that was scrolled up jumped to the top whenever a row
+   arrived (hidden by 1 and 3 before). The local is renamed `newheight`.
+
+Gate: `scripts/gate-wayland-foxterm-scroll.sh` got phase 6. The child prints
+120 rows, then a red, a blue and a yellow line one second apart; the three lines
+must be one cell height apart (18 px) and the yellow one must sit at the bottom
+of the grid. It fails on the old build (all three lines at y 40) and passes now.
+The frame comparison of phases 4 and 5 leaves out the scroll bar column, whose
+thumb moves by a pixel when a row is added: phase 4 now measures 0 differing
+pixels and no longer depends on a hidden scroll bar.
+
+Result: the scroll gate passes all six phases, and `gate-wayland-foxterm`,
+`-metrics`, `-chrome`, `-context`, `-encoding`, `-theme`, `terminalmodel` and
+`pty` pass on the same build. Not verified: X11 and Win32 runtime (the change is
+backend neutral).
+
 ### Fix result (B7)
 
 Reported as "typing `ls -al` and pressing Enter clears the console". Two
@@ -2767,7 +2867,7 @@ independent defects plus two smaller ones made a scrolled terminal look empty:
    extra assignment is gone: scrolling back to the end resumes following, which
    is what every other terminal does.
 
-Gate: `scripts/gate-wayland-foxterm-scroll.sh`, five phases on headless sway.
+Gate: `scripts/gate-wayland-foxterm-scroll.sh`, five phases on headless sway (phase 6 was added with B8).
 The child prints 120 rows on a red background and 120 on a green one, so a frame
 says which part of the output is on screen without OCR:
 
@@ -2952,7 +3052,9 @@ Run the existing `hello`, `button`, `console`, `tabbook`, `process`,
 1. Round trip: write lines with known timestamps through the writer, read them
    back with the reader; text, order and timestamps (ms) are identical,
    including non-ASCII text and an empty line.
-2. Block layout: `blockFirst`/`blockLast` are monotonic; `findBlock(t)` returns
+2. Block layout: `blockRows()` sums to `rowCount`, `blockFirstRow()` is
+   monotonic and `findBlockOfRow()` inverts it for the first, a middle and the
+   last row; `blockFirst`/`blockLast` are monotonic; `findBlock(t)` returns
    the block that holds `t` for the first, a middle and the last timestamp and
    for a time between blocks; a time before the start returns block 0, after the
    end returns the last.
@@ -3038,7 +3140,7 @@ controlled bytes.
 | A huge output stream makes the log writer fall behind. | Bounded queue, never block the UI, `gap` record with the dropped count; the writer thread owns all compression and disk work. |
 | zlib is optional in the tree and may be missing on a target. | Stored blocks (method 0) behind the same format; the limit applies to stored bytes; the settings page says logs are not compressed. |
 | A crash loses the tail of the log. | Independent blocks, a 5 s flush timer and a final flush on exit and on `SEL_SIGNAL`; a truncated block is skipped on read. |
-| `FXConsole` may not hold a whole decompressed session. | The viewer loads blocks on demand and keeps a window; measured in Phase 13 before the choice is fixed. |
+| `FXConsole` cannot hold a whole decompressed session (layout is linear in all lines, style bytes double the memory, no prepend). | Decided: the history uses its own virtual `HistoryView` with a block cache; `FXConsole` is not used or changed. |
 | The scrollback and the log disagree (`Clear Scrollback`, `ESC [ 3 J`). | The log is a separate record and is not cleared by these; the confirmation text and `docs/terminal.md` say so, and History has its own Delete. |
 | Windows wait-handle limit with many tabs. | Cap 32 running sessions per process; fall back to a 16 ms poll timer when `addInput` fails. |
 | Wayland pointer grab makes drag-out unreliable. | Always provide the context menu and Ctrl+Shift+M; cancel drag on lost grab. Placement is compositor-controlled. |

@@ -319,6 +319,49 @@ static void testscrollback(){
   check(screen.getScrollbackCount()==0,"erase scrollback");
   }
 
+// Check the cursor position
+static void checkcursor(FXTerminalScreen& screen,FXint row,FXint col,const FXchar* what){
+  if(screen.getCursorRow()!=row || screen.getCursorColumn()!=col){
+    failures++;
+    printf("FAIL: %s: cursor at %d,%d, expected %d,%d\n",what,screen.getCursorRow(),screen.getCursorColumn(),row,col);
+    }
+  }
+
+// The cursor survives a reflow: it stays on its row and keeps its distance from
+// the text.  A resize used to map it through a flat offset that was never reset
+// at a line boundary, so with several lines above the prompt it landed on
+// another row and another column.
+static void testreflowcursor(){
+  FXTerminalScreen screen;
+  FXTerminalParser parser(screen);
+  fresh(screen,parser,10,6);
+  feed(parser,"one\r\ntwo\r\nthree\r\n$ ");
+  checkcursor(screen,3,2,"prompt before resize");
+  screen.resize(12,6);
+  checkcursor(screen,3,2,"prompt after growing");
+  checkrow(screen,3,"$","prompt row after growing");
+  screen.resize(10,6);
+  checkcursor(screen,3,2,"prompt after shrinking again");
+
+  // Several resizes in a row, as a scroll bar appearing and going away does
+  fresh(screen,parser,20,6);
+  feed(parser,"alpha\r\nbeta\r\ngamma\r\ndelta\r\n$ ls");
+  checkcursor(screen,4,4,"prompt with text");
+  screen.resize(18,6);
+  screen.resize(20,6);
+  screen.resize(18,6);
+  checkcursor(screen,4,4,"prompt with text after three resizes");
+  checkrow(screen,4,"$ ls","prompt text after three resizes");
+
+  // A cursor in the middle of soft-wrapped text moves with the text
+  fresh(screen,parser,10,4);
+  feed(parser,"abcdefghijklmnop");
+  checkcursor(screen,1,6,"wrapped text");
+  screen.resize(5,4);
+  checkrow(screen,2,"klmno","wrapped reflow row");
+  checkcursor(screen,3,1,"wrapped text after narrowing");
+  }
+
 // Resize and soft-wrap reflow
 static void testresize(){
   FXTerminalScreen screen;
@@ -595,6 +638,7 @@ int main(){
   testreplies();
   testscrollback();
   testresize();
+  testreflowcursor();
   testvt100();
   testcharset();
   testencoding();

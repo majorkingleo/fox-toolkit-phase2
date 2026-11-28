@@ -271,17 +271,24 @@ void FXTerminalScreen::reflowRows(const std::vector<FXTerminalRow>& source,std::
   FXint r;
   FXint i;
   FXint count;
-  FXint flat=0;
-  FXint cursorflat=-1;
+  FXint cursoroffset=-1;     // cursor position inside the logical line being collected
+  FXint newline=-1;          // cursor row and column in the target, once known
+  FXint newcolumn=-1;
+  FXint start;
   FXint offset;
   FXTerminalRow row;
   target.clear();
+
+  // The cursor is mapped when the logical line it sits in is complete: its
+  // offset in that line decides the row (offset/width) and the column.  The
+  // offset keeps the distance past the last character, so a cursor after a
+  // prompt such as "$ " stays after the blank and does not slide onto the "$"
   for(r=0; r<(FXint)source.size(); r++){
     count=contentLength(source[r]);
-    if(r==cursorline) cursorflat=flat+FXMIN(cursorcolumn,count);
+    if(r==cursorline) cursoroffset=(FXint)logical.size()+(source[r].wrapped ? FXMIN(cursorcolumn,count) : cursorcolumn);
     for(i=0; i<count; i++) logical.push_back(source[r].cells[i]);
-    flat+=count;
     if(!source[r].wrapped){
+      start=(FXint)target.size();
       if(logical.empty()){
         target.push_back(makeBlankRow(width));
         }
@@ -293,21 +300,33 @@ void FXTerminalScreen::reflowRows(const std::vector<FXTerminalRow>& source,std::
           target.push_back(row);
           }
         }
+      if(cursoroffset>=0){
+        // A cursor past the last row of its line stays on that row, at the
+        // distance it had, so blank space never adds rows below it
+        newline=FXMIN(start+cursoroffset/width,(FXint)target.size()-1);
+        newcolumn=(start+cursoroffset/width<(FXint)target.size()) ? cursoroffset%width : FXMIN(cursoroffset-(newline-start)*width,width-1);
+        cursoroffset=-1;
+        }
       logical.clear();
       }
     }
   if(!logical.empty()){
+    start=(FXint)target.size();
     for(offset=0; offset<(FXint)logical.size(); offset+=width){
       row=makeBlankRow(width);
       row.wrapped=(offset+width)<(FXint)logical.size();
       for(i=0; i<width && offset+i<(FXint)logical.size(); i++) row.cells[i]=logical[offset+i];
       target.push_back(row);
       }
+    if(cursoroffset>=0){
+      newline=FXMIN(start+cursoroffset/width,(FXint)target.size()-1);
+      newcolumn=(start+cursoroffset/width<(FXint)target.size()) ? cursoroffset%width : FXMIN(cursoroffset-(newline-start)*width,width-1);
+      }
     }
   if(target.empty()) target.push_back(makeBlankRow(width));
-  if(cursorflat>=0){
-    cursorline=FXCLAMP(0,cursorflat/width,(FXint)target.size()-1);
-    cursorcolumn=FXCLAMP(0,cursorflat%width,width-1);
+  if(newline>=0){
+    cursorline=FXCLAMP(0,newline,(FXint)target.size()-1);
+    cursorcolumn=FXCLAMP(0,newcolumn,width-1);
     }
   else{
     cursorline=FXCLAMP(0,cursorline,(FXint)target.size()-1);

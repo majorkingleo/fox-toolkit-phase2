@@ -18,7 +18,14 @@
 #   2. Shift+PageUp reaches the red block, so scrolling back shows older rows;
 #   3. Shift+PageDown returns to the end: green again, no red;
 #   4. while scrolled up, new output must not move the view;
-#   5. after returning to the end, new output is followed again.
+#   5. after returning to the end, new output is followed again;
+#   6. lines printed after the output overflowed the grid land on the rows
+#      under each other, at the bottom: a red, a blue and a yellow line, one
+#      second apart, are a cell height apart and the yellow one is the last
+#      row above the cursor.  Once the scroll bar showed, every layout resized
+#      the screen wide and narrow again (and reflowed it, which also lost the
+#      cursor row), so output printed afterwards ended up in the middle of the
+#      grid.
 #
 #   ./scripts/gate-wayland-foxterm-scroll.sh
 #   ./scripts/gate-wayland-foxterm-scroll.sh --bin=FILE --build=DIR
@@ -34,7 +41,7 @@ BIN=
 RUN=tmp/sway-foxterm-scroll
 
 usage(){
-  sed -n '2,27p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+  sed -n '2,33p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
   }
 
 while [ $# -gt 0 ]; do
@@ -162,15 +169,21 @@ expect_block(){
     esac
   }
 
-# Number of pixels that differ between two frames.  A few dozen are tolerated:
-# the cursor block can be half visible at the bottom edge, and what is left of
-# it moves when a typed line grows.
+# Number of pixels of the grid that differ between two frames.  The scroll bar
+# column is left out: its thumb moves by a pixel whenever a row is added, also
+# in a view that did not move.  A few dozen pixels are tolerated: the cursor
+# block can be half visible at the bottom edge, and what is left of it moves
+# when a typed line grows.
 frame_difference(){
   python3 - "$1" "$2" <<'PY'
 import sys
 from PIL import Image
-a=Image.open(sys.argv[1]).convert("RGB").tobytes()
-b=Image.open(sys.argv[2]).convert("RGB").tobytes()
+a=Image.open(sys.argv[1]).convert("RGB")
+b=Image.open(sys.argv[2]).convert("RGB")
+w,h=a.size
+box=(0,0,w-24,h)
+a=a.crop(box).tobytes()
+b=b.crop(box).tobytes()
 print(sum(1 for i in range(0,len(a),3) if a[i:i+3]!=b[i:i+3]))
 PY
   }
@@ -252,6 +265,57 @@ else
   note "the view did not follow the new output ($moved pixels differ)"
   fi
 alive || note "the application ended during the scroll checks"
+
+echo "==> phase 6: lines printed after the overflow land under each other"
+kill "$app_pid" 2>/dev/null; wait "$app_pid" 2>/dev/null; app_pid=""
+"$BIN" --execute /bin/sh -c '
+n=0; while [ $n -lt 120 ]; do printf "\033[42mGRN%03d\033[0m\n" $n; n=$((n+1)); done
+sleep 1; printf "\033[41mRED\033[0m\n"
+sleep 1; printf "\033[44mBLUE\033[0m\n"
+sleep 1; printf "\033[43mYELLOW\033[0m\n"
+sleep 300
+' >"$RUN/app2.log" 2>&1 &
+app_pid=$!
+if ! wait_title "FoxTerm - Terminal" 80; then
+  note "no FoxTerm window appeared for phase 6"
+else
+  sleep 4.5
+  grim "$RUN/frame-rows.png" 2>>"$RUN/grim.log" || note "grim could not capture the row frame"
+  rows=$(python3 - "$RUN/frame-rows.png" <<'PY'
+import sys
+from PIL import Image
+im=Image.open(sys.argv[1]).convert("RGB")
+w,h=im.size
+px=im.load()
+def first(test):
+    for y in range(30,h):
+        for x in range(4,300):
+            if test(*px[x,y]): return y
+    return -1
+red=first(lambda r,g,b: r>100 and g<70 and b<70)
+blue=first(lambda r,g,b: b>100 and r<70 and g<90)
+yellow=first(lambda r,g,b: r>130 and g>110 and b<70)
+print(red,blue,yellow,h)
+PY
+)
+  read -r red blue yellow height <<<"$rows"
+  if [ "${red:--1}" -lt 0 ] || [ "${blue:--1}" -lt 0 ] || [ "${yellow:--1}" -lt 0 ]; then
+    note "a printed line is missing from the grid (red $red, blue $blue, yellow $yellow)"
+  else
+    d1=$((blue-red)); d2=$((yellow-blue))
+    if [ "$d1" -ge 14 ] && [ "$d1" -le 24 ] && [ "$d1" -eq "$d2" ]; then
+      echo "    the red, blue and yellow lines are $d1 px apart, one row each"
+    else
+      note "the printed lines are not on consecutive rows (red $red, blue $blue, yellow $yellow)"
+      fi
+    if [ "$yellow" -ge $((height-80)) ]; then
+      echo "    the last line sits at the bottom of the grid (y $yellow of $height)"
+    else
+      note "the last printed line is in the middle of the grid (y $yellow of $height)"
+      fi
+    fi
+  alive || note "the application ended during phase 6"
+  fi
 
 if [ "$fail" -ne 0 ]; then
   echo "FAIL: see $RUN/app.log" >&2
