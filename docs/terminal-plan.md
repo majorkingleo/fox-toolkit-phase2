@@ -50,7 +50,9 @@ document are closed unless a build or test proves one of them impossible.
   title bar. Embedding tabs into the operating-system title bar, as Windows
   Terminal does, is not implemented: it would require a custom title bar and
   client-side decorations on every backend, including compositor-controlled
-  Wayland. The visual style of the tab strip still follows Windows Terminal.
+  Wayland. The tab strip keeps the compact Windows Terminal proportions; its
+  colouring and its buttons are the accepted style of the current tree, see the
+  closed visual plan in section 13.
 - **One process per tab.** A tab owns one shell and one PTY. Split panes,
   sessions attached to an external server and cross-process tab transfer are
   out of scope.
@@ -1713,7 +1715,10 @@ Plasma:
 - **V7 Re-capture** all screenshots on the current tree and add `foxterm-menu`
   (context menu) and `foxterm-latin1` shots. The method is in Step S8 below.
 
-Steps S1 to S9 in "Visual plan" below fix V1 to V7 and B5.
+"Visual plan" below records the outcome: S1, S2 and S9 fixed V1, V4 and B5 and
+are gated, and the visual style has since been accepted as it is. S3 to S7 are
+not planned any more, V2, V3 and V5 are accepted as they look, V6 stays a
+documented difference, and V7 survives only as the screenshot task of Step S8.
 
 New requests, now R19 and R20 in section 1 and in the Phase 8 and Phase 9
 acceptance lists:
@@ -1735,11 +1740,22 @@ acceptance lists:
 
 ### Visual plan: reaching the Windows Terminal / Konsole look
 
-Goal: on Linux (X11 and Wayland) and Windows, `foxterm` looks like Windows
-Terminal in layout and like Konsole in density. No new widget set; all changes
-use theme roles (`ROLE_*`) and metrics (`METRIC_*`) so every theme works. Do
-the steps in order; each step ends with a re-captured screenshot compared with
-the target.
+Status: **closed. The visual style is accepted as it is in the current tree and
+no further visual adaptation is planned.** S1 (cell metrics), S2 (grid padding
+and chrome) and S9 (font fallback) were implemented and are gated; S3 to S7 were
+written as proposals only and are no longer planned. V1 to V5 were either fixed
+by S1/S2 or are accepted as they look today, V6 stays a documented difference
+and V7 survives only as a documentation task (screenshots on the current tree),
+not as a style change. Needs that touch the look from here on - colour schemes,
+fonts, cursor style, transparency in Phase 11 - are functional items and may
+change it; they do not reopen the steps below.
+
+The review that started the list asked for a `foxterm` that looks like Windows
+Terminal in layout and like Konsole in density, without a new widget set, using
+theme roles (`ROLE_*`) and metrics (`METRIC_*`) so every theme works. The steps
+below are kept as the record of what was implemented (S1, S2, S9) and what was
+decided against (S3 to S7, with the reason in each entry); they are not a
+backlog.
 
 **Step S1: fix cell metrics (`FXTerminal.cpp`, `cellw` near line 403).**
 Cause: `cellw` comes from `getTextWidth("M")` of whatever face `FONT_MONO`
@@ -1830,7 +1846,7 @@ selected; with `closeonexit=false` a child that exits brings the status line in
 and it is gone 4.5 s later. Restoring the old 4 px frame spacing makes the gate
 fail.
 
-**Step S3: Windows Terminal style tab strip (`TerminalTabBar.cpp`).**
+**Step S3: Windows Terminal style tab strip (`TerminalTabBar.cpp`). Not planned.** The current strip is accepted.
 Paint everything in `onPaint` from theme roles; no child widgets per tab.
 - Strip background: `ROLE_WINDOW_BG` darkened 8 percent (the Windows Terminal
   title strip is darker than the content). Strip height `METRIC_CONTROL_HEIGHT`.
@@ -1852,7 +1868,7 @@ Paint everything in `onPaint` from theme roles; no child widgets per tab.
 - Animation: reorder and open/close use `METRIC_ANIMATION_TIME` when the theme
   enables animations; otherwise immediate.
 
-**Step S4: flat strip buttons.**
+**Step S4: flat strip buttons. Not planned.** The current `+`, profile and menu buttons are accepted.
 - Replace `newbutton`, `profilebutton` and `menubutton` by tab-bar painted
   hit areas (drawn in the same `TerminalTabBar`): `+`, a chevron drop-down, and
   a hamburger glyph at the right end. They are flat, 28 px wide, get the hover
@@ -1862,7 +1878,7 @@ Paint everything in `onPaint` from theme roles; no child widgets per tab.
 - Use `FXMenuButton` only as the popup host (hidden); do not use
   `FRAME_RAISED|FRAME_THICK`.
 
-**Step S5: scrollbar, cursor, selection.**
+**Step S5: scrollbar, cursor, selection. Not planned.** The current cursor and selection drawing is accepted; the overlay scrollbar in the plan is dropped.
 - Overlay scrollbar of `METRIC_SCROLLBAR_WIDTH`/2 on the right: invisible until
   scroll or mouse-over, fades after 1.5 s, thumb colour `ROLE_SCROLLBAR_THUMB`.
   It is drawn inside the padding and never changes the column count.
@@ -1874,7 +1890,7 @@ Paint everything in `onPaint` from theme roles; no child widgets per tab.
 - Search matches: all matches `ROLE_ACCENT` at 35 percent alpha, the current
   one 70 percent.
 
-**Step S6: colour scheme and font defaults.**
+**Step S6: colour scheme and font defaults. Partly done, the rest not planned.** The defaults already match Campbell, and the fixed-pitch role font and its fallback list come from S1. Named schemes with a picker belong to Phase 9 as a functional item; the font-rendering notes stay as guidance.
 - Ship the Windows Terminal default scheme (`Campbell`: background `#0C0C0C`,
   foreground `#CCCCCC`, the 16 ANSI colours of Campbell) as the default and
   `One Half Dark`, `Solarized Dark` and `Konsole Breeze` as presets; the
@@ -1885,7 +1901,7 @@ Paint everything in `onPaint` from theme roles; no child widgets per tab.
 - Text rendering uses the grayscale antialiasing of the raster backend on
   Wayland; no subpixel colour fringes on transparent windows (Phase 11).
 
-**Step S7: dialogs and menus.**
+**Step S7: dialogs and menus. Not planned.** The context menus, the hamburger menu and the profile dialog are accepted as they are; the Encoding submenu already carries radio marks from N2.
 - The context menu (R19) and the hamburger menu use the theme menu style with
   shortcut text right-aligned, separators between groups, and the Encoding
   submenu with radio marks.
@@ -1940,7 +1956,10 @@ Win32 font code), not in `FXTerminal`, so every widget benefits.
   pitch does not change. Add the folder icon row to the `foxterm-ls`
   screenshot in Step S8.
 
-**Step S8: verification (answers V7).**
+**Step S8: verification (answers V7). Documentation only now.** The style it was
+meant to review is accepted, so the screenshots it asks for are evidence for the
+user guide (B3), not a gate before another style pass. The gates named below
+exist and stay in `scripts/`.
 - Add `scripts/gate-wayland-foxterm.sh` on the model of
   `gate-wayland-stopwatch.sh` (headless sway, virtual pointer): starts
   `foxterm --execute` with a fixed script that prints colours, `ls` output and a
@@ -1957,19 +1976,27 @@ Win32 font code), not in `FXTerminal`, so every widget benefits.
 - Windows and X11 get the same shots through
   `scripts/capture-test-screenshots.ps1` and the X11 harness.
 
-Acceptance for the visual goals:
+Acceptance for the visual goals, decided after the review:
 
-- The prompt row is a tight monospace row (S1); the grid has padding (S2).
-- The tab strip, active tab, hover state, close button and `+`/chevron/hamburger
-  controls match the description in S3 and S4 in all built-in themes.
-- No raised or thick frames remain in the foxterm window.
-- Screenshots of all three platforms exist and the recorded differences from
-  the targets are limited to: native title bar (V6 above) and font
-  availability.
+- The prompt row is a tight monospace row (S1) and the grid has padding (S2).
+  Both are gated by `gate-wayland-foxterm-metrics.sh` and
+  `gate-wayland-foxterm-chrome.sh`.
+- The window looks good in every built-in theme in the current tree; the tab
+  strip, the strip buttons, the cursor, the selection and the dialogs are
+  accepted as they are. There is no open list of visual defects and no
+  remaining visual step: S3 to S7 are dropped, and the raised frames on the
+  strip buttons stay because they are part of the accepted look.
+- The remaining differences from Windows Terminal and Konsole are accepted by
+  decision: the native title bar (V6), the light strip buttons against a dark
+  grid, and font availability on the host.
+- Screenshots of all three platforms on the current tree are still wanted as
+  documentation (V7 through Step S8); they are not a reason to change the
+  style.
 
-Next steps in order: visual Steps S3 to S5, B4 gate script, Phase 5 and 6
-follow-ups, Phase 8 follow-ups, Phase 9 color schemes, Phase 11, Phase 12.
-B1, B2, B6, N1, N2, S1 and S2 are done; see the fix results below.
+Next steps in order: B4 gate script, Phase 5 and 6 follow-ups, Phase 8
+follow-ups, Phase 9 color schemes, Phase 11, Phase 12. The visual work is
+closed: S1, S2 and S9 are done and gated, S3 to S7 are not planned any more.
+B1, B2, B6, N1 and N2 are done; see the fix results below.
 
 ### Fix result (B1, B2)
 
@@ -2527,3 +2554,7 @@ The work is complete when:
     in the PTY, window opacity and alpha raster seams.
 11. Documentation and screenshots are present, and the known limitations are
     stated without overclaiming platform support.
+12. The visual style is accepted as it is: the prompt row is tight, the grid is
+    padded, and the remaining differences from Windows Terminal and Konsole are
+    the documented ones. The visual plan is closed; no further visual adaptation
+    is planned.
