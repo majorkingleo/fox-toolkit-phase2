@@ -31,6 +31,7 @@ document are closed unless a build or test proves one of them impossible.
 | R18 | Every backend advertises which transparency modes it supports. An unsupported mode downgrades to the next lower mode, is reported in the settings dialog and never produces corrupted output. |
 | R19 | Right-click context menu in the terminal view: Copy, Paste, Select All, Find, Clear Scrollback, Reset Terminal, Character Encoding submenu, New Tab, Detach Tab, Close Tab. A right-click context menu on a tab offers Duplicate, Rename, Detach, Close, Close Others. When mouse reporting is active, Shift+right-click opens the menu. Items that cannot act are disabled, not hidden. |
 | R20 | The character encoding of each session is selectable at run time, not only in the profile. Switching between UTF-8 and Latin-1 takes one menu choice and applies to output decoding, keyboard/paste encoding and cell width. It does not restart the child or clear the screen. The set includes at least UTF-8, ISO-8859-1 (Latin-1), ISO-8859-2, ISO-8859-15, Windows-1250, Windows-1251, Windows-1252, KOI8-R, CP437 and CP850. A profile sets the default encoding. The `LANG`/`LC_ALL` value given to the child follows the profile, not the live choice. |
+| R21 | The hamburger menu offers the built-in theme presets (FOX default, FOX dark, FOX Breeze Light, FOX Breeze Dark, FOX Breeze Dark Layan, FOX BonaFides Dark) as chartdemo does: one radio entry per preset, the check follows the theme in use, choosing an entry applies it to every window at once and reports it in the status line, and the choice is remembered in the registry across a restart. |
 
 ## 2. Decisions
 
@@ -1514,9 +1515,26 @@ profile; the profile drop-down creates a tab from the chosen profile; the
 Settings dialog edits the active profile and applies it to new tabs. The
 registry is written only on OK or quit.
 
-Not yet done: color schemes, font/cursor profile fields, profile create/delete,
-and live appearance updates. The current color palette and font remain the
-built-in defaults.
+Result for appearance: the hamburger menu carries a `Theme` cascade with the six
+built-in presets (R21), the same shape chartdemo uses. The check follows the
+colors in use (`detectThemePreset()` compares `ROLE_SURFACE`, and a theme loaded
+from a file or from the desktop matches nothing, so no radio is marked), the
+entry applies `FXTheme::setClassic/setDark/setBreezeLight/setBreezeDark/
+setBreezeDarkLayan/setBonaFidesDark` plus `FXApp::setTheme()`, reports the result
+in the status line, and writes `[SETTINGS] theme`. `FXApp::init` reads that key
+again, so the choice survives a restart. The application does not restrict the
+presets with `setAllowedThemes()`, so a desktop theme keeps loading as before and
+the accepted default look does not change.
+
+A theme change releases the theme role fonts, and a widget that cached one still
+holds the pointer when the theme is applied to it. `FXTerminal::applyTheme()`
+reads the font metrics right there, so the switch crashed until
+`FXApp::retargetRoleFont()` could recognize a released role font: `releaseRoleFonts()`
+now remembers the pointers it deletes until the next theme change. The gate is
+`scripts/gate-wayland-foxterm-theme.sh` (see "Fix result (R21)" below).
+
+Not yet done: color schemes with their own palette, font/cursor profile fields,
+profile create/delete, and live appearance updates outside the theme presets.
 
 ### Phase 10: transparency baseline (`window` mode)
 
@@ -1604,8 +1622,9 @@ runs, and `foxterm --execute /bin/sh -c ...` starts on the live Wayland session.
 
 Done: Phase 1, Phase 2 (POSIX), most of Phase 3, Phase 4, the core of Phase 5,
 the in-process detach of Phase 6, the core of Phases 7 to 9, `window` mode
-of Phase 10, N1 (the right-click context menus) and N2 (the character encoding
-switch, including the profile field). Phase 11 and Phase 12 are not started.
+of Phase 10, N1 (the right-click context menus), N2 (the character encoding
+switch, including the profile field) and R21 (the theme switcher of the hamburger
+menu). Phase 11 and Phase 12 are not started.
 
 Bugs and gaps found in review:
 
@@ -2288,6 +2307,59 @@ the first click on the profile drop-down of that window is hit-tested to the tab
 strip behind it, so the profile menu does not open. Reproduced on the commit
 before this fix, so it is not part of it; it needs its own look at how the child
 window table is updated when a dialog closes.
+
+### Fix result (R21)
+
+The hamburger menu has a `Theme` cascade with the six built-in presets, built the
+way chartdemo builds its `&Theme` menu: one `FXMenuRadio` per preset, the check
+detected from `ROLE_SURFACE`, `FXTheme::setXxx()` plus `FXApp::setTheme()`, and
+`getApp()->reg().writeStringEntry("SETTINGS","theme",...)` so `FXApp::init`
+applies the same preset on the next start. Differences from chartdemo:
+
+- `detectThemePreset()` returns 0 for a theme it does not know (one loaded from
+  a `.foxtheme` file or from the desktop), so the menu marks nothing instead of
+  claiming "FOX default". chartdemo falls back to classic there.
+- The Breeze Dark Layan surface is compared as `FXRGB(51,51,59)`, which is what
+  `FXTheme::setBreezeDarkLayan()` sets. chartdemo compares `FXRGB(49,49,58)`,
+  which matches no preset any more, so its Layan entry is never checked.
+- The application keeps the preset list unrestricted (`setAllowedThemes()` is
+  not called), so an existing desktop or file theme still loads and the accepted
+  default look stays what it was. chartdemo restricts itself to the presets.
+
+The switch crashed at first, in `FXApp::setTheme()`: it releases the theme role
+fonts and then applies the theme to every window, and a widget that cached a role
+font still holds that pointer. `FXTerminal::applyTheme()` reads the font metrics
+in that call, so the terminal dereferenced a freed `FXFont`.
+`FXApp::retargetRoleFont()` was written to follow a role font, but it recognized
+it by comparing with the *new* role font, which only works when the allocator
+happens to hand out the same address again - which is why FXText and FXConsole
+survive a theme switch most of the time. `releaseRoleFonts()` now records the
+pointers it deletes (bounded to `FONT_LAST*4`), `retargetRoleFont()` recognizes
+one of them and returns the font of the new theme, and the record is cleared at
+the start of the next `setTheme()`; it must not be cleared inside
+`releaseRoleFonts()`, because `applyFontScale()` releases a second time right
+after.
+
+Gate: `scripts/gate-wayland-foxterm-theme.sh`, five phases on headless sway with
+`tools/wlxinject.c` and `grim`, measuring committed frames:
+
+1. a fresh registry starts light, with no `theme` name in it;
+2. `FOX Breeze Dark` from the menu turns the tab strip dark, the status line
+   reports the change, and the application stays up (it crashed here before);
+3. quitting writes `theme=breeze-dark`;
+4. a restart with that registry comes up dark again;
+5. a second registry selects `FOX dark` and saves `theme=dark`.
+
+The entry offsets of the menu are the classic ones, so each switch starts from a
+window in the classic theme; the dark presets give the menu rows another height,
+and the gate says so.
+
+Result: the theme gate passes, and the terminal gates still pass on the same
+build (`gate-wayland-foxterm`, `-metrics`, `-chrome`, `-context`, `-encoding`),
+plus `gate-wayland-menu`, `gate-wayland-tooltip`, `gate-wayland-prefs`,
+`terminalmodel` and `pty`. Not verified: the X11 and Win32 runtime for the theme
+switch (the library change is backend neutral; the Win32 target is
+cross-compiled, see the N2 result).
 
 ## 14. Tests and verification
 
