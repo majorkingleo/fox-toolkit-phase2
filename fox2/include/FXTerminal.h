@@ -87,6 +87,9 @@ protected:
   FXTerminal();
   virtual void moveContents(FXint x,FXint y) override;
   void updateNotifications();
+  /// Recompute the content size after rows arrived and keep the view at the
+  /// end while output is followed
+  void updateContentSize();
   void removeWatches();
   void addWriteWatch();
 public:

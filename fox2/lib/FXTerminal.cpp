@@ -587,14 +587,39 @@ void FXTerminal::moveContents(FXint x,FXint y){
   }
 
 
+// Update the content size after rows arrived and keep the view at the end
+// while output is followed.  The grid cannot wait for layout() here: on
+// Wayland a window is laid out on a configure event only, so a child that
+// prints more rows than the grid holds would leave contentheight and the view
+// position at the size of the last configure, and the view would stop at the
+// row where that happened
+void FXTerminal::updateContentSize(){
+  FXbool follow;
+  FXint height;
+  if(!priv) return;
+  height=priv->margintop+priv->marginbottom+(priv->screen.getScrollbackCount()+priv->screen.getRows())*priv->cellh;
+  if(height==priv->contentheight) return;
+  follow=priv->follow;
+  priv->contentheight=height;
+  // placeScrollBars() moves the contents while it re-ranges the scroll bars, and
+  // that intermediate move clears follow; re-anchor afterwards like layout()
+  placeScrollBars(width,height);
+  if(follow) moveContents(pos_x,-FXMAX(0,height-getVisibleHeight()));
+  }
+
+
 // Layout the widget
 void FXTerminal::layout(){
+  FXbool follow;
   FXint pass;
   FXint columns;
   FXint rows;
   FXint vw;
   FXint vh;
   if(!priv){ FXScrollArea::layout(); return; }
+  // placeScrollBars() moves the contents while it re-ranges the scroll bars and
+  // that intermediate move can clear follow; the intent is what counts here
+  follow=priv->follow;
   updateMetrics(priv);
   vw=FXMAX(1,width-priv->marginleft-priv->marginright);
   vh=FXMAX(1,height-priv->margintop-priv->marginbottom);
@@ -611,10 +636,7 @@ void FXTerminal::layout(){
     vw=FXMAX(1,getVisibleWidth()-priv->marginleft-priv->marginright);
     vh=FXMAX(1,getVisibleHeight()-priv->margintop-priv->marginbottom);
     }
-  if(priv->follow){
-    pos_x=0;
-    pos_y=-FXMAX(0,priv->contentheight-getVisibleHeight());
-    }
+  if(follow) moveContents(0,-FXMAX(0,priv->contentheight-getVisibleHeight()));
   }
 
 
@@ -793,6 +815,7 @@ void FXTerminal::feed(const FXString& bytes){
   priv->parser.feed(bytes);
   while(priv->screen.takeResponse(reply)) send(reply);
   updateNotifications();
+  updateContentSize();
   recalc();
   update();
   }
@@ -1245,7 +1268,7 @@ long FXTerminal::onPaint(FXObject*,FXSelector,void* ptr){
   visible=FXMAX(1,(getVisibleHeight()-priv->margintop-priv->marginbottom+priv->cellh-1)/FXMAX(1,priv->cellh));
   for(r=firstrow; r<total && r<firstrow+visible+1; r++){
     const FXTerminalRow& row=rowAt(priv,r);
-    y=getContentY()+priv->margintop+(r-firstrow)*priv->cellh;
+    y=getContentY()+priv->margintop+r*priv->cellh;
     if(y+priv->cellh<event->rect.y || y>event->rect.y+event->rect.h) continue;
     deferred.clear();
     for(c=0; c<priv->screen.getColumns(); ){
@@ -1342,7 +1365,7 @@ long FXTerminal::onPaint(FXObject*,FXSelector,void* ptr){
       const FXTerminalRow& row=rowAt(priv,cursor);
       c=priv->screen.getCursorColumn();
       x=priv->marginleft+c*priv->cellw;
-      y=getContentY()+priv->margintop+(cursor-firstrow)*priv->cellh;
+      y=getContentY()+priv->margintop+cursor*priv->cellh;
       FXint style=priv->screen.getCursorStyle();
       FXbool blinkstyle=(style==TERMCURSOR_BLOCKBLINK || style==TERMCURSOR_UNDERLINEBLINK || style==TERMCURSOR_BARBLINK);
       if(!blinkstyle || priv->blinkon){
@@ -1402,8 +1425,9 @@ long FXTerminal::onKeyPress(FXObject*,FXSelector,void* ptr){
     }
   if((event->code==KEY_Page_Up || event->code==KEY_Page_Down) && (event->state&SHIFTMASK)){
     page=FXMAX(1,(getVisibleHeight()-priv->margintop-priv->marginbottom)/FXMAX(1,priv->cellh));
+    // moveContents() decides whether the view still follows: paging back to the
+    // end resumes it, paging away from the end stops it
     setPosition(pos_x,pos_y+(event->code==KEY_Page_Up ? page*priv->cellh : -page*priv->cellh));
-    priv->follow=false;
     update();
     return 1;
     }
@@ -1562,9 +1586,9 @@ long FXTerminal::onMouseWheel(FXObject* sender,FXSelector sel,void* ptr){
     sendMouseReport(priv,this,event->code>0 ? 64 : 65,row,col,false);
     return 1;
     }
-  long result=FXScrollArea::onMouseWheel(sender,sel,ptr);
-  if(priv) priv->follow=false;
-  return result;
+  // moveContents() keeps follow in step with the position, so a wheel that
+  // returns to the end follows new output again
+  return FXScrollArea::onMouseWheel(sender,sel,ptr);
   }
 
 
@@ -1638,7 +1662,7 @@ long FXTerminal::onIMEStart(FXObject*,FXSelector,void*){
   row=hist+priv->screen.getCursorRow();
   if(row>=firstrow && row<firstrow+visible){
     x=priv->marginleft+priv->screen.getCursorColumn()*priv->cellw;
-    y=getContentY()+priv->margintop+(row-firstrow)*priv->cellh+priv->cellh;
+    y=getContentY()+priv->margintop+(row+1)*priv->cellh;
     getComposeContext()->setSpot(x,y);
     }
   return 1;
@@ -1703,6 +1727,7 @@ long FXTerminal::onRead(FXObject*,FXSelector,void*){
     if(priv->readwatch && handle){ getApp()->removeInput(handle,INPUT_READ); priv->readwatch=false; }
     }
   updateNotifications();
+  updateContentSize();
   if(!priv->exitnotified && !priv->pty.isRunning()){
     priv->exitnotified=true;
     if(priv->notify) priv->notify->tryHandle(this,FXSEL(SEL_COMMAND,ID_EXITED),nullptr);
