@@ -1629,7 +1629,10 @@ long FXTerminal::onVScrollerDragged(FXObject* sender,FXSelector sel,void* ptr){
 
 
 // Focus in
-long FXTerminal::onFocusIn(FXObject*,FXSelector,void*){
+long FXTerminal::onFocusIn(FXObject* sender,FXSelector sel,void* ptr){
+  // The base handler sets FLAG_FOCUSED and passes the focus down the chain;
+  // without it hasFocus() stays false and the cursor is never drawn
+  FXScrollArea::onFocusIn(sender,sel,ptr);
   if(priv){
     priv->blinkon=true;
     getApp()->addTimeout(this,ID_BLINK,getApp()->getBlinkSpeed());
@@ -1642,7 +1645,8 @@ long FXTerminal::onFocusIn(FXObject*,FXSelector,void*){
 
 
 // Focus out
-long FXTerminal::onFocusOut(FXObject*,FXSelector,void*){
+long FXTerminal::onFocusOut(FXObject* sender,FXSelector sel,void* ptr){
+  FXScrollArea::onFocusOut(sender,sel,ptr);
   if(priv){
     getApp()->removeTimeout(this,ID_BLINK);
     priv->blinkon=true;

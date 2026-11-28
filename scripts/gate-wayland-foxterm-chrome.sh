@@ -53,7 +53,7 @@ if [ ! -x "$BIN" ]; then
   echo "error: no binary at $BIN (build with scripts/build-fox2-wayland.sh)" >&2
   exit 2
   fi
-for tool in sway swaymsg; do
+for tool in sway swaymsg wtype; do
   command -v "$tool" >/dev/null 2>&1 || { echo "error: $tool not found" >&2; exit 2; }
   done
 if ! python3 -c 'import PIL' >/dev/null 2>&1; then
@@ -330,9 +330,55 @@ kill "$app_pid" 2>/dev/null
 wait "$app_pid" 2>/dev/null
 app_pid=
 
+# --- Phase 3: the cursor is drawn in the focused grid --------------------
+# FXTerminal::onFocusIn() did not chain to the base handler, so FLAG_FOCUSED
+# stayed clear, hasFocus() was false and the cursor was never painted - vim
+# showed no cursor at all.  The child prints nothing here, so the cursor cell is
+# a solid block of the cursor colour.
+echo "==> phase 3: the cursor is drawn"
+seed_profile "$RUN/home-cursor" true
+HOME="$RUN/home-cursor" FOX_WAYLAND_DUMP="$RUN/dump" "$BIN"     --execute /bin/sh -c 'sleep 300' >"$RUN/app-cursor.log" 2>&1 &
+app_pid=$!
+sleep 1.5
+# The cursor is drawn while the window has the keyboard focus.  A headless sway
+# has no keyboard until a client provides one, so wtype presses a modifier that
+# sends nothing to the child
+swaymsg '[title="FoxTerm - Terminal"] focus' >/dev/null 2>&1
+sleep 0.3
+wtype -s 100 -k Shift_L 2>/dev/null
+sleep 0.8
+if grab cursor; then
+  cursor=$(python3 - "$RUN/cursor.ppm" <<'EOF'
+import sys
+from PIL import Image
+image = Image.open(sys.argv[1]).convert("RGB")
+px = image.load()
+# The empty grid puts the cursor in the first cell: 6 px padding, 27 rows of
+# strip and hairline, 8x18 cells
+solid = 0
+for y in range(33, 51):
+    for x in range(6, 14):
+        r,g,b = px[x, y]
+        if r > 200 and g > 200 and b > 200:
+            solid += 1
+print(solid)
+EOF
+)
+  if [ "${cursor:-0}" -gt 130 ]; then
+    echo "    the cursor cell is a filled block ($cursor of 144 pixels)"
+  else
+    note "the cursor is not drawn in the focused grid ($cursor of 144 pixels are light)"
+    fi
+else
+  note "no frame for the cursor check"
+  fi
+kill "$app_pid" 2>/dev/null
+wait "$app_pid" 2>/dev/null
+app_pid=
+
 if [ "$fail" -ne 0 ]; then
   echo "FAIL: see $RUN" >&2
   exit 1
   fi
-echo "PASS: the grid padding, the hairline and the transient status line are correct"
+echo "PASS: the grid padding, the hairline, the cursor and the transient status line are correct"
 exit 0
