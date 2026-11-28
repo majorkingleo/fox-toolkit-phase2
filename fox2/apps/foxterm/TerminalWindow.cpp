@@ -93,6 +93,7 @@ FXDEFMAP(TerminalWindow) TerminalWindowMap[]={
   FXMAPFUNCS(SEL_COMMAND,TerminalWindow::ID_ENCODING0,TerminalWindow::ID_ENCODING_LAST,TerminalWindow::onCmdEncoding),
   FXMAPFUNCS(SEL_UPDATE,TerminalWindow::ID_ENCODING0,TerminalWindow::ID_ENCODING_LAST,TerminalWindow::onUpdEncoding),
   FXMAPFUNC(SEL_CHANGED,FXTerminal::ID_ENCODING_LOSS,TerminalWindow::onCmdEncodingLoss),
+  FXMAPFUNCS(SEL_COMMAND,TerminalWindow::ID_THEME_CLASSIC,TerminalWindow::ID_THEME_BONAFIDES_DARK,TerminalWindow::onTheme),
   FXMAPFUNC(SEL_COMMAND,TerminalWindow::ID_ABOUT,TerminalWindow::onCmdAbout),
   FXMAPFUNC(SEL_COMMAND,TerminalWindow::ID_QUIT,TerminalWindow::onCmdQuit),
   FXMAPFUNC(SEL_SIGNAL,TerminalWindow::ID_QUIT,TerminalWindow::onSignalQuit),
@@ -106,7 +107,7 @@ FXIMPLEMENT(TerminalWindow,FXMainWindow,TerminalWindowMap,ARRAYNUMBER(TerminalWi
 
 
 // Construct
-TerminalWindow::TerminalWindow(FXApp* a,const FXTerminalLaunch& l,const FXString& active,FXbool withtab):FXMainWindow(a,"FoxTerm",nullptr,nullptr,DECOR_ALL,settingInt(a,"x",80),settingInt(a,"y",80),settingInt(a,"w",900),settingInt(a,"h",620)),launch(l),activeprofile(active),current(-1),contexttab(-1),autostart(withtab){
+TerminalWindow::TerminalWindow(FXApp* a,const FXTerminalLaunch& l,const FXString& active,FXbool withtab):FXMainWindow(a,"FoxTerm",nullptr,nullptr,DECOR_ALL,settingInt(a,"x",80),settingInt(a,"y",80),settingInt(a,"w",900),settingInt(a,"h",620)),launch(l),activeprofile(active),current(-1),contexttab(-1),themePreset(0),autostart(withtab){
   contents=new FXVerticalFrame(this,FXuint(LAYOUT_FILL_X)|FXuint(LAYOUT_FILL_Y)|FXuint(FRAME_NONE),0,0,0,0,0,0,0,0,0,0);
   tabrow=new FXHorizontalFrame(contents,FXuint(LAYOUT_FILL_X)|FXuint(FRAME_NONE),0,0,0,0,0,0,0,0,0,0);
   tabbar=new TerminalTabBar(tabrow,this,0,LAYOUT_FILL_X|LAYOUT_CENTER_Y,0,0,0,0,2,2,2,2);
@@ -135,6 +136,20 @@ TerminalWindow::TerminalWindow(FXApp* a,const FXTerminalLaunch& l,const FXString
     new FXMenuCommand(opacitymenu,"0%",nullptr,this,ID_OPACITY0+4);
     new FXMenuCascade(mainmenu,"Opacity",nullptr,opacitymenu);
     }
+
+  // Theme switcher, the same shape chartdemo uses: one radio per built-in
+  // preset, the check follows the colors in use, and the choice is written to
+  // [SETTINGS] theme so that FXApp::init applies it again on the next start
+  thememenu=new FXMenuPane(this);
+  classicTheme=new FXMenuRadio(thememenu,"FOX default",this,ID_THEME_CLASSIC);
+  darkTheme=new FXMenuRadio(thememenu,"FOX dark",this,ID_THEME_DARK);
+  breezeTheme=new FXMenuRadio(thememenu,"FOX Breeze Light",this,ID_THEME_BREEZE);
+  breezeDarkTheme=new FXMenuRadio(thememenu,"FOX Breeze Dark",this,ID_THEME_BREEZE_DARK);
+  breezeDarkLayanTheme=new FXMenuRadio(thememenu,"FOX Breeze Dark Layan",this,ID_THEME_BREEZE_DARK_LAYAN);
+  bonaFidesDarkTheme=new FXMenuRadio(thememenu,"FOX BonaFides Dark",this,ID_THEME_BONAFIDES_DARK);
+  themePreset=detectThemePreset();
+  updateThemeMenu();
+  new FXMenuCascade(mainmenu,"&Theme",nullptr,thememenu);
   new FXMenuCommand(mainmenu,"Next Tab\tCtl-Tab",nullptr,this,ID_NEXT_TAB);
   new FXMenuCommand(mainmenu,"Previous Tab\tCtl-Shift-Tab",nullptr,this,ID_PREV_TAB);
   new FXMenuSeparator(mainmenu);
@@ -974,6 +989,85 @@ long TerminalWindow::onCmdOpacity(FXObject*,FXSelector sel,void*){
   }
 
 
+// Return the preset that matches the colors in use.  A theme loaded from a
+// file or from the desktop has another surface color and matches nothing, so
+// the menu shows no check rather than the wrong one.
+FXuint TerminalWindow::detectThemePreset() const {
+  FXColor surface=getApp()->getTheme()->color(ROLE_SURFACE);
+  if(surface==FXRGB(212,208,200)) return THEME_PRESET_CLASSIC;
+  if(surface==FXRGB(45,45,45)) return THEME_PRESET_DARK;
+  if(surface==FXRGB(239,240,241)) return THEME_PRESET_BREEZE;
+  if(surface==FXRGB(32,35,38)) return THEME_PRESET_BREEZE_DARK;
+  if(surface==FXRGB(51,51,59)) return THEME_PRESET_BREEZE_DARK_LAYAN;
+  if(surface==FXRGB(31,42,57)) return THEME_PRESET_BONAFIDES_DARK;
+  return 0;
+  }
+
+
+// Check the entry of the theme in use and nothing else
+void TerminalWindow::updateThemeMenu(){
+  classicTheme->setCheck(themePreset==THEME_PRESET_CLASSIC);
+  darkTheme->setCheck(themePreset==THEME_PRESET_DARK);
+  breezeTheme->setCheck(themePreset==THEME_PRESET_BREEZE);
+  breezeDarkTheme->setCheck(themePreset==THEME_PRESET_BREEZE_DARK);
+  breezeDarkLayanTheme->setCheck(themePreset==THEME_PRESET_BREEZE_DARK_LAYAN);
+  bonaFidesDarkTheme->setCheck(themePreset==THEME_PRESET_BONAFIDES_DARK);
+  }
+
+
+// Switch the application theme
+long TerminalWindow::onTheme(FXObject*,FXSelector sel,void*){
+  FXTheme theme=*getApp()->getTheme();
+  FXString name;
+  FXString label;
+  switch(FXSELID(sel)){
+    case ID_THEME_DARK:
+      theme.setDark();
+      themePreset=THEME_PRESET_DARK;
+      name="dark";
+      label="FOX dark";
+      break;
+    case ID_THEME_BREEZE:
+      theme.setBreezeLight();
+      themePreset=THEME_PRESET_BREEZE;
+      name="breeze";
+      label="FOX Breeze Light";
+      break;
+    case ID_THEME_BREEZE_DARK:
+      theme.setBreezeDark();
+      themePreset=THEME_PRESET_BREEZE_DARK;
+      name="breeze-dark";
+      label="FOX Breeze Dark";
+      break;
+    case ID_THEME_BREEZE_DARK_LAYAN:
+      theme.setBreezeDarkLayan();
+      themePreset=THEME_PRESET_BREEZE_DARK_LAYAN;
+      name="breeze-dark-layan";
+      label="FOX Breeze Dark Layan";
+      break;
+    case ID_THEME_BONAFIDES_DARK:
+      theme.setBonaFidesDark();
+      themePreset=THEME_PRESET_BONAFIDES_DARK;
+      name="bonafides-dark";
+      label="FOX BonaFides Dark";
+      break;
+    default:
+      theme.setClassic();
+      themePreset=THEME_PRESET_CLASSIC;
+      name="classic";
+      label="FOX default";
+      break;
+    }
+  updateThemeMenu();
+  // FXApp::init reads this key again, so the choice survives a restart; the
+  // registry is written out on quit like the rest of the settings
+  getApp()->reg().writeStringEntry("SETTINGS","theme",name.text());
+  getApp()->setTheme(theme);
+  showStatus(FXString("Theme: ")+label);
+  return 1;
+  }
+
+
 // About
 long TerminalWindow::onCmdAbout(FXObject*,FXSelector,void*){
   FXMessageBox::information(this,MBOX_OK,"About FoxTerm","FoxTerm\nA FOX terminal widget application.\nCopyright (C) 2026 Jeroen van der Zijp");
@@ -994,6 +1088,7 @@ TerminalWindow::~TerminalWindow(){
   // Menu panes are owned, not children; delete every one before the window
   // goes, or their commands keep a target that no longer exists
   delete tabmenu;
+  delete thememenu;
   delete encodingmenu;
   delete contextmenu;
   delete opacitymenu;

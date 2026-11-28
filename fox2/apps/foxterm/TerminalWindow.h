@@ -69,6 +69,13 @@ protected:
   FXMenuPane       *encodingmenu;
   FXMenuPane       *tabmenu;
   FXMenuPane       *opacitymenu;
+  FXMenuPane       *thememenu;
+  FXMenuRadio      *classicTheme;
+  FXMenuRadio      *darkTheme;
+  FXMenuRadio      *breezeTheme;
+  FXMenuRadio      *breezeDarkTheme;
+  FXMenuRadio      *breezeDarkLayanTheme;
+  FXMenuRadio      *bonaFidesDarkTheme;
   FXCanvas         *rule;
   FXSwitcher       *switcher;
   FXLabel          *status;
@@ -81,6 +88,7 @@ protected:
   FXString          activeprofile;
   FXint             current;
   FXint             contexttab;        // tab the tab strip menu belongs to
+  FXuint            themePreset;       // THEME_PRESET_xxx of the theme in use
   FXbool            autostart;
 protected:
   TerminalWindow(){}
@@ -96,6 +104,10 @@ protected:
   /// Move a tab into its own window; refused when it is the only tab
   void detachTab(FXint index);
   void rebuildProfileMenu();
+  /// Return the THEME_PRESET_xxx that matches the colors in use, or 0
+  FXuint detectThemePreset() const;
+  /// Put the check on the entry of the theme in use
+  void updateThemeMenu();
   void terminateTabs();
   void showStatus(const FXString& text,FXbool transient=true);
   void hideStatus();
@@ -251,6 +263,9 @@ public:
   /// Report text the active encoding cannot express
   long onCmdEncodingLoss(FXObject*,FXSelector,void*);
 
+  /// Switch the application theme and remember it in the registry
+  long onTheme(FXObject*,FXSelector sel,void*);
+
   /// Show About
   long onCmdAbout(FXObject*,FXSelector,void*);
 public:
@@ -289,6 +304,12 @@ public:
     ID_TABMENU_DETACH,
     ID_TABMENU_CLOSE,
     ID_CLOSE_OTHERS,
+    ID_THEME_CLASSIC,
+    ID_THEME_DARK,
+    ID_THEME_BREEZE,
+    ID_THEME_BREEZE_DARK,
+    ID_THEME_BREEZE_DARK_LAYAN,
+    ID_THEME_BONAFIDES_DARK,
     ID_ABOUT,
     ID_QUIT,
     ID_LAST
