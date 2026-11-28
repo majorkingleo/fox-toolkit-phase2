@@ -432,6 +432,8 @@ FXApp::FXApp(const FXString& name,const FXString& vendor):registry(name,vendor),
 
   // Theme font roles inherit the normal font until a theme names one
   clearElms(roleFonts,FONT_LAST);
+  clearElms(releasedFonts,ARRAYNUMBER(releasedFonts));
+  releasedFontCount=0;
   monodescset=false;
 
   // We delete the stock font
@@ -1536,6 +1538,9 @@ void FXApp::releaseRoleFonts(){
   monodescset=false;
   for(i=0; i<FONT_LAST; i++){
     if(roleFonts[i] && roleFonts[i]!=normalFont){
+      // Remember the value, so a widget that cached this font can still
+      // recognize it in retargetRoleFont() after the theme change
+      if(releasedFontCount<ARRAYNUMBER(releasedFonts)) releasedFonts[releasedFontCount++]=roleFonts[i];
       roleFonts[i]->destroy();
       delete roleFonts[i];
       }
@@ -1543,7 +1548,11 @@ void FXApp::releaseRoleFonts(){
     }
   for(set=fontsets; set; set=set->next){
     for(i=0; i<FONT_LAST; i++){
-      if(set->roles[i]){ set->roles[i]->destroy(); delete set->roles[i]; }
+      if(set->roles[i]){
+        if(releasedFontCount<ARRAYNUMBER(releasedFonts)) releasedFonts[releasedFontCount++]=set->roles[i];
+        set->roles[i]->destroy();
+        delete set->roles[i];
+        }
       set->roles[i]=nullptr;
       }
     }
@@ -1694,7 +1703,11 @@ FXFont* FXApp::getNormalFont(FXint dpivalue){
 // Retarget a widget font for the DPI of its monitor, following a theme font
 // role while the widget still uses the font the theme gave it
 FXFont* FXApp::retargetRoleFont(FXFont* font,FXint role,FXint dpivalue){
+  FXint i;
   if(font==normalFont || font==getRoleFont(role)) return getRoleFont(role,dpivalue);
+  for(i=0; i<releasedFontCount; i++){
+    if(font==releasedFonts[i]) return getRoleFont(role,dpivalue);
+    }
   return retargetNormalFont(font,dpivalue);
   }
 
@@ -2004,7 +2017,11 @@ void FXApp::setTheme(const FXTheme& thm){
     if(theme.font(m).getFont()!=thm.font(m).getFont()) relayout=true;
     }
 
-  // The cached role fonts belong to the old theme
+  // The cached role fonts belong to the old theme.  The pointers of the ones
+  // this change releases are kept, because widgets still hold them when the
+  // theme is applied to them; applyFontScale() releases again, so the record
+  // is cleared here and not in releaseRoleFonts()
+  releasedFontCount=0;
   releaseRoleFonts();
 
   theme=thm;

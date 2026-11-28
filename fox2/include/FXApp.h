@@ -207,6 +207,8 @@ private:
   FXint            signalreceived;      // Latest signal received
   FXFont          *normalFont;          // Normal font
   FXFont          *roleFonts[FONT_LAST];// Fonts for the theme's font roles
+  FXFont          *releasedFonts[FONT_LAST*4]; // Role fonts that a release deleted
+  FXint            releasedFontCount;   // Number of valid entries in releasedFonts
   FXFontDesc       basefontdesc;        // Unscaled normal font description
   struct FXFontSet;                     // Fonts realized for another monitor
   FXFontSet       *fontsets;            // Fonts realized for other DPIs
@@ -399,7 +401,9 @@ protected:
   /// Dispatch a window message
   virtual FXival dispatchEvent(FXID hwnd,FXuint iMsg,FXuval wParam,FXival lParam);
 
-  /// Destroy and forget the cached theme role fonts
+  /// Destroy and forget the cached theme role fonts; the released pointers are
+  /// remembered until the next theme change, so that retargetRoleFont() can
+  /// still recognize a font a widget cached before the change
   void releaseRoleFonts();
 
   /// Return the description of a font role; the fixed pitch role falls back
@@ -517,7 +521,9 @@ public:
   FXFont* retargetNormalFont(FXFont* font,FXint dpivalue);
 
   /// Retarget a widget font for the given DPI, following a theme font role
-  /// while the widget still uses the font the theme gave it
+  /// while the widget still uses the font the theme gave it.  A role font that
+  /// a theme change released is recognized and replaced by the font of the new
+  /// theme, so a widget may keep the pointer it cached through setTheme()
   FXFont* retargetRoleFont(FXFont* font,FXint role,FXint dpivalue);
 
   /// Begin of wait-cursor block; wait-cursor blocks may be nested.
