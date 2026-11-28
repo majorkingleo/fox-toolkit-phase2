@@ -2186,12 +2186,16 @@ witness that a menu entry really ran.
 Result: the gate passes, and the surrounding gates still pass on the same
 build: `gate-wayland-foxterm`, `-metrics`, `-chrome` and `-context`, plus
 `terminalmodel` and `pty`. The X11 build (`scripts/build-fox2-linux.sh`) is
-clean and the new and changed library sources compile for Win32 with
-`x86_64-w64-mingw32-g++`. Not run: an X11 runtime check of the encoding menu
-(no X server in this checkout) and a real Windows or ConPTY run; on Windows the
-PTY output is UTF-8 by construction (section 7.3), so a single byte encoding
-there only affects how already decoded text is redrawn, which is why the
-Windows profile default stays UTF-8.
+clean. The Win32 target is cross-built whole with
+`scripts/build-fox2-mingw-cross.sh --cmake --clean` (616 targets,
+`libFOX-2.0.dll`, `foxterm.exe`, `terminalmodel.exe`, `pty.exe`), and
+`terminalmodel.exe` passes under Wine, so the charset tables, the parser path
+and the width rule hold in the Windows build as well. Not run: an X11 runtime
+check of the encoding menu (no X server in this checkout), a real Windows GUI
+run, and ConPTY (`pty.exe` skips under Wine: the API is not functional there).
+On Windows the PTY output is UTF-8 by construction (section 7.3), so a single
+byte encoding there only affects how already decoded text is redrawn, which is
+why the Windows profile default stays UTF-8.
 
 Still missing from R20: a grapheme the set cannot express is reported once per
 event, not once per character, and the status line of a lossy paste can be
@@ -2244,6 +2248,13 @@ Gates that cover the report:
   two. Phase 7 detaches with `Ctrl+Shift+M`, then right-clicks in the detached
   window: the menu posts, the application stays up, and the old crash path is
   gone.
+
+Cross-build state: the same `--cmake --clean` MinGW build that covers B6
+completes without a warning from the touched files, and `terminalmodel.exe`
+passes under Wine. The Autotools cross path (`scripts/build-fox2-mingw-cross.sh
+--fast`) fails in this checkout before it reaches any of this work, because an
+out-of-tree Autotools build has no rule for the generated `lib/icons.cpp`; use
+`--cmake` for the Win32 compile check.
 
 Observed while verifying, not fixed: after the profile dialog has been accepted,
 the first click on the profile drop-down of that window is hit-tested to the tab
