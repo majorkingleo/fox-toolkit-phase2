@@ -2095,6 +2095,13 @@ Bugs and gaps found in review:
   never reset at a line boundary, so the cursor ended on another row and column
   (`32,2` became `13,107`) and the shell's next output was written there. See
   "Fix result (B8)" below.
+- **B10 No cursor is drawn in the grid. FIXED.** `fxterm` showed no cursor,
+  in the shell as well as in `vim`, although text could be typed and vim showed
+  the right screen. `FXTerminal::onFocusIn()` handled `SEL_FOCUSIN` without
+  chaining to the base class, so `FLAG_FOCUSED` was never set, `hasFocus()`
+  stayed false, and the paint gate `hasFocus() && mode 25` never opened. Keys
+  still arrived through the shell's default chain, which is why typing worked.
+  See "Fix result (B10)" below.
 - **B9 The row above the first line of a full-screen program is a leftover
   row. FIXED.** Opening a file in `vim` showed the file's first line on the
   second row of the grid and, above it, the last row of the shell's scrollback
@@ -2937,6 +2944,33 @@ Result: the scroll gate passes all seven phases, and `gate-wayland-foxterm`,
 neutral). Not ours: the vim status line in `tmp/vim.png` shows a nonsense line
 count (`94846170565176 Zeilen`); that number is in vim's own output in the
 captured PTY stream, so it is a vim-side oddity here, not the terminal.
+
+
+### Fix result (B10)
+
+`FXTerminal::onFocusIn()` and `onFocusOut()` now call `FXScrollArea::onFocusIn/
+onFocusOut()` (the `FXWindow` implementations) before doing their own work:
+`FXWindow::onFocusIn()` sets `FLAG_FOCUSED` and hands the focus down the chain,
+and `hasFocus()` is what the cursor paint tests.  Plain oversight; the cursor
+blink timer, the mode 25 test and the cursor colours were all correct.
+
+Measured with a temporary print at paint time: before the fix `hasFocus=0`
+(after the compositor handed the keyboard to the shell) and after it
+`hasFocus=1 shellFocus=1`, cursor at `0,0`, with the first cell a solid
+255,255,255 block.
+
+Gate: `scripts/gate-wayland-foxterm-chrome.sh` got phase 3. `grep` on a frame can
+not tell a cursor from text, so the child prints nothing at all and the first
+8x18 cell must be filled: 144 of 144 light pixels, which the old build reports as
+0.  The phase has to give the window the keyboard first (`swaymsg focus` plus a
+modifier press through `wtype`), because a headless sway has no keyboard until a
+client like `wtype` provides one, and the cursor is only drawn for a focused
+window.
+
+Result: the chrome gate passes its three phases, and `gate-wayland-foxterm`,
+`-metrics`, `-context`, `-encoding`, `-theme`, `-scroll`, `terminalmodel` and
+`pty` still pass.  X11 and Win32 cross builds are clean.  Not done, and not
+planned: the hollow cursor for an unfocused window (visual step S5, closed).
 
 
 ## 14. Tests and verification
