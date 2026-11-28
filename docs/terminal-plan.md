@@ -2095,6 +2095,16 @@ Bugs and gaps found in review:
   never reset at a line boundary, so the cursor ended on another row and column
   (`32,2` became `13,107`) and the shell's next output was written there. See
   "Fix result (B8)" below.
+- **B9 The row above the first line of a full-screen program is a leftover
+  row. FIXED.** Opening a file in `vim` showed the file's first line on the
+  second row of the grid and, above it, the last row of the shell's scrollback
+  (`tmp/vim.png`). vim enters the alternate screen and homes and clears it, so
+  the model was right: replaying the captured PTY stream through
+  `FXTerminalScreen` gives the file's first line at row 0. The widget painted one
+  row too many: the scroll position was measured in pixels including the grid
+  padding while the grid is smaller than the viewport by up to a cell, so at the
+  end of the scrollback `firstVisibleRow` was the last scrollback row and the
+  paint drew it above the alternate screen. See "Fix result (B9)" below.
 - **B6 Detaching the last tab, then right-clicking, crashes. FIXED.** `Detach
   Tab` was enabled with a single tab, so `detachTab()` moved the session into a
   new window and deleted the old one. The moved `FXTerminal` kept reporting to
@@ -2885,6 +2895,48 @@ Result: the gate passes, and the terminal gates still pass on the same build:
 `-theme`, plus `terminalmodel` and `pty`. Not verified: the X11 and Win32
 runtime for scrolling (the change is backend neutral; the Win32 target is
 cross-compiled).
+
+
+### Fix result (B9)
+
+Not a regression of B7 or B8: the geometry of the scroll position itself was
+inconsistent. The scroll offset was in pixels over a content height of
+`2*padding + rows*cellh`, the grid is `rows = (viewport - 2*padding)/cellh` rows,
+and the paint placed row `r` at `contentY + padding + r*cellh`. At the end of the
+scrollback that puts the viewport top a few pixels above the first screen row
+(line 33 of the grid in a 613 px viewport), and `firstVisibleRow` then reports the
+last scrollback row, which the paint draws as a partial row at the top. Short
+output never shows it because there is no scrollback row above; `vim` shows it
+because the alternate screen does not clear the scrollback and the row above its
+first line is exactly that leftover row.
+
+The scroll position now counts whole rows, the way every other terminal does, and
+the padding is chrome outside it:
+
+- `contentheight = scrollback*cellh + max(viewport, rows*cellh)`: the rows that
+  can be scrolled through plus the viewport that shows them. With no scrollback
+  it is exactly the viewport, so the scroll bar still hides when everything fits.
+- `firstVisibleRow() = -contentY / cellh`, and the paint, the cursor and the IME
+  spot place row `r` at `padding + (r - firstRow)*cellh`: the grid always starts
+  inside the padding, a row is never drawn half way up, and the pixels left over
+  below the last row are background.
+- The wheel line is `cellh/3`, so one notch moves about three rows; before, a
+  notch was ten pixels over a row-quantized view.
+
+Gate: `scripts/gate-wayland-foxterm-scroll.sh` got phase 7: the child prints 60
+green rows, enters the alternate screen the way vim does (`\e[?1049h`,
+`\e[H\e[2J`), paints a blue block at row 1 and sleeps. The frame must contain no
+green pixel in the grid (no scrollback row above the program), a blue block, and
+its first line must be at the top of the grid (y 33 = 27 rows of strip and
+hairline plus the 6 px padding). The old build fails it with 429 green pixels in
+the grid, so the gate pins the artifact.
+
+Result: the scroll gate passes all seven phases, and `gate-wayland-foxterm`,
+`-metrics`, `-chrome`, `-context`, `-encoding`, `-theme`, `terminalmodel` and
+`pty` still pass. Not verified: X11 and Win32 runtime (the change is backend
+neutral). Not ours: the vim status line in `tmp/vim.png` shows a nonsense line
+count (`94846170565176 Zeilen`); that number is in vim's own output in the
+captured PTY stream, so it is a vim-side oddity here, not the terminal.
 
 
 ## 14. Tests and verification
