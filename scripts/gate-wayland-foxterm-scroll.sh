@@ -26,6 +26,8 @@
 #      the screen wide and narrow again (and reflowed it, which also lost the
 #      cursor row), so output printed afterwards ended up in the middle of the
 #      grid.
+#   7. a full-screen program (the alternate screen, the way vim opens it) starts
+#      at the first row, and no row of the shell's screen is painted above it.
 #
 #   ./scripts/gate-wayland-foxterm-scroll.sh
 #   ./scripts/gate-wayland-foxterm-scroll.sh --bin=FILE --build=DIR
@@ -315,6 +317,65 @@ PY
       fi
     fi
   alive || note "the application ended during phase 6"
+  fi
+
+echo "==> phase 7: a full-screen program starts at the first row"
+# vim enters the alternate screen with \e[?1049h then \e[H\e[2J and paints its
+# first line at row 1.  The shell's scrollback must not be painted on that
+# screen: the row above the first line used to be the last scrollback row, which
+# is what looked like a leftover line in vim.
+kill "$app_pid" 2>/dev/null; wait "$app_pid" 2>/dev/null; app_pid=""
+"$BIN" --execute /bin/sh -c '
+n=0; while [ $n -lt 60 ]; do printf "\033[42mGRN%03d\033[0m\n" $n; n=$((n+1)); done
+printf "\033[?1049h\033[H\033[2J\033[1;1H"
+printf "\033[44mALT TOP\033[0m\n"
+n=0; while [ $n -lt 5 ]; do printf "\033[44mALT%03d\033[0m\n" $n; n=$((n+1)); done
+sleep 300
+' >"$RUN/app3.log" 2>&1 &
+app_pid=$!
+if ! wait_title "FoxTerm - Terminal" 80; then
+  note "no FoxTerm window appeared for phase 7"
+else
+  sleep 2
+  grim "$RUN/frame-alt.png" 2>>"$RUN/grim.log" || note "grim could not capture the alternate screen"
+  alt=$(python3 - "$RUN/frame-alt.png" <<'PY'
+import sys
+from PIL import Image
+im=Image.open(sys.argv[1]).convert("RGB")
+w,h=im.size
+data=im.tobytes()
+red=green=blue=0
+firstblue=-1
+for y in range(h):
+    for x in range(w):
+        i=(y*w+x)*3
+        r=data[i]; g=data[i+1]; b=data[i+2]
+        if r>100 and g<70 and b<70: red+=1
+        elif g>100 and r<70 and b<90: green+=1
+        elif b>100 and r<70 and g<90:
+            blue+=1
+            # the tab strip carries a blue accent line; the grid starts below it
+            if firstblue<0 and y>30: firstblue=y
+print(red,green,blue,firstblue)
+PY
+)
+  read -r red green blue firstblue <<<"$alt"
+  if [ "${green:-0}" -lt 20 ] && [ "${red:-0}" -lt 20 ]; then
+    echo "    no row of the primary screen is painted on the alternate screen"
+  else
+    note "the primary screen shows through on the alternate screen (red $red, green $green)"
+    fi
+  if [ "${blue:-0}" -gt 200 ]; then
+    echo "    the full-screen program is drawn ($blue blue pixels)"
+  else
+    note "the alternate screen is empty ($blue blue pixels)"
+    fi
+  if [ "${firstblue:--1}" -ge 0 ] && [ "${firstblue:--1}" -le 50 ]; then
+    echo "    its first line is at the top of the grid (y $firstblue)"
+  else
+    note "its first line is not at the top of the grid (y $firstblue)"
+    fi
+  alive || note "the application ended on the alternate screen"
   fi
 
 if [ "$fail" -ne 0 ]; then

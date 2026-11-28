@@ -279,7 +279,7 @@ static void setWordSelection(FXTerminalPrivate *p,FXint row,FXint col){
 
 // Map a content row to the first visible row
 static FXint firstVisibleRow(FXTerminal *term,FXTerminalPrivate *p){
-  FXint first=(-term->getContentY()-p->margintop)/FXMAX(1,p->cellh);
+  FXint first=(-term->getContentY())/FXMAX(1,p->cellh);
   return FXMAX(0,first);
   }
 
@@ -597,7 +597,7 @@ void FXTerminal::updateContentSize(){
   FXbool follow;
   FXint newheight;
   if(!priv) return;
-  newheight=priv->margintop+priv->marginbottom+(priv->screen.getScrollbackCount()+priv->screen.getRows())*priv->cellh;
+  newheight=priv->screen.getScrollbackCount()*priv->cellh+FXMAX(getVisibleHeight(),priv->screen.getRows()*priv->cellh);
   if(newheight==priv->contentheight) return;
   follow=priv->follow;
   priv->contentheight=newheight;
@@ -643,7 +643,7 @@ void FXTerminal::layout(){
       if(priv->pty.isRunning()) priv->pty.resize(columns,rows);
       }
     priv->contentwidth=priv->marginleft+priv->marginright+columns*priv->cellw;
-    priv->contentheight=priv->margintop+priv->marginbottom+(priv->screen.getScrollbackCount()+rows)*priv->cellh;
+    priv->contentheight=priv->screen.getScrollbackCount()*priv->cellh+FXMAX(getVisibleHeight(),rows*priv->cellh);
     placeScrollBars(width,height);
     nvw=FXMAX(1,getVisibleWidth()-priv->marginleft-priv->marginright);
     nvh=FXMAX(1,getVisibleHeight()-priv->margintop-priv->marginbottom);
@@ -652,6 +652,9 @@ void FXTerminal::layout(){
     vh=nvh;
     }
   if(follow) moveContents(0,-FXMAX(0,priv->contentheight-getVisibleHeight()));
+  // A wheel notch moves wheelLines*line: three rows is what a terminal user
+  // expects, and the grid snaps to whole rows
+  vertical->setLine(FXMAX(1,priv->cellh/3));
   }
 
 
@@ -1283,7 +1286,7 @@ long FXTerminal::onPaint(FXObject*,FXSelector,void* ptr){
   visible=FXMAX(1,(getVisibleHeight()-priv->margintop-priv->marginbottom+priv->cellh-1)/FXMAX(1,priv->cellh));
   for(r=firstrow; r<total && r<firstrow+visible+1; r++){
     const FXTerminalRow& row=rowAt(priv,r);
-    y=getContentY()+priv->margintop+r*priv->cellh;
+    y=priv->margintop+(r-firstrow)*priv->cellh;
     if(y+priv->cellh<event->rect.y || y>event->rect.y+event->rect.h) continue;
     deferred.clear();
     for(c=0; c<priv->screen.getColumns(); ){
@@ -1380,7 +1383,7 @@ long FXTerminal::onPaint(FXObject*,FXSelector,void* ptr){
       const FXTerminalRow& row=rowAt(priv,cursor);
       c=priv->screen.getCursorColumn();
       x=priv->marginleft+c*priv->cellw;
-      y=getContentY()+priv->margintop+cursor*priv->cellh;
+      y=priv->margintop+(cursor-firstrow)*priv->cellh;
       FXint style=priv->screen.getCursorStyle();
       FXbool blinkstyle=(style==TERMCURSOR_BLOCKBLINK || style==TERMCURSOR_UNDERLINEBLINK || style==TERMCURSOR_BARBLINK);
       if(!blinkstyle || priv->blinkon){
@@ -1677,7 +1680,7 @@ long FXTerminal::onIMEStart(FXObject*,FXSelector,void*){
   row=hist+priv->screen.getCursorRow();
   if(row>=firstrow && row<firstrow+visible){
     x=priv->marginleft+priv->screen.getCursorColumn()*priv->cellw;
-    y=getContentY()+priv->margintop+(row+1)*priv->cellh;
+    y=priv->margintop+(row+1-firstrow)*priv->cellh;
     getComposeContext()->setSpot(x,y);
     }
   return 1;
