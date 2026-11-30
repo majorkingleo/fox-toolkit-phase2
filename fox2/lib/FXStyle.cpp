@@ -497,9 +497,20 @@ FXRectangle FXStyle::drawButton(FXDCWindow& dc,FXint x,FXint y,FXint w,FXint h,c
       }
 
     // Windows are created with a black background pixel, so the area outside
-    // the rounded shape must be filled with the parent's color first
+    // the rounded shape must be filled with the parent's color first.  Only
+    // the strips the face and shadow never cover are filled (the corner
+    // squares, the right column and the bottom rows); the interior is painted
+    // over by the face, so it must not be cleared first or it flashes on
+    // drawables that are not double buffered.
+    FXint cw=FXMIN(radius+1,w);
+    FXint ch=FXMIN(radius+1,h);
     dc.setForeground(state.parentBack);
-    dc.fillRectangle(x,y,w,h);
+    dc.fillRectangle(x,y,cw,ch);
+    dc.fillRectangle(x+w-cw,y,cw,ch);
+    dc.fillRectangle(x,y+h-ch,cw,ch);
+    dc.fillRectangle(x+w-cw,y+h-ch,cw,ch);
+    dc.fillRectangle(x+w-1,y,1,h);
+    dc.fillRectangle(x,y+FXMAX(h-2,0),w,FXMIN(2,h));
 
     // A hairline shadow under the button, the way Breeze draws its box-shadow
     FXint faceh=h;
