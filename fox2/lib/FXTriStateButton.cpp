@@ -217,7 +217,8 @@ long FXTriStateButton::onQueryTip(FXObject* sender,FXSelector sel,void* ptr){
 long FXTriStateButton::onPaint(FXObject*,FXSelector,void* ptr){
   FXint tw=0,th=0,iw=0,ih=0,tx,ty,ix,iy;
   FXEvent *ev=(FXEvent*)ptr;
-  FXDCWindow dc(this,ev);
+  FXStylePaint paint(this,ev);
+  FXDCWindow& dc=paint.dc();
 
   // Got a border at all?
   if(options&(FRAME_RAISED|FRAME_SUNKEN)){

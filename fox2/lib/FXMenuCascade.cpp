@@ -292,7 +292,8 @@ long FXMenuCascade::onLeave(FXObject* sender,FXSelector sel,void* ptr){
 // Handle repaint
 long FXMenuCascade::onPaint(FXObject*,FXSelector,void* ptr){
   FXEvent *ev=(FXEvent*)ptr;
-  FXDCWindow dc(this,ev);
+  FXStylePaint paint(this,ev);
+  FXDCWindow& dc=paint.dc();
   FXint xx,yy;
 
   xx=LEADSPACE;

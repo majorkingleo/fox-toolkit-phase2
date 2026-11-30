@@ -360,7 +360,8 @@ long FXCheckButton::onHotKeyRelease(FXObject*,FXSelector,void*){
 long FXCheckButton::onPaint(FXObject*,FXSelector,void* ptr){
   FXEvent *ev=(FXEvent*)ptr;
   FXint tw=0,th=0,tx,ty,ix,iy;
-  FXDCWindow dc(this,ev);
+  FXStylePaint paint(this,ev);
+  FXDCWindow& dc=paint.dc();
 
   // Figure text size
   if(!label.empty()){

@@ -32,8 +32,12 @@
 namespace FX {
 
 
+class FXApp;
 class FXTheme;
+class FXWindow;
+class FXImage;
 class FXDCWindow;
+struct FXEvent;
 
 
 /// State handed to the style when drawing a button
@@ -75,6 +79,7 @@ protected:
   void    *dpy;                   // Display used for the mask cache
   FXCornerMask *masks;            // Cached corner masks by radius
   FXCheckMask  *checkmasks;       // Cached check-mark masks by size
+  FXImage      *buffer;           // Shared off-screen paint buffer
 protected:
 
   /// Probe whether the drawable supports antialiased compositing
@@ -102,6 +107,11 @@ public:
 
   /// Drop cached chrome resources after a theme change
   virtual void invalidate();
+
+  /// Return the shared off-screen buffer, at least w by h pixels, when widgets
+  /// must compose their chrome and content off-screen to avoid flicker; null
+  /// when the platform paints directly
+  FXImage* paintBuffer(FXApp* app,FXint w,FXint h);
 
   /// Return theme
   FXTheme* getTheme() const { return theme; }
@@ -159,6 +169,35 @@ public:
 
   /// Destructor
   virtual ~FXStyle();
+  };
+
+
+/**
+* Paint a widget for an expose event.  Where the style asks for it the widget
+* is composed in a shared off-screen buffer and only the finished exposed area
+* is copied to the window when this object goes out of scope, so intermediate
+* states (cleared background, chrome, label) are never visible.  Otherwise it
+* paints directly, exactly like an FXDCWindow.
+*/
+class FXAPI FXStylePaint {
+private:
+  FXWindow    *window;            // Window being painted
+  FXDCWindow  *context;           // Device context painted into
+  FXImage     *image;             // Off-screen buffer, or null
+  FXRectangle  area;              // Exposed area
+private:
+  FXStylePaint(const FXStylePaint&);
+  FXStylePaint &operator=(const FXStylePaint&);
+public:
+
+  /// Begin painting the exposed area of the window
+  FXStylePaint(FXWindow* win,FXEvent* ev);
+
+  /// Device context to paint with
+  FXDCWindow& dc(){ return *context; }
+
+  /// Finish painting and copy the buffer to the window
+  ~FXStylePaint();
   };
 
 }

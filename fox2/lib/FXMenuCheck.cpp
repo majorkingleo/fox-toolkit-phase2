@@ -294,7 +294,8 @@ long FXMenuCheck::onCmdAccel(FXObject*,FXSelector,void*){
 // Handle repaint
 long FXMenuCheck::onPaint(FXObject*,FXSelector,void* ptr){
   FXEvent *ev=(FXEvent*)ptr;
-  FXDCWindow dc(this,ev);
+  FXStylePaint paint(this,ev);
+  FXDCWindow& dc=paint.dc();
   FXint xx,yy;
 
   if(themedMenu(this)){

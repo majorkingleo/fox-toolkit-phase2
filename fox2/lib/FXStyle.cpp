@@ -38,6 +38,8 @@
 #include "FXEvent.h"
 #include "FXWindow.h"
 #include "FXVisual.h"
+#include "FXDrawable.h"
+#include "FXImage.h"
 #include "FXDCWindow.h"
 #include "FXApp.h"
 #include "FXTheme.h"
@@ -186,7 +188,7 @@ using namespace FX;
 namespace FX {
 
 // Construct style for given theme
-FXStyle::FXStyle(FXTheme* thm):theme(thm),xrender(false),xrenderChecked(false),dpy(nullptr),masks(nullptr),checkmasks(nullptr){
+FXStyle::FXStyle(FXTheme* thm):theme(thm),xrender(false),xrenderChecked(false),dpy(nullptr),masks(nullptr),checkmasks(nullptr),buffer(nullptr){
   }
 
 
@@ -194,6 +196,49 @@ FXStyle::FXStyle(FXTheme* thm):theme(thm),xrender(false),xrenderChecked(false),d
 FXStyle::~FXStyle(){
   invalidate();
   dpy=nullptr;
+  }
+
+
+// Return the shared off-screen paint buffer.  Only the Win32 backend draws
+// straight into the visible window, so only there is the intermediate state of
+// a repaint visible; the other backends present finished frames.  Classic
+// themes keep painting directly, their chrome has always been drawn that way.
+FXImage* FXStyle::paintBuffer(FXApp* app,FXint w,FXint h){
+#if defined(WIN32)
+  if(app && theme && 0<w && 0<h && 0<theme->metric(METRIC_CORNER_RADIUS)){
+    if(!buffer){
+      buffer=new FXImage(app,nullptr,0,w,h);
+      buffer->create();
+      }
+    else if(buffer->getWidth()<w || buffer->getHeight()<h){
+      buffer->resize(FXMAX(buffer->getWidth(),w),FXMAX(buffer->getHeight(),h));
+      }
+    return buffer;
+    }
+#else
+  FXUNUSED(app);
+  FXUNUSED(w);
+  FXUNUSED(h);
+#endif
+  return nullptr;
+  }
+
+
+// Begin painting the exposed area of the window
+FXStylePaint::FXStylePaint(FXWindow* win,FXEvent* ev):window(win),context(nullptr),image(nullptr),area(ev->rect){
+  image=win->getApp()->getStyle()->paintBuffer(win->getApp(),win->getWidth(),win->getHeight());
+  context=image?new FXDCWindow(image,ev):new FXDCWindow(win,ev);
+  }
+
+
+// Finish painting; copy the finished area from the buffer to the window
+FXStylePaint::~FXStylePaint(){
+  delete context;
+  context=nullptr;
+  if(image){
+    FXDCWindow wdc(window);
+    wdc.drawArea(image,area.x,area.y,area.w,area.h,area.x,area.y);
+    }
   }
 
 
@@ -497,20 +542,9 @@ FXRectangle FXStyle::drawButton(FXDCWindow& dc,FXint x,FXint y,FXint w,FXint h,c
       }
 
     // Windows are created with a black background pixel, so the area outside
-    // the rounded shape must be filled with the parent's color first.  Only
-    // the strips the face and shadow never cover are filled (the corner
-    // squares, the right column and the bottom rows); the interior is painted
-    // over by the face, so it must not be cleared first or it flashes on
-    // drawables that are not double buffered.
-    FXint cw=FXMIN(radius+1,w);
-    FXint ch=FXMIN(radius+1,h);
+    // the rounded shape must be filled with the parent's color first
     dc.setForeground(state.parentBack);
-    dc.fillRectangle(x,y,cw,ch);
-    dc.fillRectangle(x+w-cw,y,cw,ch);
-    dc.fillRectangle(x,y+h-ch,cw,ch);
-    dc.fillRectangle(x+w-cw,y+h-ch,cw,ch);
-    dc.fillRectangle(x+w-1,y,1,h);
-    dc.fillRectangle(x,y+FXMAX(h-2,0),w,FXMIN(2,h));
+    dc.fillRectangle(x,y,w,h);
 
     // A hairline shadow under the button, the way Breeze draws its box-shadow
     FXint faceh=h;

@@ -273,7 +273,8 @@ void FXMenuCommand::killFocus(){
 // Handle repaint
 long FXMenuCommand::onPaint(FXObject*,FXSelector,void* ptr){
   FXEvent *ev=(FXEvent*)ptr;
-  FXDCWindow dc(this,ev);
+  FXStylePaint paint(this,ev);
+  FXDCWindow& dc=paint.dc();
   FXint xx,yy;
 
   if(themedMenu(this)){

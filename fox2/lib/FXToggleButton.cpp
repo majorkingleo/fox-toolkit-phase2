@@ -421,7 +421,8 @@ long FXToggleButton::onQueryTip(FXObject* sender,FXSelector sel,void* ptr){
 long FXToggleButton::onPaint(FXObject*,FXSelector,void* ptr){
   FXint tw=0,th=0,iw=0,ih=0,tx,ty,ix,iy;
   FXEvent *ev=(FXEvent*)ptr;
-  FXDCWindow dc(this,ev);
+  FXStylePaint paint(this,ev);
+  FXDCWindow& dc=paint.dc();
 
   // A rounded theme takes the chrome from the style, so a themed toggle
   // button gets the same flat toolbar look, rounded face and accent checked

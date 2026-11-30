@@ -374,7 +374,8 @@ long FXButton::onPaint(FXObject*,FXSelector,void* ptr){
   FXEvent *ev=(FXEvent*)ptr;
 
   // Start drawing
-  FXDCWindow dc(this,ev);
+  FXStylePaint paint(this,ev);
+  FXDCWindow& dc=paint.dc();
 
   // Collect the state the style needs
   FXButtonState st;

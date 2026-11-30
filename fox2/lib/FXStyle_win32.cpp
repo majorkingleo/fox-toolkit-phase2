@@ -38,6 +38,8 @@
 #include "FXEvent.h"
 #include "FXWindow.h"
 #include "FXVisual.h"
+#include "FXDrawable.h"
+#include "FXImage.h"
 #include "FXDCWindow.h"
 #include "FXApp.h"
 #include "FXTheme.h"
@@ -107,9 +109,12 @@ static FXbool gdiplusRoundRect(Gdiplus::GraphicsPath& path,FXint x,FXint y,FXint
 
 }
 
-// Drop cached chrome resources after a theme change; GDI+ keeps no cache
+// Drop cached chrome resources after a theme change; GDI+ keeps no cache, but
+// the shared paint buffer belongs to the display and goes with it
 void FXStyle::invalidate(){
   masks=nullptr;
+  delete buffer;
+  buffer=nullptr;
   }
 
 
