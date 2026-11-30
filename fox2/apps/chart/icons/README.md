@@ -16,6 +16,7 @@ extra emphasis.
 - `crop.svg`: zoom/crop rectangle with the selection bracket.
 - `drag.svg`: pan control with directional arrows and center handle.
 - `detach.svg`: external-window arrow and docked frame.
+- `broom.svg`: cleanup action for removing all series assigned to a chart.
 
 The `dark/` copies use a light foreground for dark surfaces. The regular
 copies use `#202124`, suitable for a light surface.
