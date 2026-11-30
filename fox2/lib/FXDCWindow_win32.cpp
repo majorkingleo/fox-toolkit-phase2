@@ -95,6 +95,7 @@ static FXbool drawAntialiasedLines(HDC hdc,const FXPoint* points,FXuint npoints,
   if(join==JOIN_ROUND) pen.SetLineJoin(Gdiplus::LineJoinRound);
   else if(join==JOIN_BEVEL) pen.SetLineJoin(Gdiplus::LineJoinBevel);
   else pen.SetLineJoin(Gdiplus::LineJoinMiter);
+  if(1<linewidth) pen.SetMiterLimit(2.0f);   // wide lines: bevel sharp turns instead of long spikes
   pen.SetStartCap(Gdiplus::LineCapFlat);
   pen.SetEndCap(Gdiplus::LineCapFlat);
   return graphics.DrawLines(&pen,path.data(),(INT)npoints)==Gdiplus::Ok;
@@ -114,6 +115,7 @@ static FXbool drawAntialiasedLines(HDC hdc,const FXPointF* points,FXuint npoints
   if(join==JOIN_ROUND) pen.SetLineJoin(Gdiplus::LineJoinRound);
   else if(join==JOIN_BEVEL) pen.SetLineJoin(Gdiplus::LineJoinBevel);
   else pen.SetLineJoin(Gdiplus::LineJoinMiter);
+  if(1<linewidth) pen.SetMiterLimit(2.0f);   // wide lines: bevel sharp turns instead of long spikes
   pen.SetStartCap(Gdiplus::LineCapFlat);
   pen.SetEndCap(Gdiplus::LineCapFlat);
   return graphics.DrawLines(&pen,path.data(),(INT)npoints)==Gdiplus::Ok;
@@ -266,7 +268,7 @@ void FXDCWindow::drawPointsRel(const FXPoint* points,FXuint npoints){
 // Draw line
 void FXDCWindow::drawLine(FXint x1,FXint y1,FXint x2,FXint y2){
   if(!surface){ fxerror("FXDCWindow::drawLine: DC not connected to drawable.\n"); }
-  if(antialias && style==LINE_SOLID && width<=1 && !needsPath){
+  if(antialias && style==LINE_SOLID && !needsPath){
     FXPoint points[2]={FXPoint((FXshort)x1,(FXshort)y1),FXPoint((FXshort)x2,(FXshort)y2)};
     if(drawAntialiasedLines((HDC)ctx,points,2,fg,width,join)) return;
     }
@@ -289,7 +291,7 @@ void FXDCWindow::drawLine(FXint x1,FXint y1,FXint x2,FXint y2){
 void FXDCWindow::drawLines(const FXPoint* points,FXuint npoints){
   POINT pts[1360];      // Worst case limit according to MSDN
   if(!surface){ fxerror("FXDCWindow::drawLines: DC not connected to drawable.\n"); }
-  if(antialias && style==LINE_SOLID && width<=1 && !needsPath){
+  if(antialias && style==LINE_SOLID && !needsPath){
     if(drawAntialiasedLines((HDC)ctx,points,npoints,fg,width,join)) return;
     }
   if(needsNewPen) updatePen();
@@ -319,7 +321,7 @@ void FXDCWindow::drawLines(const FXPoint* points,FXuint npoints){
 // Draw lines with floating-point coordinates
 void FXDCWindow::drawLinesF(const FXPointF* points,FXuint npoints){
   if(!surface){ fxerror("FXDCWindow::drawLines: DC not connected to drawable.\n"); }
-  if(antialias && style==LINE_SOLID && width<=1 && !needsPath){
+  if(antialias && style==LINE_SOLID && !needsPath){
     if(drawAntialiasedLines((HDC)ctx,points,npoints,fg,width,join)) return;
     }
   std::vector<FXPoint> rounded;
