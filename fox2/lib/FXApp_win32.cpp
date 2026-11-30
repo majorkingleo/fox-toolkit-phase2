@@ -1278,7 +1278,7 @@ Alt key seems to repeat.
               }
             }
           }
-        scaleTopWindow(window,olddpi,newdpi,oldwidth,oldheight);
+        else scaleTopWindow(window,olddpi,newdpi,oldwidth,oldheight);
       }
       return 0;
 

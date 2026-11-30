@@ -75,6 +75,27 @@ const void* FXTopWindow::GetClass() const { return TEXT("FXTopWindow"); }
 static FXint idlewindows=0;
 
 
+typedef UINT (WINAPI *GETDPIFORWINDOWFUNC)(HWND hwnd);
+typedef BOOL (WINAPI *ADJUSTWINDOWRECTEXFORDPIFUNC)(LPRECT rect,DWORD style,BOOL menu,DWORD exstyle,UINT dpi);
+
+
+// Grow client rectangle to the window rectangle using the frame metrics of the
+// monitor the window is on; AdjustWindowRectEx() uses the system DPI, which
+// makes the frame wrong on a monitor with a different scale
+static void adjustWindowRect(HWND hwnd,RECT* rect,DWORD style,DWORD exstyle){
+  HMODULE user32dll=GetModuleHandleA("user32.dll");
+  if(user32dll){
+    GETDPIFORWINDOWFUNC getdpiforwindow=(GETDPIFORWINDOWFUNC)GetProcAddress(user32dll,"GetDpiForWindow");
+    ADJUSTWINDOWRECTEXFORDPIFUNC adjustfordpi=(ADJUSTWINDOWRECTEXFORDPIFUNC)GetProcAddress(user32dll,"AdjustWindowRectExForDpi");
+    if(getdpiforwindow && adjustfordpi){
+      UINT dpi=getdpiforwindow(hwnd);
+      if(dpi && adjustfordpi(rect,style,false,exstyle,dpi)) return;
+      }
+    }
+  AdjustWindowRectEx(rect,style,false,exstyle);
+  }
+
+
 // Ask the system to keep the display on while any of our windows wants it
 void FXTopWindow::setidle(FXbool active){
   if(active!=((idle&2)!=0)){
@@ -124,7 +145,7 @@ void FXTopWindow::create(){
       SetRect(&rect,xpos,ypos,xpos+width,ypos+height);
       DWORD dwStyle=GetWindowLong((HWND)xid,GWL_STYLE);
       DWORD dwExStyle=GetWindowLong((HWND)xid,GWL_EXSTYLE);
-      AdjustWindowRectEx(&rect,dwStyle,false,dwExStyle);        // Calculate based on *client* rectangle
+      adjustWindowRect((HWND)xid,&rect,dwStyle,dwExStyle);      // Calculate based on *client* rectangle
       SetWindowPos((HWND)xid,nullptr,rect.left,rect.top,FXMAX(rect.right-rect.left,1),FXMAX(rect.bottom-rect.top,1),SWP_NOZORDER|SWP_NOOWNERZORDER);
       }
     }
@@ -454,7 +475,7 @@ void FXTopWindow::setdecorations(){
   DWORD dwExStyle=GetWindowLong((HWND)xid,GWL_EXSTYLE);
 
   // Adjust non-client area size based on new style
-  AdjustWindowRectEx(&rect,dwStyle,false,dwExStyle);
+  adjustWindowRect((HWND)xid,&rect,dwStyle,dwExStyle);
   SetWindowPos((HWND)xid,nullptr,0,0,FXMAX(rect.right-rect.left,1),FXMAX(rect.bottom-rect.top,1),SWP_NOMOVE|SWP_NOZORDER|SWP_NOOWNERZORDER);
   RedrawWindow((HWND)xid,nullptr,nullptr,RDW_FRAME|RDW_INVALIDATE);
   }
@@ -629,7 +650,7 @@ void FXTopWindow::move(FXint x,FXint y){
       SetRect(&rect,xpos,ypos,0,0);
       DWORD dwStyle=GetWindowLong((HWND)xid,GWL_STYLE);
       DWORD dwExStyle=GetWindowLong((HWND)xid,GWL_EXSTYLE);
-      AdjustWindowRectEx(&rect,dwStyle,false,dwExStyle);        // Calculate based on *client* rectangle
+      adjustWindowRect((HWND)xid,&rect,dwStyle,dwExStyle);      // Calculate based on *client* rectangle
       SetWindowPos((HWND)xid,nullptr,rect.left,rect.top,0,0,SWP_NOSIZE|SWP_NOZORDER|SWP_NOOWNERZORDER);
       }
     }
@@ -652,7 +673,7 @@ void FXTopWindow::resize(FXint w,FXint h){
       SetRect(&rect,0,0,width,height);
       DWORD dwStyle=GetWindowLong((HWND)xid,GWL_STYLE);
       DWORD dwExStyle=GetWindowLong((HWND)xid,GWL_EXSTYLE);
-      AdjustWindowRectEx(&rect,dwStyle,false,dwExStyle);        // Calculate based on *client* rectangle
+      adjustWindowRect((HWND)xid,&rect,dwStyle,dwExStyle);      // Calculate based on *client* rectangle
       SetWindowPos((HWND)xid,nullptr,0,0,FXMAX(rect.right-rect.left,1),FXMAX(rect.bottom-rect.top,1),SWP_NOMOVE|SWP_NOZORDER|SWP_NOOWNERZORDER);
       layout();
       }
@@ -672,7 +693,7 @@ void FXTopWindow::position(FXint x,FXint y,FXint w,FXint h){
       SetRect(&rect,xpos,ypos,xpos+width,ypos+height);
       DWORD dwStyle=GetWindowLong((HWND)xid,GWL_STYLE);
       DWORD dwExStyle=GetWindowLong((HWND)xid,GWL_EXSTYLE);
-      AdjustWindowRectEx(&rect,dwStyle,false,dwExStyle);        // Calculate based on *client* rectangle
+      adjustWindowRect((HWND)xid,&rect,dwStyle,dwExStyle);      // Calculate based on *client* rectangle
       SetWindowPos((HWND)xid,nullptr,rect.left,rect.top,FXMAX(rect.right-rect.left,1),FXMAX(rect.bottom-rect.top,1),SWP_NOZORDER|SWP_NOOWNERZORDER);
       layout();
       }
