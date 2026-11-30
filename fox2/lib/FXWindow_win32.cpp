@@ -254,6 +254,7 @@ void FXWindow::setShape(FXIcon* icon){
 void FXWindow::clearShape(){
   if(xid){
     SetWindowRgn((HWND)xid,nullptr,false);
+    fxshadowDestroy(xid);       // A themed popup's shadow ring goes with its rounded shape
     }
   }
 
