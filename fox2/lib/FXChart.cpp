@@ -79,6 +79,7 @@ FXChart::FXChart(){
   captioncolor=0;
   captionoffset=0;
   chart=(FXImage*)-1L;
+  backbuffer=nullptr;
   chartdirty=false;
   fading=false;
   fadestart=0;
@@ -97,6 +98,7 @@ FXChart::FXChart(){
 FXChart::FXChart(FXComposite* p,FXObject* tgt,FXSelector sel,FXuint opts,FXint x,FXint y,FXint w,FXint h,FXint pl,FXint pr,FXint pt,FXint pb):FXComposite(p,opts,x,y,w,h){
   flags|=FLAG_SHOWN|FLAG_ENABLED|FLAG_DROPTARGET;
   chart=new FXImage(getApp(),nullptr,IMAGE_DITHER|IMAGE_SHMI|IMAGE_SHMP|IMAGE_OPAQUE,w,h);
+  backbuffer=nullptr;
   captionfont=getApp()->getNormalFont();
   captioncolor=getApp()->getForeColor();
   captionoffset=5;
@@ -140,6 +142,7 @@ void FXChart::create(){
 void FXChart::detach(){
   FXComposite::detach();
   chart->detach();
+  if(backbuffer) backbuffer->detach();
   captionfont->detach();
   if(backstyle.image) backstyle.image->detach();
   textType=0;
@@ -338,9 +341,28 @@ long FXChart::onClipboardRequest(FXObject *sender,FXSelector sel,void *ptr){
   }
 
 
-// Handle repaint
+// Handle repaint; the chart image and its overlay are composed off-screen and
+// copied to the window in one step, so the overlay does not flicker when it
+// moves with the pointer
 long FXChart::onPaint(FXObject*,FXSelector,void* ptr){
   if(chartdirty) updateChart();
+  if(0<width && 0<height){
+    if(!backbuffer){
+      backbuffer=new FXImage(getApp(),nullptr,IMAGE_OPAQUE,width,height);
+      backbuffer->create();
+      }
+    else if(backbuffer->getWidth()!=width || backbuffer->getHeight()!=height){
+      backbuffer->resize(width,height);
+      }
+    {
+      FXDCWindow bdc(backbuffer);
+      bdc.drawImage(chart,0,0);
+      drawOverlay(bdc);
+      }
+    FXDCWindow dc(this,(FXEvent*)ptr);
+    dc.drawImage(backbuffer,0,0);
+    return 1;
+    }
   FXDCWindow dc(this,(FXEvent*)ptr);
   dc.drawImage(chart,0,0);
   drawOverlay(dc);
@@ -519,6 +541,7 @@ void FXChart::load(FXStream& store){
 // Destroy
 FXChart::~FXChart(){
   delete chart;
+  delete backbuffer;
   captionfont=(FXFont*)-1L;
   chart=(FXImage*)-1L;
   }

@@ -47,6 +47,7 @@ protected:
   FXColor   captioncolor;       // Caption color
   FXint     captionoffset;      // Caption offset
   FXImage  *chart;              // Chart image
+  FXImage  *backbuffer;         // Off-screen buffer used to paint chart and overlay in one step
   FillStyle backstyle;          // Plot background fill style
   FXint     margintop;          // Margins top
   FXint     marginbottom;       // Margin bottom
