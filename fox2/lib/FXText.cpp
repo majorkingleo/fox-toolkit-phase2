@@ -4144,7 +4144,8 @@ void FXText::updateRange(FXint startpos,FXint endpos) const {
 
 // Draw the text
 long FXText::onPaint(FXObject*,FXSelector,void* ptr){
-  FXDCWindow dc(this,(FXEvent*)ptr);
+  FXStylePaint paint(this,(FXEvent*)ptr);
+  FXDCWindow& dc=paint.dc();
 
   FXTRACE(TOPIC_TEXT,"%s::onPaint(%d,%d,%d,%d)\n",getClassName(),((FXEvent*)ptr)->rect.x,((FXEvent*)ptr)->rect.y,((FXEvent*)ptr)->rect.w,((FXEvent*)ptr)->rect.h);
 

@@ -45,6 +45,7 @@
 #include "FXTextField.h"
 #include "FXButton.h"
 #include "FXDCWindow.h"
+#include "FXStyle.h"
 #include "FXMenuButton.h"
 #include "FXComposite.h"
 #include "FXPacker.h"
@@ -255,7 +256,8 @@ long FXComboBox::onPaint(FXObject*,FXSelector,void* ptr){
   FXint radius=theme->metric(METRIC_CORNER_RADIUS,getDisplayScale());
   if(0<radius){
     FXEvent *ev=(FXEvent*)ptr;
-    FXDCWindow dc(this,ev);
+    FXStylePaint paint(this,ev);
+    FXDCWindow& dc=paint.dc();
     FXint edge=FXMAX(theme->metric(METRIC_BORDER_WIDTH,getDisplayScale()),1);
     FXColor face=theme->color(ROLE_WINDOW_BG);
     FXColor outline=theme->color(ROLE_BORDER);

@@ -44,6 +44,7 @@
 #include "FXWindow.h"
 #include "FXDCWindow.h"
 #include "FXApp.h"
+#include "FXStyle.h"
 #include "FXCursor.h"
 #include "FXTextField.h"
 #include "FXComposeContext.h"
@@ -1124,7 +1125,8 @@ void FXTextField::drawTextRange(FXDCWindow& dc,FXint fm,FXint to) const {
 
 // Handle repaint
 long FXTextField::onPaint(FXObject*,FXSelector,void* ptr){
-  FXDCWindow dc(this,(FXEvent*)ptr);
+  FXStylePaint paint(this,(FXEvent*)ptr);
+  FXDCWindow& dc=paint.dc();
 
   // Set font
   dc.setFont(font);

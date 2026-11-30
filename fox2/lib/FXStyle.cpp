@@ -201,11 +201,10 @@ FXStyle::~FXStyle(){
 
 // Return the shared off-screen paint buffer.  Only the Win32 backend draws
 // straight into the visible window, so only there is the intermediate state of
-// a repaint visible; the other backends present finished frames.  Classic
-// themes keep painting directly, their chrome has always been drawn that way.
+// a repaint visible; the other backends present finished frames.
 FXImage* FXStyle::paintBuffer(FXApp* app,FXint w,FXint h){
 #if defined(WIN32)
-  if(app && theme && 0<w && 0<h && 0<theme->metric(METRIC_CORNER_RADIUS)){
+  if(app && 0<w && 0<h){
     if(!buffer){
       buffer=new FXImage(app,nullptr,0,w,h);
       buffer->create();
@@ -228,6 +227,7 @@ FXImage* FXStyle::paintBuffer(FXApp* app,FXint w,FXint h){
 FXStylePaint::FXStylePaint(FXWindow* win,FXEvent* ev):window(win),context(nullptr),image(nullptr),area(ev->rect){
   image=win->getApp()->getStyle()->paintBuffer(win->getApp(),win->getWidth(),win->getHeight());
   context=image?new FXDCWindow(image,ev):new FXDCWindow(win,ev);
+  if(image) context->drawArea(win,area.x,area.y,area.w,area.h,area.x,area.y);   // Start from what is on screen
   }
 
 
