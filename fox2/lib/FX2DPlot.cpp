@@ -172,6 +172,39 @@ static void appendCurvePoint(FXArray<FXPointF>& points,FXfloat x,FXfloat y){
   }
 
 
+// Find the samples [first,last) that can reach the visible x range, plus one
+// neighbour on each side so the lines leaving the view are still drawn.
+// This needs x sorted ascending; otherwise all samples are used.
+static void visibleSamples(const FXData* xdata,FXint count,FXdouble xmin,FXdouble xmax,FXint& first,FXint& last){
+  FXint lo,hi,mid,i;
+  FXdouble prev,x;
+  first=0;
+  last=count;
+  if(count<3) return;
+  prev=xdata->get(0);
+  if(!Math::fpFinite(prev)) return;
+  for(i=1; i<count; i++){
+    x=xdata->get(i);
+    if(!(x>=prev)) return;
+    prev=x;
+    }
+  lo=0;
+  hi=count;
+  while(lo<hi){
+    mid=(lo+hi)/2;
+    if(xdata->get(mid)<xmin) lo=mid+1; else hi=mid;
+    }
+  first=(0<lo) ? lo-1 : 0;
+  lo=first;
+  hi=count;
+  while(lo<hi){
+    mid=(lo+hi)/2;
+    if(xdata->get(mid)<=xmax) lo=mid+1; else hi=mid;
+    }
+  last=(lo<count) ? lo+1 : count;
+  }
+
+
 // Add a non-finite separator between disjoint curve runs
 static void appendCurveGap(FXArray<FXPointF>& points){
   if(points.no()==0 || (Math::fpFinite(points.tail().x) && Math::fpFinite(points.tail().y))){
@@ -218,6 +251,7 @@ void FX2DPlot::drawPlot(FXDC& dc,FXint plotleft,FXint plottop,FXint plotright,FX
     FXData *ydata;
     FXArray<FXPointF> points;
     FXint count;
+    FXint jfirst,jlast;
     if(!curve->isVisible()) continue;
     xaxis=getAxis(curve->getXAxis());
     yaxis=getAxis(curve->getYAxis());
@@ -231,6 +265,7 @@ void FX2DPlot::drawPlot(FXDC& dc,FXint plotleft,FXint plottop,FXint plotright,FX
     if(!(xmax>xmin) || !(ymax>ymin)) continue;
     count=FXMIN(xdata->no(),ydata->no());
     if(count<=0) continue;
+    visibleSamples(xdata,count,xmin,xmax,jfirst,jlast);
     xscale=((FXdouble)(plotright-plotleft))/(xmax-xmin);
     yscale=((FXdouble)(plotbottom-plottop))/(ymax-ymin);
     // Curves; keep the min/max envelope of each pixel column when the
@@ -239,11 +274,11 @@ void FX2DPlot::drawPlot(FXDC& dc,FXint plotleft,FXint plottop,FXint plotright,FX
       dc.setForeground(curve->getLineStyle().color);
       dc.setLineWidth(curve->getLineStyle().weight);
       FXLineStyle linestyle=dcLineStyle(curve->getLineStyle().style);
-      if(count>2*FXMAX(1,plotright-plotleft)){
+      if(jlast-jfirst>2*FXMAX(1,plotright-plotleft)){
         FXbool active=false;
         FXint bucketx=0;
         FXfloat bucketlo=0.0f,buckethi=0.0f;
-        for(j=0; j<count; j++){
+        for(j=jfirst; j<jlast; j++){
           x=xdata->get(j);
           y=ydata->get(j);
           if(!Math::fpFinite(x) || !Math::fpFinite(y)){
@@ -280,7 +315,7 @@ void FX2DPlot::drawPlot(FXDC& dc,FXint plotleft,FXint plottop,FXint plotright,FX
         if(active) flushCurveBucket(points,(FXfloat)bucketx,bucketlo,buckethi);
         }
       else{
-        for(j=0; j<count; j++){
+        for(j=jfirst; j<jlast; j++){
           x=xdata->get(j);
           y=ydata->get(j);
           if(!Math::fpFinite(x) || !Math::fpFinite(y)){
@@ -310,10 +345,10 @@ void FX2DPlot::drawPlot(FXDC& dc,FXint plotleft,FXint plottop,FXint plotright,FX
 
     // Markers; with dense data keep only the first marker in each pixel column
     if(curve->getMarkerStyle().style!=MARKER_NONE && curve->getMarkerStyle().size>0){
-      if(count>2*FXMAX(1,plotright-plotleft)){
+      if(jlast-jfirst>2*FXMAX(1,plotright-plotleft)){
         FXbool first=true;
         FXint lastpx=0;
-        for(j=0; j<count; j++){
+        for(j=jfirst; j<jlast; j++){
           x=xdata->get(j);
           y=ydata->get(j);
           if(!Math::fpFinite(x) || !Math::fpFinite(y)) continue;
@@ -329,7 +364,7 @@ void FX2DPlot::drawPlot(FXDC& dc,FXint plotleft,FXint plottop,FXint plotright,FX
           }
         }
       else{
-        for(j=0; j<count; j++){
+        for(j=jfirst; j<jlast; j++){
           x=xdata->get(j);
           y=ydata->get(j);
           if(!Math::fpFinite(x) || !Math::fpFinite(y)) continue;
