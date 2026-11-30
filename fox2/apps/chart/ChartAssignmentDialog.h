@@ -2,7 +2,9 @@
 #define CHARTASSIGNMENTDIALOG_H
 
 #include "fx.h"
+#include "FXSVGIcon.h"
 #include "CSVReader.h"
+#include "icons.h"
 #include <vector>
 
 namespace FXCHARTDEMO {
@@ -31,6 +33,7 @@ protected:
   FXint xcolumn;
   FXint plotCount;
   std::vector<FXint> draggedSeries;
+  FXSVGIcon* broomIcon;
   void refreshSeries();
   void updateChartLists();
   void ensureChartViews();

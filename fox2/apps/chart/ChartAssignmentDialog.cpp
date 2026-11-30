@@ -46,7 +46,10 @@ FXDEFMAP(ChartAssignmentDialog) ChartAssignmentDialogMap[]={
 FXIMPLEMENT(ChartAssignmentDialog,FXDialogBox,ChartAssignmentDialogMap,ARRAYNUMBER(ChartAssignmentDialogMap))
 
 
-ChartAssignmentDialog::ChartAssignmentDialog(FXWindow* owner,const CSVTable& source,const std::vector<FXint>& seriesColumns,FXint xaxis,const std::vector<FXint>& currentAssignment,FXint currentPlotCount):FXDialogBox(owner,"Assign Series to Charts",DECOR_TITLE|DECOR_BORDER|DECOR_RESIZE|DECOR_CLOSE,0,0,900,600,12,12,12,12,8,6),series(nullptr),seriesFilter(nullptr),chartContainer(nullptr),chartScroll(nullptr),columns(seriesColumns),assignment(currentAssignment),table(&source),seriesDragType(0),xcolumn(xaxis),plotCount(FXMAX(1,currentPlotCount)){
+ChartAssignmentDialog::ChartAssignmentDialog(FXWindow* owner,const CSVTable& source,const std::vector<FXint>& seriesColumns,FXint xaxis,const std::vector<FXint>& currentAssignment,FXint currentPlotCount):FXDialogBox(owner,"Assign Series to Charts",DECOR_TITLE|DECOR_BORDER|DECOR_RESIZE|DECOR_CLOSE,0,0,900,600,12,12,12,12,8,6),series(nullptr),seriesFilter(nullptr),chartContainer(nullptr),chartScroll(nullptr),columns(seriesColumns),assignment(currentAssignment),table(&source),seriesDragType(0),xcolumn(xaxis),plotCount(FXMAX(1,currentPlotCount)),broomIcon(nullptr){
+  FXbool dark=(FXREDVAL(getBackColor())*299+FXGREENVAL(getBackColor())*587+FXBLUEVAL(getBackColor())*114)<128000;
+  broomIcon=new FXSVGIcon(getApp(),(const FXuchar*)(dark?chart_dark_broom:chart_broom),FXRGB(192,192,192),0,20,20);
+  broomIcon->create();
   seriesDragType=getApp()->registerDragType("application/x-fox-chart-series");
   for(FXuval i=0; i<columns.size(); i++){
     if(columns[i]==xcolumn) continue;
@@ -94,7 +97,7 @@ void ChartAssignmentDialog::ensureChartViews(){
     new FXLabel(header,"",nullptr,LAYOUT_FILL_X);
     FXButton* add=new FXButton(header,"Add all",nullptr,this,ID_ADD_ALL,FRAME_RAISED|LAYOUT_CENTER_Y);
     add->setUserData((FXptr)(FXuval)(index+1));
-    FXButton* clear=new FXButton(header,"Remove all",nullptr,this,ID_CLEAR_PLOT,FRAME_RAISED|LAYOUT_CENTER_Y);
+    FXButton* clear=new FXButton(header,"Remove all",broomIcon,this,ID_CLEAR_PLOT,FRAME_RAISED|LAYOUT_CENTER_Y);
     clear->setUserData((FXptr)(FXuval)(index+1));
     FXButton* remove=new FXButton(header,"X",nullptr,this,ID_REMOVE_PLOT,FRAME_RAISED|LAYOUT_FIX_WIDTH|LAYOUT_FIX_HEIGHT|LAYOUT_CENTER_Y,0,0,24,20);
     remove->setUserData((FXptr)(FXuval)(index+1));
