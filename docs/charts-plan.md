@@ -705,3 +705,8 @@ the X11 build, the Win32 cross build and the Wayland build pass, and `hello`,
   stop on user pan (it should, and resume on request).
 - Third axis: right-hand Y only, or a second plot area with an independent
   scale.
+- Win32 curve drawing speed: GDI+ `DrawLines` costs about 1 ms per series and
+  paint (anti-aliased, ~720 points). Maybe draw polylines with Cairo or an own
+  scanline anti-aliaser instead. Measured with the Serial2ChannelFox
+  `tools/graph_bench.cpp`; details and how to test in that project's
+  `docs/fox-gui-plan.md`, section 8.1.
