@@ -826,6 +826,14 @@ public:
   void flush(FXbool sync=false);
 
   /**
+  * Wait until the display has just presented a frame, so that a burst of
+  * drawing issued right after this call is shown as a whole instead of being
+  * torn between two frames.  Only does something where the display is
+  * composited by a separate process (Windows DWM); elsewhere it returns at once.
+  */
+  void syncPresent();
+
+  /**
   * Paint all windows marked for repainting.
   * On return all the applications windows have been painted.
   */

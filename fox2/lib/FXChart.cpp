@@ -360,6 +360,7 @@ long FXChart::onPaint(FXObject*,FXSelector,void* ptr){
       drawOverlay(bdc);
       }
     FXDCWindow dc(this,(FXEvent*)ptr);
+    getApp()->syncPresent();
     dc.drawImage(backbuffer,0,0);
     return 1;
     }

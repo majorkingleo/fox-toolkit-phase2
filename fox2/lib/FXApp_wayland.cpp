@@ -737,6 +737,11 @@ void FXApp::flush(FXbool){
   }
 
 
+// Frames are committed atomically by the compositor; nothing to wait for
+void FXApp::syncPresent(){
+  }
+
+
 // Paint all windows marked for repainting
 void FXApp::repaint(){
   if(initialized){

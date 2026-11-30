@@ -437,6 +437,23 @@ void FXApp::flush(FXbool){
   }
 
 
+// Wait for the desktop compositor to present a frame
+void FXApp::syncPresent(){
+  typedef HRESULT (WINAPI *DwmFlushProc)();
+  static DwmFlushProc dwmflush=nullptr;
+  static bool resolved=false;
+  if(!resolved){
+    resolved=true;
+    HMODULE dwm=LoadLibraryA("dwmapi.dll");
+    if(dwm) dwmflush=(DwmFlushProc)GetProcAddress(dwm,"DwmFlush");
+    }
+  if(initialized && dwmflush){
+    GdiFlush();
+    dwmflush();
+    }
+  }
+
+
 // Paint all windows marked for repainting
 void FXApp::repaint(){
   if(initialized){

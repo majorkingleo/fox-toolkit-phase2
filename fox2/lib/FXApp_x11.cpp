@@ -424,6 +424,11 @@ void FXApp::flush(FXbool sync){
   }
 
 
+// Nothing to wait for
+void FXApp::syncPresent(){
+  }
+
+
 // Paint all windows marked for repainting
 void FXApp::repaint(){
   if(initialized){
