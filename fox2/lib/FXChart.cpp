@@ -140,6 +140,13 @@ void FXChart::create(){
   }
 
 
+// Re-resolve the normal fonts for the window's monitor
+void FXChart::applyTheme(FXTheme* theme){
+  FXComposite::applyTheme(theme);
+  setCaptionFont(getApp()->retargetNormalFont(captionfont,getWindowDPI()));
+  }
+
+
 // Detach window; zero out drag types
 void FXChart::detach(){
   FXComposite::detach();

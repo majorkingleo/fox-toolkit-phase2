@@ -101,6 +101,9 @@ public:
   /// Detach server-side resources
   virtual void detach() override;
 
+  /// Re-resolve the normal caption font for the monitor of the window
+  virtual void applyTheme(FXTheme* theme) override;
+
   /// Perform layout
   virtual void layout() override;
 

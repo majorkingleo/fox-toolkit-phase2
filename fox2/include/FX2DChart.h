@@ -82,6 +82,9 @@ public:
   /// Detach server-side resources
   virtual void detach() override;
 
+  /// Re-resolve the normal axis fonts for the monitor of the window
+  virtual void applyTheme(FXTheme* theme) override;
+
   /// Return axis
   FXAxis* getAxis(FXint ax) const { return axes[ax]; }
 

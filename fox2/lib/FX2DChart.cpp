@@ -120,6 +120,19 @@ void FX2DChart::create(){
   }
 
 
+// Re-resolve the normal axis fonts for the window's monitor; fonts the
+// application chose (for example the rotated label font) stay as they are
+void FX2DChart::applyTheme(FXTheme* theme){
+  FXChart::applyTheme(theme);
+  for(FXint i=0; i<4; i++){
+    FXAxis* axis=axes[i];
+    if(!axis) continue;
+    axis->setLabelFont(getApp()->retargetNormalFont(axis->getLabelFont(),getWindowDPI()));
+    axis->setNumberFont(getApp()->retargetNormalFont(axis->getNumberFont(),getWindowDPI()));
+    }
+  }
+
+
 // Detach window; zero out drag types
 void FX2DChart::detach(){
   FXChart::detach();
