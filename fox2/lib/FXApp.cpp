@@ -648,6 +648,7 @@ void FXApp::rescaleWindows(){
       win->recalc();
       }
     }
+  prefillFonts();
   }
 
 
@@ -1422,6 +1423,10 @@ void FXApp::create(){
 
   // Create all windows
   root->create();
+
+  // Realize the fonts of the other monitors now, so that moving a window
+  // between them does not have to create any
+  prefillFonts();
   }
 
 
@@ -1697,6 +1702,22 @@ FXFont* FXApp::getNormalFont(FXint dpivalue){
     if(isInitialized()) set->normal->create();
     }
   return set->normal;
+  }
+
+
+// Realize the normal and the theme role fonts for every connected monitor DPI.
+// Roles the theme leaves open are not probed, they inherit the normal font.
+void FXApp::prefillFonts(){
+  FXint dpis[16];
+  FXint n,i,role;
+  if(!isInitialized()) return;
+  n=fxplatformGetMonitorDPIs(dpis,ARRAYNUMBER(dpis));
+  for(i=0; i<n; i++){
+    getNormalFont(dpis[i]);
+    for(role=0; role<FONT_LAST; role++){
+      if(theme.font(role).face[0]) getRoleFont(role,dpis[i]);
+      }
+    }
   }
 
 

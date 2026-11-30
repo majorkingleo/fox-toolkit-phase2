@@ -492,7 +492,7 @@ void ChartDemoWindow::updateChartFonts(){
       documents[i]->splitter->layout();
       }
     }
-  delete oldfont;
+  releaseChartFont(oldfont);
   fontDPI=windowdpi;
   fontScale=scale;
   pixelScale=pixelscale;
@@ -559,7 +559,7 @@ void ChartDemoWindow::updateDetachedChartFonts(ChartDocument* document,FXTopWind
   if(document->series->shown()) document->splitter->setSplit(1,view->scale(document->serieswidth));
   document->splitter->recalc();
   document->splitter->layout();
-  delete oldfont;
+  releaseChartFont(oldfont);
   document->detachedFontDPI=windowdpi;
   document->detachedFontScale=scale;
   document->detachedPixelScale=pixelscale;
@@ -1445,7 +1445,7 @@ void ChartDemoWindow::attachDocument(ChartDocument* document,FXbool select){
     plot->getAxis(FX2DChart::YLO)->setNumberFont(numberFont);
     plot->getAxis(FX2DChart::YHI)->setNumberFont(numberFont);
     }
-  delete document->detachedVerticalFont;
+  releaseChartFont(document->detachedVerticalFont);
   document->detachedVerticalFont=nullptr;
   document->detachedNumberFont=nullptr;
   document->detachedFontDPI=0;
@@ -1508,7 +1508,8 @@ ChartDemoWindow::~ChartDemoWindow(){
   pendingFiles.clear();
   delete tabs;
   getApp()->reg().write();
-  delete verticalLabelFont;
+  releaseChartFont(verticalLabelFont);
+  clearChartFonts();
   delete detachPressedIcon;
   delete detachHoverIcon;
   delete detachIcon;

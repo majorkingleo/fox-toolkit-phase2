@@ -387,6 +387,7 @@ private:
   void rescaleWindows();
   void updateWindowScale(FXWindow* window);
   void destroyFontSets();
+  void prefillFonts();
   static void applyWindowDPI(FXWindow* window,FXint dpivalue);
   static FXival CALLBACK wndproc(FXID hwnd,FXuint iMsg,FXuval wParam,FXival lParam);
   void addRepaint(FXID win,FXint x,FXint y,FXint w,FXint h,FXbool synth=false);

@@ -67,6 +67,12 @@ FXint fxplatformGetWindowDPI(FXID){
   }
 
 
+// X11 reports no per-monitor DPI
+FXint fxplatformGetMonitorDPIs(FXint*,FXint){
+  return 0;
+  }
+
+
 // Get an event
 FXbool FXApp::getNextEvent(FXRawEvent& ev,FXTime blocking){
   FXRawEvent e;

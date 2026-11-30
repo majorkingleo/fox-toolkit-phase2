@@ -59,6 +59,11 @@ extern FXint fxplatformGetSystemDPI();
 extern FXint fxplatformGetWindowDPI(FXID window);
 
 
+/// Store the distinct DPI values of the connected monitors, at most max of them;
+/// returns how many were stored, 0 when the platform cannot tell.
+extern FXint fxplatformGetMonitorDPIs(FXint* dpis,FXint max);
+
+
 /// Return the display name to connect to, or the fallback if the platform has none.
 extern const FXchar* fxplatformDefaultDisplay(const FXchar* fallback);
 

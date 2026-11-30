@@ -93,6 +93,12 @@ FXint fxplatformGetWindowDPI(FXID){
   }
 
 
+// Wayland reports no per-monitor DPI
+FXint fxplatformGetMonitorDPIs(FXint*,FXint){
+  return 0;
+  }
+
+
 // Display name to connect to
 const FXchar* fxplatformDefaultDisplay(const FXchar* fallback){
   const FXchar* str=getenv("WAYLAND_DISPLAY");

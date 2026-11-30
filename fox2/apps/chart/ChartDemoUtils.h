@@ -15,7 +15,12 @@ FXString chartColumnKey(const FXCHART::CSVTable& table,FXint column);
 FXString chartSchemaKey(const std::vector<FXString>& keys);
 FXulong chartDataBufferBytes(const FXCHART::CSVTable& table);
 FXString chartMemorySize(FXulong bytes);
+// Shared font for the given DPI and scale; created once, owned by the cache
 FXFont* makeChartFont(FXApp* app,const FXFontDesc& desc,FXint angle,FXint dpi,FXdouble scale);
+// Delete a font that did not come from makeChartFont
+void releaseChartFont(FXFont* font);
+// Delete all fonts made by makeChartFont
+void clearChartFonts();
 FXString displayFileName(const FXString& filename);
 
 }

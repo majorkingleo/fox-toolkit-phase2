@@ -213,6 +213,46 @@ FXint fxplatformGetWindowDPI(FXID window){
   }
 
 
+typedef HRESULT (WINAPI *GETDPIFORMONITORFUNC)(HMONITOR monitor,int type,UINT* dpix,UINT* dpiy);
+
+// Monitor DPI values collected so far
+struct MonitorDPIs {
+  GETDPIFORMONITORFUNC getdpiformonitor;
+  FXint                *dpis;
+  FXint                 max;
+  FXint                 count;
+  };
+
+
+// Record the effective DPI of a monitor unless already known
+static BOOL CALLBACK collectMonitorDPI(HMONITOR monitor,HDC,LPRECT,LPARAM lparam){
+  MonitorDPIs* found=(MonitorDPIs*)lparam;
+  UINT dpix=0,dpiy=0;
+  if(SUCCEEDED(found->getdpiformonitor(monitor,0,&dpix,&dpiy)) && dpix){     // MDT_EFFECTIVE_DPI
+    FXint i;
+    for(i=0; i<found->count; i++){
+      if(found->dpis[i]==(FXint)dpix) return TRUE;
+      }
+    if(found->count<found->max) found->dpis[found->count++]=(FXint)dpix;
+    }
+  return TRUE;
+  }
+
+
+// Return the distinct DPI values of the connected monitors
+FXint fxplatformGetMonitorDPIs(FXint* dpis,FXint max){
+  MonitorDPIs found;
+  HMODULE shcoredll=LoadLibraryA("shcore.dll");
+  found.getdpiformonitor=shcoredll?(GETDPIFORMONITORFUNC)GetProcAddress(shcoredll,"GetDpiForMonitor"):nullptr;
+  found.dpis=dpis;
+  found.max=max;
+  found.count=0;
+  if(found.getdpiformonitor) EnumDisplayMonitors(nullptr,nullptr,collectMonitorDPI,(LPARAM)&found);
+  if(shcoredll) FreeLibrary(shcoredll);
+  return found.count;
+  }
+
+
 // Get an event
 FXbool FXApp::getNextEvent(FXRawEvent& msg,FXTime blocking){
   FXint allinputs;

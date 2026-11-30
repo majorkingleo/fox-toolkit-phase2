@@ -1,5 +1,6 @@
 #include "ChartDemoUtils.h"
 #include <algorithm>
+#include <cstring>
 
 namespace FXCHARTDEMO {
 
@@ -52,14 +53,50 @@ FXString chartMemorySize(FXulong bytes){
   }
 
 
+// Fonts made so far; they are shared and live until clearChartFonts()
+struct ChartFontEntry {
+  FXFontDesc desc;
+  FXint      angle;
+  FXint      dpi;
+  FXFont*    font;
+  };
+
+static std::vector<ChartFontEntry> chartfonts;
+
+
 FXFont* makeChartFont(FXApp* app,const FXFontDesc& desc,FXint angle,FXint dpi,FXdouble scale){
   FXFontDesc scaled=desc;
   scaled.size=FXint(FXdouble(desc.size)*(scale/(FXdouble(dpi)/96.0))+0.5);
+  for(FXuval i=0; i<chartfonts.size(); i++){
+    const ChartFontEntry& e=chartfonts[i];
+    if(e.angle==angle && e.dpi==dpi && e.desc.size==scaled.size && e.desc.weight==scaled.weight && e.desc.slant==scaled.slant && e.desc.setwidth==scaled.setwidth && e.desc.encoding==scaled.encoding && e.desc.flags==scaled.flags && strcmp(e.desc.face,scaled.face)==0) return e.font;
+    }
   FXFont* font=new FXFont(app,scaled);
   if(angle) font->setAngle(angle);
   font->setResolution(dpi);
   font->create();
+  ChartFontEntry entry;
+  entry.desc=scaled;
+  entry.angle=angle;
+  entry.dpi=dpi;
+  entry.font=font;
+  chartfonts.push_back(entry);
   return font;
+  }
+
+
+void releaseChartFont(FXFont* font){
+  if(!font) return;
+  for(FXuval i=0; i<chartfonts.size(); i++){
+    if(chartfonts[i].font==font) return;
+    }
+  delete font;
+  }
+
+
+void clearChartFonts(){
+  for(FXuval i=0; i<chartfonts.size(); i++) delete chartfonts[i].font;
+  chartfonts.clear();
   }
 
 
