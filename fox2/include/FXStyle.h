@@ -177,7 +177,9 @@ public:
 * is composed in a shared off-screen buffer and only the finished exposed area
 * is copied to the window when this object goes out of scope, so intermediate
 * states (cleared background, chrome, label) are never visible.  Otherwise it
-* paints directly, exactly like an FXDCWindow.
+* paints directly, exactly like an FXDCWindow.  When a widget's paint handler
+* calls the paint handler of its base class, the inner object shares the
+* device context of the outer one and leaves the copy to it.
 */
 class FXAPI FXStylePaint {
 private:
@@ -185,6 +187,7 @@ private:
   FXDCWindow  *context;           // Device context painted into
   FXImage     *image;             // Off-screen buffer, or null
   FXRectangle  area;              // Exposed area
+  FXStylePaint *outer;            // Enclosing paint of the same window, or null
 private:
   FXStylePaint(const FXStylePaint&);
   FXStylePaint &operator=(const FXStylePaint&);

@@ -223,16 +223,29 @@ FXImage* FXStyle::paintBuffer(FXApp* app,FXint w,FXint h){
   }
 
 
+// Innermost paint in progress
+static FXStylePaint* currentpaint=nullptr;
+
+
 // Begin painting the exposed area of the window
-FXStylePaint::FXStylePaint(FXWindow* win,FXEvent* ev):window(win),context(nullptr),image(nullptr),area(ev->rect){
-  image=win->getApp()->getStyle()->paintBuffer(win->getApp(),win->getWidth(),win->getHeight());
-  context=image?new FXDCWindow(image,ev):new FXDCWindow(win,ev);
-  if(image) context->drawArea(win,area.x,area.y,area.w,area.h,area.x,area.y);   // Start from what is on screen
+FXStylePaint::FXStylePaint(FXWindow* win,FXEvent* ev):window(win),context(nullptr),image(nullptr),area(ev->rect),outer(nullptr){
+  if(currentpaint && currentpaint->window==win){       // Nested: share the outer context
+    outer=currentpaint;
+    context=outer->context;
+    }
+  else{
+    image=win->getApp()->getStyle()->paintBuffer(win->getApp(),win->getWidth(),win->getHeight());
+    context=image?new FXDCWindow(image,ev):new FXDCWindow(win,ev);
+    if(image) context->drawArea(win,area.x,area.y,area.w,area.h,area.x,area.y);   // Start from what is on screen
+    }
+  currentpaint=this;
   }
 
 
 // Finish painting; copy the finished area from the buffer to the window
 FXStylePaint::~FXStylePaint(){
+  currentpaint=outer;
+  if(outer) return;
   delete context;
   context=nullptr;
   if(image){
