@@ -244,6 +244,9 @@ long FXButton::onEnter(FXObject* sender,FXSelector sel,void* ptr){
     if((flags&FLAG_PRESSED) && (state!=STATE_ENGAGED)) setState(STATE_DOWN);
     if((options&BUTTON_TOOLBAR) || 0<getApp()->getTheme()->metric(METRIC_CORNER_RADIUS,getDisplayScale())) update();
     updateAnimatedColor(true);
+    if(getParent() && 0<getApp()->getTheme()->metric(METRIC_CORNER_RADIUS,getDisplayScale()) &&
+       (FXString::comparecase(getParent()->getClassName(),"FXListBox")==0 ||
+        FXString::comparecase(getParent()->getClassName(),"FXComboBox")==0)) getParent()->update();
     }
   return 1;
   }
@@ -256,6 +259,9 @@ long FXButton::onLeave(FXObject* sender,FXSelector sel,void* ptr){
     if((flags&FLAG_PRESSED) && (state!=STATE_ENGAGED)) setState(STATE_UP);
     if((options&BUTTON_TOOLBAR) || 0<getApp()->getTheme()->metric(METRIC_CORNER_RADIUS,getDisplayScale())) update();
     updateAnimatedColor(false);
+    if(getParent() && 0<getApp()->getTheme()->metric(METRIC_CORNER_RADIUS,getDisplayScale()) &&
+       (FXString::comparecase(getParent()->getClassName(),"FXListBox")==0 ||
+        FXString::comparecase(getParent()->getClassName(),"FXComboBox")==0)) getParent()->update();
     }
   return 1;
   }

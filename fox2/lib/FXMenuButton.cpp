@@ -223,6 +223,9 @@ long FXMenuButton::onEnter(FXObject* sender,FXSelector sel,void* ptr){
   FXLabel::onEnter(sender,sel,ptr);
   if(isEnabled()){
     if(options&MENUBUTTON_TOOLBAR) update();
+    if(getParent() && 0<getApp()->getTheme()->metric(METRIC_CORNER_RADIUS,getDisplayScale()) &&
+       (FXString::comparecase(getParent()->getClassName(),"FXListBox")==0 ||
+        FXString::comparecase(getParent()->getClassName(),"FXComboBox")==0)) getParent()->update();
     }
   return 1;
   }
@@ -233,6 +236,9 @@ long FXMenuButton::onLeave(FXObject* sender,FXSelector sel,void* ptr){
   FXLabel::onLeave(sender,sel,ptr);
   if(isEnabled()){
     if(options&MENUBUTTON_TOOLBAR) update();
+    if(getParent() && 0<getApp()->getTheme()->metric(METRIC_CORNER_RADIUS,getDisplayScale()) &&
+       (FXString::comparecase(getParent()->getClassName(),"FXListBox")==0 ||
+        FXString::comparecase(getParent()->getClassName(),"FXComboBox")==0)) getParent()->update();
     }
   return 1;
   }
