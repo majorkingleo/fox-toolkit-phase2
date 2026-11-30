@@ -91,6 +91,7 @@ FXChart::FXChart(){
   marginleft=0;
   marginright=0;
   plotleftanchor=-1;
+  plotrightanchor=-1;
   }
 
 
@@ -118,6 +119,7 @@ FXChart::FXChart(FXComposite* p,FXObject* tgt,FXSelector sel,FXuint opts,FXint x
   marginleft=pl;
   marginright=pr;
   plotleftanchor=-1;
+  plotrightanchor=-1;
   }
 
 
@@ -477,6 +479,15 @@ void FXChart::setMarginRight(FXint mr){
 void FXChart::setPlotLeftAnchor(FXint x){
   if(plotleftanchor!=x){
     plotleftanchor=x;
+    invalidateChart();
+    }
+  }
+
+
+// Anchor right edge of plot area
+void FXChart::setPlotRightAnchor(FXint x){
+  if(plotrightanchor!=x){
+    plotrightanchor=x;
     invalidateChart();
     }
   }

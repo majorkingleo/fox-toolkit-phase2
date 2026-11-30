@@ -630,7 +630,9 @@ the X11 build, the Win32 cross build and the Wayland build pass, and `hello`,
 7. **Open —** application export: `ChartSVGExporter`, CSV round trip, PNG save
   check and golden files. Acceptance: SVG axes and series colours match the
   screen; the widget contains no SVG code.
-8. **Optional/open —** right-hand Y axis polish, second X chooser, 3D view and
+8. **Optional/open —** right-hand Y axis polish (partly done: `FXChart::setPlotRightAnchor()` /
+  `FX2DChart::getNaturalPlotRight()` align the plot area of stacked charts on the right, and `setZoomRanges`
+  keeps `YHI` independent of `YLO`), second X chooser, 3D view and
   a GL renderer behind `FXChartRenderer` only if the perf gate requires it.
 
 ## Verification

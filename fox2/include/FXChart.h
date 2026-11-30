@@ -54,6 +54,7 @@ protected:
   FXint     marginleft;         // Margin left
   FXint     marginright;        // Margin right
   FXint     plotleftanchor;     // Anchored left edge of plot area
+  FXint     plotrightanchor;    // Anchored distance of the plot area from the right edge
   FXString  tip;                // Tooltip value
   FXString  help;               // Help value
   FXbool    chartdirty;         // Chart image needs redrawing
@@ -180,6 +181,12 @@ public:
 
   /// Return the left plot-area anchor, or -1 when automatic
   FXint getPlotLeftAnchor() const { return plotleftanchor; }
+
+  /// Anchor the right edge of the plot area as a distance from the right edge of the chart, or -1 for automatic positioning
+  void setPlotRightAnchor(FXint x);
+
+  /// Return the right plot-area anchor, or -1 when automatic
+  FXint getPlotRightAnchor() const { return plotrightanchor; }
 
   /// Change caption offset
   void setCaptionOffset(FXint off);

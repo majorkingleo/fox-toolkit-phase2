@@ -91,6 +91,9 @@ public:
   /// Return the left edge of the plot area without anchoring, independent of widget size
   FXint getNaturalPlotLeft() const;
 
+  /// Return the distance of the plot area from the right edge without anchoring, independent of widget size
+  FXint getNaturalPlotRight() const;
+
   /// Draw the axis numbers without fading on the next draw
   virtual void skipFades() override;
 

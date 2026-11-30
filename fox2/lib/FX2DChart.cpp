@@ -306,6 +306,7 @@ void FX2DChart::drawSelf(FXDC& dc) const {
 
       // Use the shared plot origin when one is specified
       if(plotleftanchor>=0) plotleft=dc.getClipX()+plotleftanchor;
+      if(plotrightanchor>=0) plotright=dc.getClipX()+dc.getClipWidth()-1-plotrightanchor;
 
       // Draw plot if there's still space for it
       if(plotleft<plotright && plottop<plotbottom){
@@ -372,6 +373,32 @@ FXint FX2DChart::getNaturalPlotLeft() const {
   }
 
 
+// Distance of the plot area from the right edge from margin, caption, upper y-axis and x number overhang
+FXint FX2DChart::getNaturalPlotRight() const {
+  FXint right=marginright;
+  FXint ss;
+  if((options&CAPTION_SHOWN) && (options&CAPTION_RIGHT)) right+=textWidth(captionfont,caption)+captionoffset;
+  if(axes[YHI]->getStyle()&(AXIS_LABEL|AXIS_NUMBERS|AXIS_TICKS_MAJOR)){
+    if(axes[YHI]->getStyle()&AXIS_TICKS_OUTSIDE){
+      ss=0;
+      if(axes[YHI]->getStyle()&AXIS_TICKS_MINOR) ss=axes[YHI]->getMinorTickSize();
+      if(axes[YHI]->getStyle()&AXIS_TICKS_MAJOR) ss=axes[YHI]->getMajorTickSize();
+      right+=ss;
+      }
+    if((axes[YHI]->getStyle()&AXIS_NUMBERS) && !(axes[YHI]->getStyle()&AXIS_NUMBERS_INSIDE)){
+      if(axes[YHI]->getNumberStyle()&(TEXT_ATTACH_TOP|TEXT_ATTACH_BOTTOM)) right+=textHeight(axes[YHI]->getNumberFont(),"8.8")+axes[YHI]->getNumberOffset();
+      else if(axes[YHI]->getNumberStyle()&(TEXT_ATTACH_LEFT|TEXT_ATTACH_RIGHT)) right+=textWidth(axes[YHI]->getNumberFont(),"8.8")+axes[YHI]->getNumberOffset();
+      }
+    if(axes[YHI]->getStyle()&AXIS_LABEL){
+      if(axes[YHI]->getLabelStyle()&(TEXT_ATTACH_TOP|TEXT_ATTACH_BOTTOM)) right+=textHeight(axes[YHI]->getLabelFont(),axes[YHI]->getLabel())+axes[YHI]->getLabelOffset();
+      else if(axes[YHI]->getLabelStyle()&(TEXT_ATTACH_LEFT|TEXT_ATTACH_RIGHT)) right+=textWidth(axes[YHI]->getLabelFont(),axes[YHI]->getLabel())+axes[YHI]->getLabelOffset();
+      }
+    }
+  if(axes[XLO]->getStyle()&AXIS_NUMBERS) right+=textWidth(axes[XLO]->getNumberFont(),"8.8")/2;
+  return right;
+  }
+
+
 // Draw the axis numbers without fading, after a zoom or a resize
 void FX2DChart::skipFades(){
   FXint i;
@@ -393,13 +420,26 @@ void FX2DChart::saveZoomRanges(){
   }
 
 
-// Apply new ranges to both sides of each axis and tell the target
+// Apply new ranges to both sides of each axis and tell the target;
+// the upper y axis keeps its own range when it differs from the lower one
+// (curves on a second scale) and follows the same relative zoom
 void FX2DChart::setZoomRanges(FXdouble xlo,FXdouble xhi,FXdouble ylo,FXdouble yhi){
   if(!(xlo<xhi) || !(ylo<yhi)) return;
+  FXdouble oldlo=axes[YLO]->getAxisRangeMin();
+  FXdouble oldhi=axes[YLO]->getAxisRangeMax();
+  FXdouble hlo=axes[YHI]->getAxisRangeMin();
+  FXdouble hhi=axes[YHI]->getAxisRangeMax();
   axes[XLO]->setAxisRange(xlo,xhi);
   axes[XHI]->setAxisRange(xlo,xhi);
   axes[YLO]->setAxisRange(ylo,yhi);
-  axes[YHI]->setAxisRange(ylo,yhi);
+  if((hlo==oldlo && hhi==oldhi) || !(oldlo<oldhi) || !(hlo<hhi)){
+    axes[YHI]->setAxisRange(ylo,yhi);
+    }
+  else{
+    FXdouble f0=(ylo-oldlo)/(oldhi-oldlo);
+    FXdouble f1=(yhi-oldlo)/(oldhi-oldlo);
+    axes[YHI]->setAxisRange(hlo+f0*(hhi-hlo),hlo+f1*(hhi-hlo));
+    }
   skipFades();
   if(target) target->tryHandle(this,FXSEL(SEL_CHANGED,message),nullptr);
   }
