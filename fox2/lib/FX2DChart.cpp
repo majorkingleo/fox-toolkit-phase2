@@ -253,7 +253,7 @@ void FX2DChart::drawSelf(FXDC& dc) const {
               plotleft+=textHeight(axes[YLO]->getNumberFont(),"8.8")+axes[YLO]->getNumberOffset();
               }
             else if(axes[YLO]->getNumberStyle()&(TEXT_ATTACH_LEFT|TEXT_ATTACH_RIGHT)){
-              plotleft+=textWidth(axes[YLO]->getNumberFont(),"8.8")+axes[YLO]->getNumberOffset();
+              plotleft+=axes[YLO]->getNumberWidth()+axes[YLO]->getNumberOffset();
               }
             }
           }
@@ -281,7 +281,7 @@ void FX2DChart::drawSelf(FXDC& dc) const {
               plotright-=textHeight(axes[YHI]->getNumberFont(),"8.8")+axes[YHI]->getNumberOffset();
               }
             else if(axes[YHI]->getNumberStyle()&(TEXT_ATTACH_LEFT|TEXT_ATTACH_RIGHT)){
-              plotright-=textWidth(axes[YHI]->getNumberFont(),"8.8")+axes[YHI]->getNumberOffset();
+              plotright-=axes[YHI]->getNumberWidth()+axes[YHI]->getNumberOffset();
               }
             }
           }
@@ -361,7 +361,7 @@ FXint FX2DChart::getNaturalPlotLeft() const {
       }
     if((axes[YLO]->getStyle()&AXIS_NUMBERS) && !(axes[YLO]->getStyle()&AXIS_NUMBERS_INSIDE)){
       if(axes[YLO]->getNumberStyle()&(TEXT_ATTACH_TOP|TEXT_ATTACH_BOTTOM)) left+=textHeight(axes[YLO]->getNumberFont(),"8.8")+axes[YLO]->getNumberOffset();
-      else if(axes[YLO]->getNumberStyle()&(TEXT_ATTACH_LEFT|TEXT_ATTACH_RIGHT)) left+=textWidth(axes[YLO]->getNumberFont(),"8.8")+axes[YLO]->getNumberOffset();
+      else if(axes[YLO]->getNumberStyle()&(TEXT_ATTACH_LEFT|TEXT_ATTACH_RIGHT)) left+=axes[YLO]->getNumberWidth()+axes[YLO]->getNumberOffset();
       }
     if(axes[YLO]->getStyle()&AXIS_LABEL){
       if(axes[YLO]->getLabelStyle()&(TEXT_ATTACH_TOP|TEXT_ATTACH_BOTTOM)) left+=textHeight(axes[YLO]->getLabelFont(),axes[YLO]->getLabel())+axes[YLO]->getLabelOffset();
@@ -387,7 +387,7 @@ FXint FX2DChart::getNaturalPlotRight() const {
       }
     if((axes[YHI]->getStyle()&AXIS_NUMBERS) && !(axes[YHI]->getStyle()&AXIS_NUMBERS_INSIDE)){
       if(axes[YHI]->getNumberStyle()&(TEXT_ATTACH_TOP|TEXT_ATTACH_BOTTOM)) right+=textHeight(axes[YHI]->getNumberFont(),"8.8")+axes[YHI]->getNumberOffset();
-      else if(axes[YHI]->getNumberStyle()&(TEXT_ATTACH_LEFT|TEXT_ATTACH_RIGHT)) right+=textWidth(axes[YHI]->getNumberFont(),"8.8")+axes[YHI]->getNumberOffset();
+      else if(axes[YHI]->getNumberStyle()&(TEXT_ATTACH_LEFT|TEXT_ATTACH_RIGHT)) right+=axes[YHI]->getNumberWidth()+axes[YHI]->getNumberOffset();
       }
     if(axes[YHI]->getStyle()&AXIS_LABEL){
       if(axes[YHI]->getLabelStyle()&(TEXT_ATTACH_TOP|TEXT_ATTACH_BOTTOM)) right+=textHeight(axes[YHI]->getLabelFont(),axes[YHI]->getLabel())+axes[YHI]->getLabelOffset();

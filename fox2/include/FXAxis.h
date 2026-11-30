@@ -242,6 +242,9 @@ public:
   /// Get number offset
   FXint getNumberOffset() const { return numberoffset; }
 
+  /// Width of the widest tick number of the current range, at least that of "8.8"
+  FXint getNumberWidth() const;
+
   /// Change label offset
   void setLabelOffset(FXint off);
 

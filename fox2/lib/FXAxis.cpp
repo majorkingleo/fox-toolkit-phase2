@@ -176,6 +176,22 @@ static void fitVerticalNumbers(FXArray<AxisNumber>& numbers,FXFont* font,FXuint 
   }
 
 
+// Width of the widest tick number of the current range, at least that of "8.8"
+FXint FXAxis::getNumberWidth() const {
+  FXint width=textWidth(numberfont,"8.8");
+  if(majorspace>0.0){
+    FXint majl=(FXint)Math::ceil(axisrange.minimum/majorspace);
+    FXint majh=(FXint)Math::floor(axisrange.maximum/majorspace);
+    for(FXint i=majl; i<=majh; i++){
+      FXString text=labelformatter ? formatLabel(i*majorspace,majorspace,labelformatter) :
+        (numberformat ? numberformat(i*majorspace,majorspace,numberformatcontext) : formatAxisNumber(i*majorspace,majorspace));
+      width=FXMAX(width,textWidth(numberfont,text));
+      }
+    }
+  return width;
+  }
+
+
 // Draw axis
 void FXAxis::drawAxis(FXDC& dc,FXint fx,FXint fy,FXint tx,FXint ty,FXint dx,FXint dy) const {
   if(style&(AXIS_LABEL|AXIS_NUMBERS|AXIS_GRID_MAJOR|AXIS_GRID_MINOR|AXIS_TICKS_MAJOR|AXIS_TICKS_MINOR|AXIS_LINE)){
@@ -297,7 +313,7 @@ void FXAxis::drawAxis(FXDC& dc,FXint fx,FXint fy,FXint tx,FXint ty,FXint dx,FXin
           tout+=textHeight(numberfont,"8.8");
           }
         else if(numberstyle&(TEXT_ATTACH_LEFT|TEXT_ATTACH_RIGHT)){
-          tout+=textWidth(numberfont,"8.8");
+          tout+=getNumberWidth();
           }
         }
 
