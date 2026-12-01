@@ -464,8 +464,16 @@ void FXApp::syncPresent(){
     if(dwm) dwmflush=(DwmFlushProc)GetProcAddress(dwm,"DwmFlush");
     }
   if(initialized && dwmflush){
+    // Several charts painted back to back (e.g. linked cursors) belong to the same frame;
+    // waiting for the compositor again would delay each following chart by one frame.
+    static LARGE_INTEGER lastflush={};
+    LARGE_INTEGER now,freq;
+    QueryPerformanceCounter(&now);
+    QueryPerformanceFrequency(&freq);
+    if(lastflush.QuadPart!=0 && (now.QuadPart-lastflush.QuadPart)*1000<freq.QuadPart*8) return;
     GdiFlush();
     dwmflush();
+    QueryPerformanceCounter(&lastflush);
     }
   }
 
