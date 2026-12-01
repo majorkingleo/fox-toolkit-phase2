@@ -62,7 +62,7 @@ FXDragType FXChart::tifType=0;
 
 
 // Axis numbers fade in and out over this time
-const FXTime fadetime=150000000;
+const FXTime fadetime=200000000;
 
 
 // Default back fill style; the colors are replaced by the theme colors
@@ -194,11 +194,11 @@ void FXChart::invalidateChart(){
 // Start fading axis numbers that changed against the new ones
 void FXChart::startFade(){
   FXTime tick;
+  fadestart=FXThread::steadytime();
   if(fading) return;
   tick=getApp()->getAnimSpeed();
   if(tick<=0) tick=20000000;
   fading=true;
-  fadestart=FXThread::steadytime();
   fadeextern=0;
   getApp()->addTimeout(this,FXSEL(SEL_TIMEOUT,ID_FADE),tick);
   }
@@ -210,26 +210,23 @@ FXTime FXChart::getFadeTime() const {
   }
 
 
-// Advance the fade; the axis numbers are drawn again at the new blend.  When
-// the application redraws the chart on its own, as live data does, those
-// redraws carry the fade and this timer stays out of the way.
+// Advance the fade; the axis numbers are drawn again at the new blend.  The
+// timer runs the fade on its own clock, so it does not wait for the steps in
+// which live data redraws the chart.  Every draw that still has numbers on
+// their way renews the request; the timer ends once none came for a while.
 long FXChart::onFade(FXObject*,FXSelector,void*){
   FXTime tick=getApp()->getAnimSpeed();
   if(tick<=0) tick=20000000;
   if(fading){
-    if((FXThread::steadytime()-fadestart)>=fadetime){
+    if((FXThread::steadytime()-fadestart)>=4*tick){
       fading=false;
       }
     else{
       getApp()->addTimeout(this,FXSEL(SEL_TIMEOUT,ID_FADE),tick);
       }
-    // A finished fade always needs one last draw; while it runs, stand back
-    // when the application is redrawing the chart on its own
-    if(!fading || fadeextern<2){
-      fadeself=true;
-      invalidateChart();
-      fadeself=false;
-      }
+    fadeself=true;
+    invalidateChart();
+    fadeself=false;
     }
   return 1;
   }
