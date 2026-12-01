@@ -13,6 +13,15 @@ using namespace FX;
 using namespace FXCHART;
 
 
+/// Titles and options of one chart area (stacked plot)
+struct ChartLayoutInfo {
+  FXString leftTitle;
+  FXString rightTitle;
+  FXbool yFromZero;
+  ChartLayoutInfo():yFromZero(false){ }
+  };
+
+
 struct ChartDocument {
   FXString filename;
   CSVTable table;
@@ -55,6 +64,8 @@ struct ChartDocument {
   std::vector<FXHorizontalFrame*> seriesrows;
   std::vector<FXbool> visible;
   std::vector<FXint> seriesPlot;
+  std::vector<FXbool> seriesRight;      // series uses the right Y axis of its chart
+  std::vector<ChartLayoutInfo> charts;  // axis titles and options per chart
   FXint plotCount;
   FXint selectedx;
   FXint serieswidth;

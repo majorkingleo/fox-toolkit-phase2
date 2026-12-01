@@ -222,11 +222,58 @@ static void ensurePlotCount(ChartDocument* document,FXint count,FXFont* vertical
 
 static void alignPlotAreas(ChartDocument* document){
   FXint anchor=-1;
+  FXint rightanchor=-1;
   for(FXuval p=0; p<document->plots.size(); p++){
     document->plots[p]->setPlotLeftAnchor(-1);
+    document->plots[p]->setPlotRightAnchor(-1);
     anchor=FXMAX(anchor,document->plots[p]->getNaturalPlotLeft());
+    rightanchor=FXMAX(rightanchor,document->plots[p]->getNaturalPlotRight());
     }
-  for(FXuval p=0; p<document->plots.size(); p++) document->plots[p]->setPlotLeftAnchor(anchor);
+  for(FXuval p=0; p<document->plots.size(); p++){
+    document->plots[p]->setPlotLeftAnchor(anchor);
+    document->plots[p]->setPlotRightAnchor(rightanchor);
+    }
+  }
+
+
+// Which Y axes of a plot have a visible curve
+static void plotUses(FX2DPlot* plot,FXbool& left,FXbool& right){
+  left=false;
+  right=false;
+  for(FXint i=0; i<plot->numCurves(); i++){
+    FXCurve* curve=plot->getCurve(i);
+    if(!curve->isVisible()) continue;
+    if(curve->getYAxis()==FX2DChart::YHI) right=true;
+    else left=true;
+    }
+  }
+
+
+// After fitting: a plot with only right axis series shows that range on the left axis too,
+// and charts marked "Y axes start at zero" keep zero inside the Y range.
+static void adjustYAxes(ChartDocument* document,FXuval p){
+  FX2DPlot* plot=document->plots[p];
+  FXbool left,right;
+  plotUses(plot,left,right);
+  if(!left && right){
+    FXAxis* ylo=plot->getAxis(FX2DChart::YLO);
+    FXAxis* yhi=plot->getAxis(FX2DChart::YHI);
+    ylo->setDataRange(yhi->getDataRangeMin(),yhi->getDataRangeMax());
+    ylo->setAxisRange(yhi->getAxisRangeMin(),yhi->getAxisRangeMax());
+    }
+  if(p<document->charts.size() && document->charts[p].yFromZero){
+    const FXint sides[2]={FX2DChart::YLO,FX2DChart::YHI};
+    for(FXint s=0; s<2; s++){
+      FXAxis* axis=plot->getAxis(sides[s]);
+      FXdouble lo=axis->getAxisRangeMin();
+      FXdouble hi=axis->getAxisRangeMax();
+      if(lo>0.0) lo=0.0;
+      else if(hi<0.0) hi=0.0;
+      else continue;
+      axis->setDataRange(lo,hi);
+      axis->setAxisRange(lo,hi);
+      }
+    }
   }
 
 
@@ -245,6 +292,15 @@ static void updateSplitChartLayout(ChartDocument* document){
     FXAxis* yaxis=plot->getAxis(FX2DChart::YLO);
     if(document->ytoggle->getState()) yaxis->setStyle(yaxis->getStyle()|AXIS_LABEL);
     else yaxis->setStyle(yaxis->getStyle()&~AXIS_LABEL);
+    ChartLayoutInfo none;
+    const ChartLayoutInfo& info=(FXuval)i<document->charts.size()?document->charts[i]:none;
+    yaxis->setLabel(info.leftTitle.empty()?FXString("Value"):info.leftTitle);
+    FXAxis* yhigh=plot->getAxis(FX2DChart::YHI);
+    yhigh->setLabel(info.rightTitle.empty()?FXString("Value 2"):info.rightTitle);
+    FXbool hasleft,hasright;
+    plotUses(plot,hasleft,hasright);
+    if(hasright) yhigh->setStyle(AXIS_LINE|AXIS_NUMBERS|AXIS_TICKS_MAJOR|AXIS_TICKS_MINOR|AXIS_TICKS_INSIDE|AXIS_TICKS_AUTO|(document->ytoggle->getState()?AXIS_LABEL:0));
+    else yhigh->setStyle(AXIS_OFF);
     }
   document->plotStack->recalc();
   document->plotStack->layout();
@@ -752,6 +808,7 @@ void ChartDemoWindow::addLoadedFile(const FXString& filename,CSVTable& table){
       document->seriesKeys.push_back(chartColumnKey(document->table,column));
       document->visible.push_back(true);
       document->seriesPlot.push_back(0);
+      document->seriesRight.push_back(false);
       }
     }
   if(document->xcolumns.empty()){
@@ -925,6 +982,17 @@ void ChartDemoWindow::loadDocumentSettings(ChartDocument* document){
     }
   document->plotCount=FXMAX(1,settings.readIntEntry(document->settingsSection.text(),"plotcount",1));
   for(FXuval i=0; i<document->seriesPlot.size(); i++) document->plotCount=FXMAX(document->plotCount,document->seriesPlot[i]+1);
+  for(FXuval i=0; i<document->seriesKeys.size(); i++){
+    FXString entry="right-"+chartHash(document->seriesKeys[i]);
+    document->seriesRight[i]=FXString(settings.readStringEntry(document->settingsSection.text(),entry,"0")).toInt()!=0;
+    }
+  document->charts.assign(document->plotCount,ChartLayoutInfo());
+  for(FXint p=0; p<document->plotCount; p++){
+    FXString prefix=FXString::value("chart-%d-",p);
+    document->charts[p].leftTitle=settings.readStringEntry(document->settingsSection.text(),(prefix+"lefttitle").text(),"");
+    document->charts[p].rightTitle=settings.readStringEntry(document->settingsSection.text(),(prefix+"righttitle").text(),"");
+    document->charts[p].yFromZero=FXString(settings.readStringEntry(document->settingsSection.text(),(prefix+"yfromzero").text(),"0")).toInt()!=0;
+    }
   }
 
 
@@ -936,8 +1004,16 @@ void ChartDemoWindow::saveDocumentSettings(ChartDocument* document){
     settings.writeStringEntry(document->settingsSection.text(),entry,document->visible[i]?"1":"0");
     entry="plot-"+chartHash(document->seriesKeys[i]);
     settings.writeIntEntry(document->settingsSection.text(),entry,document->seriesPlot[i]);
+    entry="right-"+chartHash(document->seriesKeys[i]);
+    settings.writeStringEntry(document->settingsSection.text(),entry,document->seriesRight[i]?"1":"0");
     }
   settings.writeIntEntry(document->settingsSection.text(),"plotcount",document->plotCount);
+  for(FXuval p=0; p<document->charts.size(); p++){
+    FXString prefix=FXString::value("chart-%d-",(FXint)p);
+    settings.writeStringEntry(document->settingsSection.text(),(prefix+"lefttitle").text(),document->charts[p].leftTitle.text());
+    settings.writeStringEntry(document->settingsSection.text(),(prefix+"righttitle").text(),document->charts[p].rightTitle.text());
+    settings.writeStringEntry(document->settingsSection.text(),(prefix+"yfromzero").text(),document->charts[p].yFromZero?"1":"0");
+    }
   settings.writeStringEntry(document->settingsSection.text(),"xaxisdates",document->xdates?"1":"0");
   settings.writeStringEntry(document->settingsSection.text(),"xdescription",document->xtoggle && document->xtoggle->getState()?"1":"0");
   settings.writeStringEntry(document->settingsSection.text(),"ydescription",document->ytoggle && document->ytoggle->getState()?"1":"0");
@@ -1034,6 +1110,7 @@ void ChartDemoWindow::rebuild(ChartDocument* document,FXbool keepView){
     curve->setYData(std::move(ydata));
     LineStyle line={readableColor(seriesColors[i%(sizeof(seriesColors)/sizeof(seriesColors[0]))],getApp()->getTheme()->color(ROLE_WINDOW_BG)),1,LINESTYLE_SOLID};
     curve->setLineStyle(line);
+    curve->setYAxis(document->seriesRight[i]?FX2DChart::YHI:FX2DChart::YLO);
     target->appendCurve(curve);
     visiblecount++;
     }
@@ -1046,6 +1123,7 @@ void ChartDemoWindow::rebuild(ChartDocument* document,FXbool keepView){
     xaxis->setLabel(xlabel);
     plot->getAxis(FX2DChart::YLO)->setLabel("Value");
     plot->fitData();
+    adjustYAxes(document,p);
     if(zoomed[p]) plot->setViewRange(xmin[p],xmax[p],ymin[p],ymax[p]);
     }
   if(document->xmode){
@@ -1132,7 +1210,7 @@ long ChartDemoWindow::onAxisDescription(FXObject* sender,FXSelector sel,void*){
         else axis->setStyle(axis->getStyle()&~AXIS_LABEL);
         document->plots[p]->invalidateChart();
         }
-      alignPlotAreas(document);
+      updateSplitChartLayout(document);
       saveDocumentSettings(document);
       return 1;
       }
@@ -1147,6 +1225,7 @@ long ChartDemoWindow::onAutoFitY(FXObject* sender,FXSelector,void*){
     if(document->autofity==sender){
       for(FXuval p=0; p<document->plots.size(); p++){
         document->plots[p]->fitY();
+        adjustYAxes(document,p);
         document->plots[p]->invalidateChart();
         }
       saveDocumentSettings(document);
@@ -1161,10 +1240,10 @@ long ChartDemoWindow::onSplitChart(FXObject* sender,FXSelector,void*){
   for(FXuval i=0; i<documents.size(); i++){
     ChartDocument* document=documents[i];
     if(document->splitbutton!=sender) continue;
-    ChartAssignmentDialog dialog(this,document->table,document->xcolumns,document->selectedx,document->seriesPlot,document->plotCount);
+    ChartAssignmentDialog dialog(this,document->table,document->xcolumns,document->selectedx,document->seriesPlot,document->seriesRight,document->charts,document->plotCount);
     if(!dialog.execute(PLACEMENT_OWNER)) return 1;
     FXint count=1;
-    dialog.getAssignment(document->seriesPlot,count);
+    dialog.getAssignment(document->seriesPlot,document->seriesRight,document->charts,count);
     FXWindow* view=document->detachWindow?static_cast<FXWindow*>(document->detachWindow):this;
     ensurePlotCount(document,count,document->detachWindow?document->detachedVerticalFont:verticalLabelFont,document->detachWindow?document->detachedNumberFont:numberFont,view->scale(280));
     scaleDocumentWidgets(document,document->detachWindow?static_cast<FXWindow*>(document->detachWindow):this);

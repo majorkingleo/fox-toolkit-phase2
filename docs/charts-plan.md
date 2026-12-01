@@ -132,6 +132,13 @@ Current snapshot (2026-11-25):
 - [x] Horizontal tick labels are measured and skipped when they would overlap
       or extend past the axis during zoom; tick marks and grid lines remain
       unchanged
+- [x] The chart layout dialog (`ChartAssignmentDialog`) assigns every series to
+      a chart and to its left or right Y axis by drag and drop or the series
+      list, sets a left and a right axis title per chart and a per-chart "Y
+      axes start at zero" option.  The right axis (`YHI`) is drawn only when a
+      chart has series on it, and the plot areas of all charts are aligned on
+      both sides.  Assignments, titles and the zero option are kept in the
+      settings
 
 ### M7 — chartdemo (initial CSV slice)
 

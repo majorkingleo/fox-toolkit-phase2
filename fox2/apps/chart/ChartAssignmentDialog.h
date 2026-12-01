@@ -4,6 +4,7 @@
 #include "fx.h"
 #include "FXSVGIcon.h"
 #include "CSVReader.h"
+#include "ChartDemoWindow.h"
 #include "icons.h"
 #include <vector>
 
@@ -22,12 +23,18 @@ protected:
   FXScrollWindow* chartScroll;
   std::vector<FXGroupBox*> chartGroups;
   std::vector<FXTextField*> chartFilters;
-  std::vector<FXList*> chartLists;
+  std::vector<FXTextField*> leftTitles;
+  std::vector<FXTextField*> rightTitles;
+  std::vector<FXCheckButton*> zeroChecks;
+  std::vector<FXList*> chartLists;      // left axis list of every chart
+  std::vector<FXList*> rightLists;      // right axis list of every chart
   std::vector<FXButton*> chartAddButtons;
   std::vector<FXButton*> chartClearButtons;
   std::vector<FXButton*> chartRemoveButtons;
   std::vector<FXint> columns;
   std::vector<FXint> assignment;
+  std::vector<FXbool> rightAxis;        // series is drawn against the right Y axis
+  std::vector<ChartLayoutInfo> chartInfos;
   const CSVTable* table;
   FXDragType seriesDragType;
   FXint xcolumn;
@@ -67,8 +74,8 @@ public:
     ID_CHART_LIST,
     ID_LAST
     };
-  ChartAssignmentDialog(FXWindow* owner,const CSVTable& source,const std::vector<FXint>& seriesColumns,FXint xaxis,const std::vector<FXint>& currentAssignment,FXint currentPlotCount);
-  void getAssignment(std::vector<FXint>& result,FXint& count) const;
+  ChartAssignmentDialog(FXWindow* owner,const CSVTable& source,const std::vector<FXint>& seriesColumns,FXint xaxis,const std::vector<FXint>& currentAssignment,const std::vector<FXbool>& currentRight,const std::vector<ChartLayoutInfo>& currentCharts,FXint currentPlotCount);
+  void getAssignment(std::vector<FXint>& result,std::vector<FXbool>& right,std::vector<ChartLayoutInfo>& charts,FXint& count) const;
   };
 
 }
