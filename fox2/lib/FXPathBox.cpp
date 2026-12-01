@@ -64,6 +64,7 @@
 #include "FXPopup.h"
 #include "FXMenuCaption.h"
 #include "FXMenuCommand.h"
+#include "FXMenuPane.h"
 #include "icons.h"
 
 /*
@@ -119,6 +120,7 @@ FXDEFMAP(FXPathBox) FXPathBoxMap[]={
   FXMAPFUNC(SEL_RIGHTBUTTONPRESS,0,FXPathBox::onRightBtnPress),
   FXMAPFUNC(SEL_RIGHTBUTTONRELEASE,0,FXPathBox::onRightBtnRelease),
   FXMAPFUNC(SEL_TIMEOUT,FXPathBox::ID_TIPTIMER,FXPathBox::onTipTimer),
+  FXMAPFUNCS(SEL_COMMAND,FXPathBox::ID_DRIVE_FIRST,FXPathBox::ID_DRIVE_LAST,FXPathBox::onCmdDrive),
   FXMAPFUNC(SEL_COMMAND,FXPathBox::ID_SETVALUE,FXPathBox::onCmdSetValue),
   FXMAPFUNC(SEL_COMMAND,FXPathBox::ID_SETSTRINGVALUE,FXPathBox::onCmdSetStringValue),
   FXMAPFUNC(SEL_COMMAND,FXPathBox::ID_GETSTRINGVALUE,FXPathBox::onCmdGetStringValue),
@@ -668,6 +670,36 @@ long FXPathBox::onLeftBtnRelease(FXObject*,FXSelector,void* ptr){
     if(target && target->tryHandle(this,FXSEL(SEL_LEFTBUTTONRELEASE,message),ptr)) return 1;
     code=getPathComponent(event->win_x,event->win_y,beg,end);
     FXTRACE(TOPIC_DEBUG,"FXPathBox::onLeftBtnRelease: \"%.*s\" code: %d beg: %d end: %d\n",end-beg,&path[beg],code,beg,end);
+    if(code==3){
+      FXString* drives;
+      FXint ndrives=FXDir::listDrives(drives);
+      if(1<ndrives){
+        FXMenuPane drivemenu(this);
+        for(FXint i=0; i<ndrives; i++){
+          FXint letter=Ascii::toUpper(drives[i][0])-'A';
+          if(0<=letter && letter<26 && drives[i][1]==':'){
+            FXIcon* driveicon=foldericon;
+#if defined(WIN32)
+            switch(GetDriveTypeA(drives[i].text())){
+              case DRIVE_REMOVABLE: driveicon=(letter<=1) ? floppyicon : zipdiskicon; break;
+              case DRIVE_FIXED: driveicon=harddiskicon; break;
+              case DRIVE_REMOTE: driveicon=netdriveicon; break;
+              case DRIVE_CDROM: driveicon=cdromicon; break;
+              case DRIVE_RAMDISK: driveicon=harddiskicon; break;
+              default: break;
+              }
+#endif
+            new FXMenuCommand(&drivemenu,drives[i],driveicon,this,ID_DRIVE_FIRST+letter);
+            }
+          }
+        delete [] drives;
+        drivemenu.create();
+        drivemenu.popup(nullptr,event->root_x-event->win_x,event->root_y-event->win_y+height);
+        getApp()->runModalWhileShown(&drivemenu);
+        return 1;
+        }
+      delete [] drives;
+      }
     selectBeg=beg;
     selectEnd=end;
     update();
@@ -675,6 +707,18 @@ long FXPathBox::onLeftBtnRelease(FXObject*,FXSelector,void* ptr){
     return 1;
     }
   return 0;
+  }
+
+
+// Switch to another drive
+long FXPathBox::onCmdDrive(FXObject*,FXSelector sel,void*){
+  FXchar drive[4];
+  drive[0]='A'+(FXSELID(sel)-ID_DRIVE_FIRST);
+  drive[1]=':';
+  drive[2]=PATHSEP;
+  drive[3]='\0';
+  if(target) target->tryHandle(this,FXSEL(SEL_COMMAND,message),(void*)drive);
+  return 1;
   }
 
 

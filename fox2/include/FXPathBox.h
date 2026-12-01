@@ -108,6 +108,13 @@ public:
   long onQueryHelp(FXObject*,FXSelector,void*);
   long onQueryTip(FXObject*,FXSelector,void*);
   long onTipTimer(FXObject*,FXSelector,void*);
+  long onCmdDrive(FXObject*,FXSelector,void*);
+public:
+  enum {
+    ID_DRIVE_FIRST=FXFrame::ID_LAST,    /// Select drive A: ... Z:
+    ID_DRIVE_LAST=ID_DRIVE_FIRST+25,
+    ID_LAST
+    };
 public:
 
   /// Construct a Directory Box
