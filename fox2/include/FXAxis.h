@@ -41,6 +41,7 @@ struct AxisNumber {
   FXint    y;                   // Baseline anchor y
   FXTime   born;                // Time the number appeared
   FXTime   died;                // Time the number went away
+  FXdouble edge;                // Visibility from its place on the axis, 1 = not near an end
   };
 
 

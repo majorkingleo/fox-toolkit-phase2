@@ -118,30 +118,53 @@ static FXString formatAxisNumber(FXdouble value,FXdouble spacing){
   }
 
 
-// Drop horizontal labels that do not fit beside the preceding label
+// Horizontal extent of a number from its anchor
+static void numberExtent(const AxisNumber& number,FXFont* font,FXuint style,FXint& left,FXint& right){
+  FXint width=textWidth(font,number.text);
+  if(style&TEXT_ATTACH_LEFT){
+    left=number.x;
+    right=left+width;
+    }
+  else if(style&TEXT_ATTACH_RIGHT){
+    right=number.x;
+    left=right-width;
+    }
+  else{
+    left=number.x-width/2;
+    right=left+width;
+    }
+  }
+
+
+// Drop horizontal labels that do not fit beside the preceding label.  A label
+// whose middle is still on the axis stays and fades with its distance to the
+// end, so numbers scroll out gently instead of vanishing; a label near an end
+// gives way to its neighbour rather than the other way round.
 static void fitHorizontalNumbers(FXArray<AxisNumber>& numbers,FXFont* font,FXuint style,FXint fx,FXint tx){
   FXint direction=(tx>=fx)?1:-1;
-  FXint left,right,boundary=fx;
+  FXint lo=FXMIN(fx,tx);
+  FXint hi=FXMAX(fx,tx);
+  FXint left,right,prevleft,prevright;
   FXival kept=0;
   for(FXival i=0; i<numbers.no(); i++){
-    FXint width=textWidth(font,numbers[i].text);
-    if(style&TEXT_ATTACH_LEFT){
-      left=numbers[i].x;
-      right=left+width;
+    AxisNumber candidate=numbers[i];
+    numberExtent(candidate,font,style,left,right);
+    FXint center=(left+right)/2;
+    if(center<lo || center>hi) continue;
+    FXint half=FXMAX(1,(right-left)/2);
+    FXint distance=FXMIN(center-lo,hi-center);
+    candidate.edge=(distance>=half)?1.0:(FXdouble)distance/(FXdouble)half;
+    while(kept){
+      numberExtent(numbers[kept-1],font,style,prevleft,prevright);
+      if(direction>0?left>=prevright+2:right<=prevleft-2) break;
+      if(numbers[kept-1].edge>=1.0) break;
+      kept--;
       }
-    else if(style&TEXT_ATTACH_RIGHT){
-      right=numbers[i].x;
-      left=right-width;
+    if(kept){
+      numberExtent(numbers[kept-1],font,style,prevleft,prevright);
+      if(!(direction>0?left>=prevright+2:right<=prevleft-2)) continue;
       }
-    else{
-      left=numbers[i].x-width/2;
-      right=left+width;
-      }
-    if(left<FXMIN(fx,tx) || right>FXMAX(fx,tx)) continue;
-    if(kept && (direction>0?left<boundary+2:right>boundary-2)) continue;
-    if(kept) numbers[kept]=numbers[i];
-    kept++;
-    boundary=direction>0?right:left;
+    numbers[kept++]=candidate;
     }
   numbers.no(kept);
   }
@@ -276,7 +299,7 @@ void FXAxis::drawAxis(FXDC& dc,FXint fx,FXint fy,FXint tx,FXint ty,FXint dx,FXin
       FXint entering=0;
       FXint leaving=0;
       AxisNumber item;
-      dc.setFont(numberfont);
+      item.edge=1.0;      dc.setFont(numberfont);
       curnums.clear();
       if(style&AXIS_NUMBERS_INSIDE){
         tin+=numberoffset;
@@ -321,12 +344,13 @@ void FXAxis::drawAxis(FXDC& dc,FXint fx,FXint fy,FXint tx,FXint ty,FXint dx,FXin
       if(dx==0 && curnums.no()>1) fitHorizontalNumbers(curnums,numberfont,numberstyle,fx,tx);
       else if(dy==0 && curnums.no()>1) fitVerticalNumbers(curnums,numberfont,numberstyle,fy,ty);
 
-      // Count the numbers that come and go
+      // Count the numbers that come and go; those at an end of the axis are
+      // faded by position, so they neither count nor fade in time
       for(i=0; i<curnums.no(); i++){
-        if(!hasNumber(prevnums,curnums[i].text)) entering++;
+        if(curnums[i].edge>=1.0 && !hasNumber(prevnums,curnums[i].text)) entering++;
         }
       for(j=0; j<prevnums.no(); j++){
-        if(!hasNumber(curnums,prevnums[j].text)) leaving++;
+        if(prevnums[j].edge>=1.0 && !hasNumber(curnums,prevnums[j].text)) leaving++;
         }
 
       // A first draw, a zoom or a resize shows the numbers at once, and so
@@ -352,11 +376,14 @@ void FXAxis::drawAxis(FXDC& dc,FXint fx,FXint fy,FXint tx,FXint ty,FXint dx,FXin
             }
           }
         for(j=0; j<prevnums.no(); j++){
-          if(!hasNumber(curnums,prevnums[j].text) && !hasNumber(oldnums,prevnums[j].text)){
+          if(prevnums[j].edge>=1.0 && !hasNumber(curnums,prevnums[j].text) && !hasNumber(oldnums,prevnums[j].text)){
             item=prevnums[j];
             item.died=now;
             oldnums.append(item);
             }
+          }
+        for(i=0; i<curnums.no(); i++){
+          if(curnums[i].edge<1.0) curnums[i].born=now-fadetime;
           }
         }
       fadeskip=false;
@@ -373,11 +400,14 @@ void FXAxis::drawAxis(FXDC& dc,FXint fx,FXint fy,FXint tx,FXint ty,FXint dx,FXin
         drawText(dc,oldnums[j].text,oldnums[j].x,oldnums[j].y,numberstyle);
         }
 
-      // Draw the numbers, fading in the ones that just appeared
+      // Draw the numbers, fading in the ones that just appeared and the ones
+      // near an end of the axis
       for(i=0; i<curnums.no(); i++){
         alpha=(FXdouble)(now-curnums[i].born)/(FXdouble)fadetime;
+        if(alpha<1.0) animated=true;
+        alpha=FXMIN(alpha,curnums[i].edge);
+        if(alpha<=0.0) continue;
         if(alpha<1.0){
-          animated=true;
           dc.setForeground(makeBlendColor(chart->backColorAt(curnums[i].x,curnums[i].y),numbercolor,(FXint)(100.0*alpha)));
           }
         else{
