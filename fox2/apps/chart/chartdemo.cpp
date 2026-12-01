@@ -140,6 +140,7 @@ FXDEFMAP(ChartDemoWindow) ChartDemoWindowMap[]={
   FXMAPFUNC(SEL_CHANGED,ChartDemoWindow::ID_SERIES_FILTER,ChartDemoWindow::onSeriesFilter),
   FXMAPFUNC(SEL_COMMAND,ChartDemoWindow::ID_SERIES_PANEL,ChartDemoWindow::onSeriesPanel),
   FXMAPFUNC(SEL_COMMAND,ChartDemoWindow::ID_DETACH,ChartDemoWindow::onDetach),
+  FXMAPFUNC(SEL_COMMAND,ChartDemoWindow::ID_CLOSE_TAB,ChartDemoWindow::onCloseTab),
   FXMAPFUNC(SEL_COMMAND,ChartDemoWindow::ID_PLOT_TOOL,ChartDemoWindow::onPlotTool),
   FXMAPFUNC(SEL_CLOSE,ChartDemoWindow::ID_DETACHED_CLOSE,ChartDemoWindow::onDetachedClose),
   FXMAPFUNC(SEL_CLOSE,ChartDemoWindow::ID_MAIN_CLOSE,ChartDemoWindow::onMainClose),
@@ -337,6 +338,8 @@ static void applyPlotColors(FX2DPlot* plot,FXColor background,FXColor foreground
 
 static const FXchar detach_hover_svg[]="<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\"><rect x=\"0.5\" y=\"0.5\" width=\"15\" height=\"15\" rx=\"3\" fill=\"#dbeafe\" stroke=\"#60a5fa\"/><g fill=\"none\" stroke=\"#1d4ed8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.4\"><path d=\"M9 3H4.5A1.5 1.5 0 0 0 3 4.5v7A1.5 1.5 0 0 0 4.5 13h7a1.5 1.5 0 0 0 1.5-1.5V7\"/><path d=\"M8 8l5-5m-4 0h4v4\"/></g></svg>";
 static const FXchar detach_pressed_svg[]="<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\"><rect x=\"0.5\" y=\"0.5\" width=\"15\" height=\"15\" rx=\"3\" fill=\"#bfdbfe\" stroke=\"#2563eb\"/><g fill=\"none\" stroke=\"#1e40af\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.4\"><path d=\"M9 3H4.5A1.5 1.5 0 0 0 3 4.5v7A1.5 1.5 0 0 0 4.5 13h7a1.5 1.5 0 0 0 1.5-1.5V7\"/><path d=\"M8 8l5-5m-4 0h4v4\"/></g></svg>";
+static const FXchar close_hover_svg[]="<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\"><rect x=\"0.5\" y=\"0.5\" width=\"15\" height=\"15\" rx=\"3\" fill=\"#dbeafe\" stroke=\"#60a5fa\"/><path d=\"M5 5l6 6M11 5l-6 6\" fill=\"none\" stroke=\"#1d4ed8\" stroke-width=\"1.4\" stroke-linecap=\"round\"/></svg>";
+static const FXchar close_pressed_svg[]="<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\"><rect x=\"0.5\" y=\"0.5\" width=\"15\" height=\"15\" rx=\"3\" fill=\"#bfdbfe\" stroke=\"#2563eb\"/><path d=\"M5 5l6 6M11 5l-6 6\" fill=\"none\" stroke=\"#1e40af\" stroke-width=\"1.4\" stroke-linecap=\"round\"/></svg>";
 
 
 ChartDemoWindow::ChartDemoWindow(FXApp* app):FXMainWindow(app,"FOX Chart Demo",nullptr,nullptr,DECOR_ALL,20,20,1100,720){
@@ -354,6 +357,11 @@ ChartDemoWindow::ChartDemoWindow(FXApp* app):FXMainWindow(app,"FOX Chart Demo",n
   detachIcon=new FXSVGIcon(app,(const FXuchar*)(dark?chart_dark_detach:chart_detach),FXRGB(192,192,192),0,16,16);
   detachHoverIcon=new FXSVGIcon(app,(const FXuchar*)detach_hover_svg,FXRGB(192,192,192),0,16,16);
   detachPressedIcon=new FXSVGIcon(app,(const FXuchar*)detach_pressed_svg,FXRGB(192,192,192),0,16,16);
+  closeIcon=new FXSVGIcon(app,(const FXuchar*)(dark?chart_dark_close:chart_close),FXRGB(192,192,192),0,16,16);
+  closeHoverIcon=new FXSVGIcon(app,(const FXuchar*)close_hover_svg,FXRGB(192,192,192),0,16,16);
+  closePressedIcon=new FXSVGIcon(app,(const FXuchar*)close_pressed_svg,FXRGB(192,192,192),0,16,16);
+  closeHoverIcon=new FXSVGIcon(app,(const FXuchar*)close_hover_svg,FXRGB(192,192,192),0,16,16);
+  closePressedIcon=new FXSVGIcon(app,(const FXuchar*)close_pressed_svg,FXRGB(192,192,192),0,16,16);
   autoFitYIcon=new FXSVGIcon(app,(const FXuchar*)(dark?chart_dark_autofix_y_axis:chart_autofix_y_axis),FXRGB(192,192,192),0,20,20);
   resetZoomIcon=new FXSVGIcon(app,(const FXuchar*)(dark?chart_dark_reset_zoom:chart_reset_zoom),FXRGB(192,192,192),0,24,24);
   splitChartIcon=new FXSVGIcon(app,(const FXuchar*)(dark?chart_dark_split_chart:chart_split_chart),FXRGB(192,192,192),0,20,20);
@@ -410,6 +418,11 @@ void ChartDemoWindow::create(){
   detachIcon->create();
   detachHoverIcon->create();
   detachPressedIcon->create();
+  closeIcon->create();
+  closeHoverIcon->create();
+  closePressedIcon->create();
+  closeHoverIcon->create();
+  closePressedIcon->create();
   autoFitYIcon->create();
   resetZoomIcon->create();
   splitChartIcon->create();
@@ -435,6 +448,7 @@ void ChartDemoWindow::applyTheme(FXTheme* theme){
 
 void ChartDemoWindow::updateChartIcons(FXbool dark){
   FXSVGIcon* oldDetach=detachIcon;
+  FXSVGIcon* oldClose=closeIcon;
   FXSVGIcon* oldAutoFitY=autoFitYIcon;
   FXSVGIcon* oldResetZoom=resetZoomIcon;
   FXSVGIcon* oldSplitChart=splitChartIcon;
@@ -445,6 +459,7 @@ void ChartDemoWindow::updateChartIcons(FXbool dark){
   FXSVGIcon* oldZoom=zoomIcon;
   FXSVGIcon* oldDrag=dragIcon;
   detachIcon=new FXSVGIcon(getApp(),(const FXuchar*)(dark?chart_dark_detach:chart_detach),FXRGB(192,192,192),0,16,16);
+  closeIcon=new FXSVGIcon(getApp(),(const FXuchar*)(dark?chart_dark_close:chart_close),FXRGB(192,192,192),0,16,16);
   autoFitYIcon=new FXSVGIcon(getApp(),(const FXuchar*)(dark?chart_dark_autofix_y_axis:chart_autofix_y_axis),FXRGB(192,192,192),0,20,20);
   resetZoomIcon=new FXSVGIcon(getApp(),(const FXuchar*)(dark?chart_dark_reset_zoom:chart_reset_zoom),FXRGB(192,192,192),0,24,24);
   splitChartIcon=new FXSVGIcon(getApp(),(const FXuchar*)(dark?chart_dark_split_chart:chart_split_chart),FXRGB(192,192,192),0,20,20);
@@ -455,6 +470,7 @@ void ChartDemoWindow::updateChartIcons(FXbool dark){
   zoomIcon=new FXSVGIcon(getApp(),(const FXuchar*)(dark?chart_dark_zoom:chart_zoom),FXRGB(192,192,192),0,20,20);
   dragIcon=new FXSVGIcon(getApp(),(const FXuchar*)(dark?chart_dark_drag:chart_drag),FXRGB(192,192,192),0,20,20);
   detachIcon->create();
+  closeIcon->create();
   autoFitYIcon->create();
   resetZoomIcon->create();
   splitChartIcon->create();
@@ -467,6 +483,7 @@ void ChartDemoWindow::updateChartIcons(FXbool dark){
   for(FXuval i=0; i<documents.size(); i++){
     ChartDocument* document=documents[i];
     ((ChartTabItem*)document->tabitem)->setDetachIcons(detachIcon,detachHoverIcon,detachPressedIcon);
+    ((ChartTabItem*)document->tabitem)->setCloseIcons(closeIcon,closeHoverIcon,closePressedIcon);
     document->xtoggle->setIcon(xAxisIcon);
     document->xtoggle->setAltIcon(xAxisIcon);
     document->xmode->setIcon(dateAxisIcon);
@@ -484,6 +501,7 @@ void ChartDemoWindow::updateChartIcons(FXbool dark){
     document->dragbutton->setAltIcon(dragIcon);
     }
   delete oldDetach;
+  delete oldClose;
   delete oldAutoFitY;
   delete oldResetZoom;
   delete oldSplitChart;
@@ -836,7 +854,7 @@ void ChartDemoWindow::addLoadedFile(const FXString& filename,CSVTable& table){
   loadDocumentSettings(document);
 
   FXString tabtitle=displayFileName(filename);
-  document->tabitem=new ChartTabItem(tabs,tabtitle,detachIcon,detachHoverIcon,detachPressedIcon,this,ID_DETACH);
+  document->tabitem=new ChartTabItem(tabs,tabtitle,detachIcon,detachHoverIcon,detachPressedIcon,closeIcon,closeHoverIcon,closePressedIcon,this,ID_DETACH,ID_CLOSE_TAB);
   FXVerticalFrame* page=new FXVerticalFrame(tabs,LAYOUT_FILL_X|LAYOUT_FILL_Y|FRAME_THICK|FRAME_RAISED,0,0,0,0,4,4,4,4);
   document->page=page;
   FXDockSite* docksite=new FXDockSite(page,LAYOUT_SIDE_TOP|LAYOUT_FILL_X);
@@ -1479,6 +1497,31 @@ long ChartDemoWindow::onDetach(FXObject* sender,FXSelector,void*){
 }
 
 
+long ChartDemoWindow::onCloseTab(FXObject* sender,FXSelector,void*){
+  for(FXuval i=0; i<documents.size(); i++){
+    ChartDocument* document=documents[i];
+    if(document->tabitem!=(FXTabItem*)sender) continue;
+    FXMainWindow* window=document->detachWindow;
+    FXint tabIndex=(FXint)i+1;
+    FXint current=tabs->getCurrent();
+    saveDocumentSettings(document);
+    if(window) attachDocument(document,false);
+    delete document->tabitem;
+    delete document->page;
+    documents.erase(documents.begin()+i);
+    delete document;
+    if(window) window->close(false);
+    if(current==tabIndex) current=documents.empty()?0:FXMIN(tabIndex,(FXint)documents.size());
+    else if(current>tabIndex) current--;
+    tabs->setCurrent(current);
+    tabs->recalc();
+    tabs->layout();
+    return 1;
+    }
+  return 0;
+}
+
+
 void ChartDemoWindow::detachDocument(ChartDocument* document){
   if(!document || document->detachWindow) return;
   for(FXuval i=0; i<documents.size(); i++) if(documents[i]==document){
@@ -1600,6 +1643,11 @@ ChartDemoWindow::~ChartDemoWindow(){
   delete detachPressedIcon;
   delete detachHoverIcon;
   delete detachIcon;
+  delete closeIcon;
+  delete closeHoverIcon;
+  delete closePressedIcon;
+  delete closeHoverIcon;
+  delete closePressedIcon;
   delete autoFitYIcon;
   delete resetZoomIcon;
   delete splitChartIcon;

@@ -92,6 +92,9 @@ protected:
   FXSVGIcon* detachIcon;
   FXSVGIcon* detachHoverIcon;
   FXSVGIcon* detachPressedIcon;
+  FXSVGIcon* closeIcon;
+  FXSVGIcon* closeHoverIcon;
+  FXSVGIcon* closePressedIcon;
   FXSVGIcon* autoFitYIcon;
   FXSVGIcon* resetZoomIcon;
   FXSVGIcon* splitChartIcon;
@@ -143,6 +146,7 @@ public:
   long onSeriesFilter(FXObject*,FXSelector,void*);
   long onSeriesPanel(FXObject*,FXSelector,void*);
   long onDetach(FXObject*,FXSelector,void*);
+  long onCloseTab(FXObject*,FXSelector,void*);
   long onDetachedClose(FXObject*,FXSelector,void*);
   long onMainClose(FXObject*,FXSelector,void*);
   void updateChartFonts();
@@ -182,6 +186,7 @@ public:
     ID_SERIES_FILTER,
     ID_SERIES_PANEL,
     ID_DETACH,
+    ID_CLOSE_TAB,
     ID_PLOT_TOOL,
     ID_DETACHED_CLOSE,
     ID_MAIN_CLOSE,

@@ -27,6 +27,7 @@ icons/data-series.svg \
 icons/crop.svg \
 icons/drag.svg \
 icons/detach.svg \
+icons/close.svg \
 icons/broom.svg \
 icons/dark/x-axis-label.svg \
 icons/dark/date-axis.svg \
@@ -39,6 +40,7 @@ icons/dark/data-series.svg \
 icons/dark/crop.svg \
 icons/dark/drag.svg \
 icons/dark/detach.svg \
+icons/dark/close.svg \
 icons/dark/broom.svg
 CHART_ICON_INPUTS = $(addprefix $(srcdir)/,$(ICON_SVGS))
 
@@ -54,6 +56,7 @@ ICON_RESOURCES = \
 -r chart_crop $(srcdir)/icons/crop.svg \
 -r chart_drag $(srcdir)/icons/drag.svg \
 -r chart_detach $(srcdir)/icons/detach.svg \
+-r chart_close $(srcdir)/icons/close.svg \
 -r chart_broom $(srcdir)/icons/broom.svg \
 -r chart_dark_x_axis_label $(srcdir)/icons/dark/x-axis-label.svg \
 -r chart_dark_date_axis $(srcdir)/icons/dark/date-axis.svg \
@@ -66,6 +69,7 @@ ICON_RESOURCES = \
 -r chart_dark_crop $(srcdir)/icons/dark/crop.svg \
 -r chart_dark_drag $(srcdir)/icons/dark/drag.svg \
 -r chart_dark_detach $(srcdir)/icons/dark/detach.svg \
+-r chart_dark_close $(srcdir)/icons/dark/close.svg \
 -r chart_dark_broom $(srcdir)/icons/dark/broom.svg
 
 icons.h: $(srcdir)/marble.bmp $(CHART_ICON_INPUTS) $(top_builddir)/utils/reswrap$(EXEEXT)
@@ -114,6 +118,7 @@ icons/data-series.svg \
 icons/crop.svg \
 icons/drag.svg \
 icons/detach.svg \
+icons/close.svg \
 icons/broom.svg \
 icons/dark/x-axis-label.svg \
 icons/dark/date-axis.svg \
@@ -126,4 +131,5 @@ icons/dark/data-series.svg \
 icons/dark/crop.svg \
 icons/dark/drag.svg \
 icons/dark/detach.svg \
+icons/dark/close.svg \
 icons/dark/broom.svg

@@ -10,6 +10,7 @@ set(CHART_ICON_SVGS
   icons/crop.svg
   icons/drag.svg
   icons/detach.svg
+  icons/close.svg
   icons/broom.svg
   icons/dark/x-axis-label.svg
   icons/dark/date-axis.svg
@@ -22,6 +23,7 @@ set(CHART_ICON_SVGS
   icons/dark/crop.svg
   icons/dark/drag.svg
   icons/dark/detach.svg
+  icons/dark/close.svg
   icons/dark/broom.svg)
 
 set(CHART_GENERATED_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated")
@@ -41,6 +43,7 @@ set(CHART_ICON_RESOURCES
   -r chart_crop icons/crop.svg
   -r chart_drag icons/drag.svg
   -r chart_detach icons/detach.svg
+  -r chart_close icons/close.svg
   -r chart_broom icons/broom.svg
   -r chart_dark_x_axis_label icons/dark/x-axis-label.svg
   -r chart_dark_date_axis icons/dark/date-axis.svg
@@ -53,6 +56,7 @@ set(CHART_ICON_RESOURCES
   -r chart_dark_crop icons/dark/crop.svg
   -r chart_dark_drag icons/dark/drag.svg
   -r chart_dark_detach icons/dark/detach.svg
+  -r chart_dark_close icons/dark/close.svg
   -r chart_dark_broom icons/dark/broom.svg)
 
 add_custom_command(
