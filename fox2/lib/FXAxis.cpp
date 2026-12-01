@@ -139,7 +139,7 @@ static void fitHorizontalNumbers(FXArray<AxisNumber>& numbers,FXFont* font,FXuin
       }
     if(left<FXMIN(fx,tx) || right>FXMAX(fx,tx)) continue;
     if(kept && (direction>0?left<boundary+2:right>boundary-2)) continue;
-    if(kept) numbers[kept]=numbers[i];
+    if(kept!=i) numbers[kept]=numbers[i];
     kept++;
     boundary=direction>0?right:left;
     }
@@ -168,7 +168,7 @@ static void fitVerticalNumbers(FXArray<AxisNumber>& numbers,FXFont* font,FXuint 
       }
     if(top<FXMIN(fy,ty) || bottom>FXMAX(fy,ty)) continue;
     if(kept && (direction>0?top<boundary+2:bottom>boundary-2)) continue;
-    if(kept) numbers[kept]=numbers[i];
+    if(kept!=i) numbers[kept]=numbers[i];
     kept++;
     boundary=direction>0?bottom:top;
     }
