@@ -421,7 +421,12 @@ void FXAxis::drawAxis(FXDC& dc,FXint fx,FXint fy,FXint tx,FXint ty,FXint dx,FXin
 // Set axis style
 void FXAxis::setStyle(FXuint sty){
   if(style!=sty){
+    FXbool autoticks=(sty&AXIS_TICKS_AUTO) && !(style&AXIS_TICKS_AUTO);
     style=sty;
+    // An axis that was off while its range changed has stale tick spacing
+    if(autoticks && axisrange.minimum<axisrange.maximum){
+      getTickSpacing(majorspace,minorspace,axisrange.minimum,axisrange.maximum);
+      }
     chart->recalc();
     }
   }
