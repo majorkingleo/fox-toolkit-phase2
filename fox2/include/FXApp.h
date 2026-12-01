@@ -222,6 +222,7 @@ private:
   FXint            maxhandle;           // Maximum handle number
   FXuchar         *ddeData;             // DDE array
   FXuint           ddeSize;             // DDE array size
+  FXbool           shellDrop;           // Receiving a Windows shell file drop
   FXuint           maxcolors;           // Maximum number of colors to allocate
   FXTime           typingSpeed;         // Typing speed
   FXTime           clickSpeed;          // Double click speed

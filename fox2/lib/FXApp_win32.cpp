@@ -24,6 +24,9 @@
 #include "fxapppriv.h"
 #include "fxplatform.h"
 #include "fxpriv.h"
+#include "FXURL.h"
+#include "FXUTF16Codec.h"
+#include <shellapi.h>
 
 #if defined(WIN32)
 
@@ -40,9 +43,22 @@
 
 // Trace topic shared with FXApp.cpp
 #define TOPIC_DETAIL    1002
+#define TOPIC_DND       1004
 
 
 namespace FX {
+
+
+// Enable shell file drops without requiring a direct shell32 link dependency
+static void enableShellDrop(HWND hwnd,FXbool enable){
+  typedef void (WINAPI *DRAGACCEPTFILESFUNC)(HWND,BOOL);
+  HMODULE shell32=GetModuleHandleA("shell32.dll");
+  if(!shell32) shell32=LoadLibraryA("shell32.dll");
+  if(shell32){
+    DRAGACCEPTFILESFUNC dragacceptfiles=(DRAGACCEPTFILESFUNC)GetProcAddress(shell32,"DragAcceptFiles");
+    if(dragacceptfiles) dragacceptfiles(hwnd,enable?TRUE:FALSE);
+    }
+  }
 
 
 // The core filters the events of a modal loop itself; the window manager
@@ -1216,6 +1232,7 @@ Alt key seems to repeat.
       event.type=SEL_CREATE;
       window=(FXWindow*)(((LPCREATESTRUCT)lParam)->lpCreateParams);
       hash.insert((FXptr)hwnd,window);
+      if(window->isShell()) enableShellDrop((HWND)hwnd,true);
       if(window->handle(this,FXSEL(SEL_CREATE,0),&event)) refresh();
       return 0;
 
@@ -1543,15 +1560,100 @@ Alt key seems to repeat.
       return DefWindowProc((HWND)hwnd,iMsg,wParam,lParam);
 
     case WM_DROPFILES:
-      //char ListFileName[MAX_PATH];
-      //HDROP hDropInfo=(HDROP)WParam;
-      //DragQueryFile(hDropInfo,0,ListFileName,sizeof(ListFileName)-1);
-      //numfiles = DragQueryFile(hDropInfo, (DWORD)(-1), (LPSTR)nullptr, 0);
-      //for (fileindex=0; fileindex<numfiles; fileindex++) {
-      //  numc = DragQueryFile(hDropInfo,fileindex,ListFileName,sizeof(ListFileName)-1);
-      //  }
-      //DragFinish(hDropInfo);
-      break;
+      {
+      typedef UINT (WINAPI *DRAGQUERYFILEWFUNC)(HDROP,UINT,LPWSTR,UINT);
+      typedef BOOL (WINAPI *DRAGQUERYPOINTFUNC)(HDROP,LPPOINT);
+      typedef void (WINAPI *DRAGFINISHFUNC)(HDROP);
+      HMODULE shell32=GetModuleHandleA("shell32.dll");
+      if(!shell32) shell32=LoadLibraryA("shell32.dll");
+      DRAGQUERYFILEWFUNC dragqueryfile=shell32?(DRAGQUERYFILEWFUNC)GetProcAddress(shell32,"DragQueryFileW"):nullptr;
+      DRAGQUERYPOINTFUNC dragquerypoint=shell32?(DRAGQUERYPOINTFUNC)GetProcAddress(shell32,"DragQueryPoint"):nullptr;
+      DRAGFINISHFUNC dragfinish=shell32?(DRAGFINISHFUNC)GetProcAddress(shell32,"DragFinish"):nullptr;
+      HDROP drop=(HDROP)wParam;
+      FXString urilist;
+      if(dragqueryfile && dragquerypoint && dragfinish){
+        FXuint count=dragqueryfile(drop,0xFFFFFFFF,nullptr,0);
+        FXTRACE(TOPIC_DND,"WM_DROPFILES hwnd=%p files=%u\n",(void*)hwnd,count);
+        for(FXuint i=0; i<count; i++){
+          FXuint length=dragqueryfile(drop,i,nullptr,0);
+          FXnchar* filename=nullptr;
+          if(allocElms(filename,length+1)){
+            if(dragqueryfile(drop,i,(LPWSTR)filename,length+1)){
+              FXUTF16LECodec unicode;
+              FXString path;
+              path.length(unicode.mb2utflen((FXchar*)filename,length*sizeof(FXnchar)));
+              unicode.mb2utf(path.text(),path.length(),(FXchar*)filename,length*sizeof(FXnchar));
+              urilist+=FXURL::fileToURL(path);
+              urilist+="\r\n";
+              }
+            freeElms(filename);
+            }
+          }
+        if(!urilist.empty()){
+          POINT point;
+          if(dragquerypoint(drop,&point)){
+            ClientToScreen((HWND)hwnd,&point);
+            win=findWindowAt(point.x,point.y);
+            for(ancestor=win; ancestor && ancestor!=window; ancestor=ancestor->getParent()){
+              }
+            FXTRACE(TOPIC_DND,"shell drop at %d,%d resolves to %s (%p), enabled=%d, inside shell=%d\n",point.x,point.y,win?win->getClassName():"none",(void*)win,win?win->isDropEnabled():0,win && ancestor==window);
+            if(win && ancestor==window && win->isDropEnabled()){
+              freeElms(ddeData);
+              ddeData=nullptr;
+              ddeSize=0;
+              freeElms(ddeTypeList);
+              ddeTypeList=nullptr;
+              ddeNumTypes=0;
+              if(allocElms(ddeData,urilist.length()) && allocElms(ddeTypeList,1)){
+                memcpy(ddeData,urilist.text(),urilist.length());
+                ddeSize=urilist.length();
+                ddeTypeList[0]=FXWindow::urilistType;
+                ddeNumTypes=1;
+                shellDrop=true;
+                ddeAction=DRAG_COPY;
+                ansAction=DRAG_REJECT;
+                event.root_x=point.x;
+                event.root_y=point.y;
+                pt.x=point.x;
+                pt.y=point.y;
+                ScreenToClient((HWND)win->id(),&pt);
+                event.win_x=pt.x;
+                event.win_y=pt.y;
+                event.target=FXWindow::urilistType;
+                event.time=GetMessageTime();
+                event.type=SEL_DND_ENTER;
+                FXTRACE(TOPIC_DND,"dispatch shell DND enter to %s; URI list: %s\n",win->getClassName(),urilist.text());
+                FXbool enterhandled=win->handle(this,FXSEL(SEL_DND_ENTER,0),&event);
+                FXTRACE(TOPIC_DND,"shell DND enter handled=%d\n",enterhandled);
+                event.type=SEL_DND_MOTION;
+                FXbool motionhandled=win->handle(this,FXSEL(SEL_DND_MOTION,0),&event);
+                FXTRACE(TOPIC_DND,"shell DND motion handled=%d\n",motionhandled);
+                event.type=SEL_DND_DROP;
+                FXbool drophandled=win->handle(this,FXSEL(SEL_DND_DROP,0),&event);
+                FXTRACE(TOPIC_DND,"shell DND drop handled=%d accepted=%d\n",drophandled,ansAction);
+                shellDrop=false;
+                freeElms(ddeData);
+                ddeData=nullptr;
+                ddeSize=0;
+                freeElms(ddeTypeList);
+                ddeTypeList=nullptr;
+                ddeNumTypes=0;
+                }
+              else{
+                freeElms(ddeData);
+                ddeData=nullptr;
+                ddeSize=0;
+                freeElms(ddeTypeList);
+                ddeTypeList=nullptr;
+                ddeNumTypes=0;
+                }
+              }
+            }
+          }
+        dragfinish(drop);
+        }
+      return 0;
+      }
 #if 0
     case WM_DDE_INITIATE:
     case WM_DDE_EXECUTE:
@@ -2069,6 +2171,7 @@ void FXApp::initPlatformMembers(){
   ddeDelete=0;                            // Data exchange delete request
   ddeTypeList=nullptr;                    // Data types list available
   ddeNumTypes=0;                          // Number of data types
+  shellDrop=false;                        // Not receiving shell file drops
   ddeAction=DRAG_REJECT;                  // Drag and drop action requested
   ansAction=DRAG_REJECT;                  // Drag and drop action suggested
 

@@ -147,6 +147,9 @@ public:
   long onSeriesPanel(FXObject*,FXSelector,void*);
   long onDetach(FXObject*,FXSelector,void*);
   long onCloseTab(FXObject*,FXSelector,void*);
+  long onTabDNDEnter(FXObject*,FXSelector,void*);
+  long onTabDNDMotion(FXObject*,FXSelector,void*);
+  long onTabDNDDrop(FXObject*,FXSelector,void*);
   long onDetachedClose(FXObject*,FXSelector,void*);
   long onMainClose(FXObject*,FXSelector,void*);
   void updateChartFonts();
@@ -190,6 +193,7 @@ public:
     ID_PLOT_TOOL,
     ID_DETACHED_CLOSE,
     ID_MAIN_CLOSE,
+    ID_TAB_DROP,
     ID_LAST
     };
 public:

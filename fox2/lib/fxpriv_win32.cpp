@@ -258,7 +258,11 @@ void FXApp::dragdropGetData(const FXWindow* window,FXDragType type,FXuchar*& dat
   HANDLE answer;
   data=nullptr;
   size=0;
-  if(dragWindow){
+  if(shellDrop && type==FXWindow::urilistType){
+    dupElms(data,ddeData,ddeSize);
+    size=ddeSize;
+    }
+  else if(dragWindow){
     event.type=SEL_DND_REQUEST;
     event.target=type;
     ddeData=nullptr;

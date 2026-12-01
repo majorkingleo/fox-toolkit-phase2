@@ -22,6 +22,8 @@
 
 namespace FXCHARTDEMO {
 
+#define TOPIC_DND 1004
+
 using namespace FX;
 using namespace FXCHART;
 
@@ -141,6 +143,12 @@ FXDEFMAP(ChartDemoWindow) ChartDemoWindowMap[]={
   FXMAPFUNC(SEL_COMMAND,ChartDemoWindow::ID_SERIES_PANEL,ChartDemoWindow::onSeriesPanel),
   FXMAPFUNC(SEL_COMMAND,ChartDemoWindow::ID_DETACH,ChartDemoWindow::onDetach),
   FXMAPFUNC(SEL_COMMAND,ChartDemoWindow::ID_CLOSE_TAB,ChartDemoWindow::onCloseTab),
+  FXMAPFUNC(SEL_DND_ENTER,ChartDemoWindow::ID_DETACH,ChartDemoWindow::onTabDNDEnter),
+  FXMAPFUNC(SEL_DND_MOTION,ChartDemoWindow::ID_DETACH,ChartDemoWindow::onTabDNDMotion),
+  FXMAPFUNC(SEL_DND_DROP,ChartDemoWindow::ID_DETACH,ChartDemoWindow::onTabDNDDrop),
+  FXMAPFUNC(SEL_DND_ENTER,ChartDemoWindow::ID_TAB_DROP,ChartDemoWindow::onTabDNDEnter),
+  FXMAPFUNC(SEL_DND_MOTION,ChartDemoWindow::ID_TAB_DROP,ChartDemoWindow::onTabDNDMotion),
+  FXMAPFUNC(SEL_DND_DROP,ChartDemoWindow::ID_TAB_DROP,ChartDemoWindow::onTabDNDDrop),
   FXMAPFUNC(SEL_COMMAND,ChartDemoWindow::ID_PLOT_TOOL,ChartDemoWindow::onPlotTool),
   FXMAPFUNC(SEL_CLOSE,ChartDemoWindow::ID_DETACHED_CLOSE,ChartDemoWindow::onDetachedClose),
   FXMAPFUNC(SEL_CLOSE,ChartDemoWindow::ID_MAIN_CLOSE,ChartDemoWindow::onMainClose),
@@ -404,9 +412,15 @@ ChartDemoWindow::ChartDemoWindow(FXApp* app):FXMainWindow(app,"FOX Chart Demo",n
   loadingBar->setTotal(100);
   loadingBar->hide();
   tabs=new FXTabBook(this,nullptr,0,TABBOOK_TOPTABS|LAYOUT_SIDE_TOP|LAYOUT_FILL_X|LAYOUT_FILL_Y);
-  new FXTabItem(tabs,"Welcome");
+  FXTabItem* welcomeTab=new FXTabItem(tabs,"Welcome");
+  welcomeTab->setTarget(this);
+  welcomeTab->setSelector(ID_TAB_DROP);
+  welcomeTab->dropEnable();
   FXVerticalFrame* page=new FXVerticalFrame(tabs,LAYOUT_FILL_X|LAYOUT_FILL_Y|FRAME_THICK|FRAME_RAISED,0,0,0,0,12,12,12,12);
   welcome=new FXLabel(page,"Open one or more CSV, OpenDocument (.ods) or Excel (.xlsx) files to plot their numeric columns.\n\nThe importer detects common delimiters, quoted fields, UTF encodings and Windows-1252 text.\nDate/time columns are detected and selected as the default X axis when available.",nullptr,JUSTIFY_CENTER_X|JUSTIFY_CENTER_Y|LAYOUT_FILL_X|LAYOUT_FILL_Y);
+  welcome->setTarget(this);
+  welcome->setSelector(ID_TAB_DROP);
+  welcome->dropEnable();
   setTarget(this);
   setSelector(ID_MAIN_CLOSE);
   }
@@ -739,6 +753,58 @@ void ChartDemoWindow::openFile(const FXString& filename){
   }
 
 
+long ChartDemoWindow::onTabDNDEnter(FXObject* sender,FXSelector,void* ptr){
+  FXWindow* dropwindow=(FXWindow*)sender;
+  FXEvent* event=(FXEvent*)ptr;
+  if(dropwindow->offeredDNDType(FROM_DRAGNDROP,FXWindow::urilistType)){
+    event->target=FXWindow::urilistType;
+    dropwindow->acceptDrop(DRAG_COPY);
+    FXTRACE(TOPIC_DND,"chart tab DND enter accepted by %s\n",dropwindow->getClassName());
+    return 1;
+    }
+  FXTRACE(TOPIC_DND,"chart tab DND enter rejected: URI list not offered\n");
+  return 0;
+  }
+
+
+long ChartDemoWindow::onTabDNDMotion(FXObject* sender,FXSelector,void* ptr){
+  FXWindow* dropwindow=(FXWindow*)sender;
+  if(dropwindow->offeredDNDType(FROM_DRAGNDROP,FXWindow::urilistType)){
+    ((FXEvent*)ptr)->target=FXWindow::urilistType;
+    dropwindow->acceptDrop(DRAG_COPY);
+    FXTRACE(TOPIC_DND,"chart tab DND motion accepted by %s\n",dropwindow->getClassName());
+    return 1;
+    }
+  FXTRACE(TOPIC_DND,"chart tab DND motion rejected: URI list not offered\n");
+  return 0;
+  }
+
+
+long ChartDemoWindow::onTabDNDDrop(FXObject* sender,FXSelector,void*){
+  FXWindow* dropwindow=(FXWindow*)sender;
+  FXString urilist;
+  if(dropwindow->getDNDData(FROM_DRAGNDROP,FXWindow::urilistType,urilist)){
+    FXTRACE(TOPIC_DND,"chart tab DND data: %s\n",urilist.text());
+    FXint pos=0;
+    while(pos<urilist.length()){
+      FXint end=urilist.find('\n',pos);
+      if(end<0) end=urilist.length();
+      FXString uri=urilist.mid(pos,end-pos);
+      if(!uri.empty() && uri[uri.length()-1]=='\r') uri.trunc(uri.length()-1);
+      if(!uri.empty() && uri[0]!='#'){
+        FXString filename=FXURL::fileFromURL(uri);
+        FXTRACE(TOPIC_DND,"chart tab DND URI %s decoded to %s\n",uri.text(),filename.text());
+        if(!filename.empty()) openFile(filename);
+        }
+      pos=end+1;
+      }
+    return 1;
+    }
+  FXTRACE(TOPIC_DND,"chart tab DND drop failed to retrieve URI-list data\n");
+  return 0;
+  }
+
+
 void ChartDemoWindow::startNextLoad(){
   FXint maxloaders=FXMAX(2,FXMIN(4,FXThread::processors()));
   while((FXint)loaders.size()<maxloaders && !pendingFiles.empty()){
@@ -855,6 +921,7 @@ void ChartDemoWindow::addLoadedFile(const FXString& filename,CSVTable& table){
 
   FXString tabtitle=displayFileName(filename);
   document->tabitem=new ChartTabItem(tabs,tabtitle,detachIcon,detachHoverIcon,detachPressedIcon,closeIcon,closeHoverIcon,closePressedIcon,this,ID_DETACH,ID_CLOSE_TAB);
+  document->tabitem->dropEnable();
   FXVerticalFrame* page=new FXVerticalFrame(tabs,LAYOUT_FILL_X|LAYOUT_FILL_Y|FRAME_THICK|FRAME_RAISED,0,0,0,0,4,4,4,4);
   document->page=page;
   FXDockSite* docksite=new FXDockSite(page,LAYOUT_SIDE_TOP|LAYOUT_FILL_X);
