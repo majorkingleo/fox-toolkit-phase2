@@ -623,8 +623,16 @@ void ChartDemoWindow::updateDetachedChartFonts(ChartDocument* document,FXTopWind
 
 
 long ChartDemoWindow::onCmdOpen(FXObject*,FXSelector,void*){
-  FXString* filenames=FXFileDialog::getOpenFilenames(this,"Open data files",FXSystem::getCurrentDirectory(),"Data Files (*.csv,*.tsv,*.txt,*.ods,*.xlsx)\nCSV Files (*.csv,*.tsv,*.txt)\nSpreadsheets (*.ods,*.xlsx)\nOpenDocument Spreadsheets (*.ods)\nExcel Workbooks (*.xlsx)\nAll Files (*)");
+  FXString directory=FXSystem::getCurrentDirectory();
+  const FXchar* lastdirectory=getApp()->reg().readStringEntry("SETTINGS","openDirectory");
+  if(lastdirectory && *lastdirectory) directory=lastdirectory;
+  FXString* filenames=FXFileDialog::getOpenFilenames(this,"Open data files",directory,"Data Files (*.csv,*.tsv,*.txt,*.ods,*.xlsx)\nCSV Files (*.csv,*.tsv,*.txt)\nSpreadsheets (*.ods,*.xlsx)\nOpenDocument Spreadsheets (*.ods)\nExcel Workbooks (*.xlsx)\nAll Files (*)");
   if(!filenames) return 1;
+  if(!filenames[0].empty()){
+    directory=FXPath::directory(filenames[0]);
+    getApp()->reg().writeStringEntry("SETTINGS","openDirectory",directory.text());
+    getApp()->reg().write();
+    }
   for(FXint i=0; !filenames[i].empty(); i++) openFile(filenames[i]);
   delete [] filenames;
   return 1;
