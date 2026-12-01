@@ -41,6 +41,7 @@
 #include "FXEvent.h"
 #include "FXWindow.h"
 #include "FXDCWindow.h"
+#include "FXStyle.h"
 #include "FXApp.h"
 #include "FXIcon.h"
 #include "FXScrollBar.h"
@@ -1195,7 +1196,8 @@ long FXTreeList::onPaint(FXObject*,FXSelector,void* ptr){
   FXTreeItem* item=firstitem;
   FXTreeItem* p;
   FXint yh,xh,x,y,w,h,xp,hh;
-  FXDCWindow dc(this,event);
+  FXStylePaint paint(this,event);
+  FXDCWindow& dc=paint.dc();
   dc.setFont(font);
   x=pos_x;
   y=pos_y;

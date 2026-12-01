@@ -43,6 +43,7 @@
 #include "FXEvent.h"
 #include "FXWindow.h"
 #include "FXDCWindow.h"
+#include "FXStyle.h"
 #include "FXApp.h"
 #include "FXIcon.h"
 #include "FXScrollBar.h"
@@ -960,7 +961,8 @@ long FXList::onFocusOut(FXObject* sender,FXSelector sel,void* ptr){
 // Draw item list
 long FXList::onPaint(FXObject*,FXSelector,void* ptr){
   FXEvent* event=(FXEvent*)ptr;
-  FXDCWindow dc(this,event);
+  FXStylePaint paint(this,event);
+  FXDCWindow& dc=paint.dc();
   FXint y,h;
 
   // Set font

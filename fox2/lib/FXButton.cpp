@@ -221,7 +221,9 @@ long FXButton::onFocusIn(FXObject* sender,FXSelector sel,void* ptr){
   update();
   if(getParent() && 0<getApp()->getTheme()->metric(METRIC_CORNER_RADIUS,getDisplayScale()) &&
      (FXString::comparecase(getParent()->getClassName(),"FXListBox")==0 ||
-      FXString::comparecase(getParent()->getClassName(),"FXComboBox")==0)) getParent()->update();
+      FXString::comparecase(getParent()->getClassName(),"FXComboBox")==0 ||
+      FXString::comparecase(getParent()->getClassName(),"FXTreeListBox")==0 ||
+      FXString::comparecase(getParent()->getClassName(),"FXDirBox")==0)) getParent()->update();
   return 1;
   }
 
@@ -232,7 +234,9 @@ long FXButton::onFocusOut(FXObject* sender,FXSelector sel,void* ptr){
   update();
   if(getParent() && 0<getApp()->getTheme()->metric(METRIC_CORNER_RADIUS,getDisplayScale()) &&
      (FXString::comparecase(getParent()->getClassName(),"FXListBox")==0 ||
-      FXString::comparecase(getParent()->getClassName(),"FXComboBox")==0)) getParent()->update();
+      FXString::comparecase(getParent()->getClassName(),"FXComboBox")==0 ||
+      FXString::comparecase(getParent()->getClassName(),"FXTreeListBox")==0 ||
+      FXString::comparecase(getParent()->getClassName(),"FXDirBox")==0)) getParent()->update();
   return 1;
   }
 
@@ -246,7 +250,9 @@ long FXButton::onEnter(FXObject* sender,FXSelector sel,void* ptr){
     updateAnimatedColor(true);
     if(getParent() && 0<getApp()->getTheme()->metric(METRIC_CORNER_RADIUS,getDisplayScale()) &&
        (FXString::comparecase(getParent()->getClassName(),"FXListBox")==0 ||
-        FXString::comparecase(getParent()->getClassName(),"FXComboBox")==0)) getParent()->update();
+        FXString::comparecase(getParent()->getClassName(),"FXComboBox")==0 ||
+        FXString::comparecase(getParent()->getClassName(),"FXTreeListBox")==0 ||
+        FXString::comparecase(getParent()->getClassName(),"FXDirBox")==0)) getParent()->update();
     }
   return 1;
   }
@@ -261,7 +267,9 @@ long FXButton::onLeave(FXObject* sender,FXSelector sel,void* ptr){
     updateAnimatedColor(false);
     if(getParent() && 0<getApp()->getTheme()->metric(METRIC_CORNER_RADIUS,getDisplayScale()) &&
        (FXString::comparecase(getParent()->getClassName(),"FXListBox")==0 ||
-        FXString::comparecase(getParent()->getClassName(),"FXComboBox")==0)) getParent()->update();
+        FXString::comparecase(getParent()->getClassName(),"FXComboBox")==0 ||
+        FXString::comparecase(getParent()->getClassName(),"FXTreeListBox")==0 ||
+        FXString::comparecase(getParent()->getClassName(),"FXDirBox")==0)) getParent()->update();
     }
   return 1;
   }

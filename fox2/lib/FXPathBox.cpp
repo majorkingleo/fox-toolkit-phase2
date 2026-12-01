@@ -47,6 +47,7 @@
 #include "FXEvent.h"
 #include "FXWindow.h"
 #include "FXDCWindow.h"
+#include "FXStyle.h"
 #include "FXApp.h"
 #include "FXImage.h"
 #include "FXIcon.h"
@@ -451,7 +452,8 @@ FXbool FXPathBox::selectPathComponent(const FXString& base,const FXString& path,
 
 // Handle repaint
 long FXPathBox::onPaint(FXObject*,FXSelector,void* ptr){
-  FXDCWindow dc(this,(FXEvent*)ptr);
+  FXStylePaint paint(this,(FXEvent*)ptr);
+  FXDCWindow& dc=paint.dc();
   FXTheme *theme=getApp()->getTheme();
   FXint rr=width-border-padright;
   FXint bb=height-border-padbottom;

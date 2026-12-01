@@ -57,12 +57,17 @@ protected:
   FXMenuButton  *button;
   FXTreeList    *tree;
   FXPopup       *pane;
+  FXuint         boxframe;      // Frame style the application asked for
+  FXuint         buttonframe;   // Arrow button frame style
+  FXint          fieldpad[4];   // Field padding as constructed
+  FXint          buttonpad[4];  // Arrow button padding as constructed
 protected:
   FXTreeListBox(){}
 private:
   FXTreeListBox(const FXTreeListBox&);
   FXTreeListBox& operator=(const FXTreeListBox&);
 public:
+  long onPaint(FXObject*,FXSelector,void*);
   long onFocusUp(FXObject*,FXSelector,void*);
   long onFocusDown(FXObject*,FXSelector,void*);
   long onFocusSelf(FXObject*,FXSelector,void*);
@@ -91,6 +96,9 @@ public:
 
   /// Destroy server-side resources
   virtual void destroy() override;
+
+  /// Re-apply theme colors to the field, arrow button and tree
+  virtual void applyTheme(FXTheme* theme) override;
 
   /// Perform layout
   virtual void layout() override;

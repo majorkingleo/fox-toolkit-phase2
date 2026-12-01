@@ -225,7 +225,9 @@ long FXMenuButton::onEnter(FXObject* sender,FXSelector sel,void* ptr){
     if(options&MENUBUTTON_TOOLBAR) update();
     if(getParent() && 0<getApp()->getTheme()->metric(METRIC_CORNER_RADIUS,getDisplayScale()) &&
        (FXString::comparecase(getParent()->getClassName(),"FXListBox")==0 ||
-        FXString::comparecase(getParent()->getClassName(),"FXComboBox")==0)) getParent()->update();
+        FXString::comparecase(getParent()->getClassName(),"FXComboBox")==0 ||
+        FXString::comparecase(getParent()->getClassName(),"FXTreeListBox")==0 ||
+        FXString::comparecase(getParent()->getClassName(),"FXDirBox")==0)) getParent()->update();
     }
   return 1;
   }
@@ -238,7 +240,9 @@ long FXMenuButton::onLeave(FXObject* sender,FXSelector sel,void* ptr){
     if(options&MENUBUTTON_TOOLBAR) update();
     if(getParent() && 0<getApp()->getTheme()->metric(METRIC_CORNER_RADIUS,getDisplayScale()) &&
        (FXString::comparecase(getParent()->getClassName(),"FXListBox")==0 ||
-        FXString::comparecase(getParent()->getClassName(),"FXComboBox")==0)) getParent()->update();
+        FXString::comparecase(getParent()->getClassName(),"FXComboBox")==0 ||
+        FXString::comparecase(getParent()->getClassName(),"FXTreeListBox")==0 ||
+        FXString::comparecase(getParent()->getClassName(),"FXDirBox")==0)) getParent()->update();
     }
   return 1;
   }
@@ -451,7 +455,8 @@ long FXMenuButton::onCmdUnpost(FXObject*,FXSelector,void*){
 
 // Handle repaint
 long FXMenuButton::onPaint(FXObject*,FXSelector,void* ptr){
-  FXDCWindow dc(this,(FXEvent*)ptr);
+  FXStylePaint paint(this,(FXEvent*)ptr);
+  FXDCWindow& dc=paint.dc();
   FXint tw=0,th=0,iw=0,ih=0,tx,ty,ix,iy;
   FXPoint points[3];
   FXTheme* theme=getApp()->getTheme();

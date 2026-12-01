@@ -44,6 +44,7 @@
 #include "FXEvent.h"
 #include "FXWindow.h"
 #include "FXDCWindow.h"
+#include "FXStyle.h"
 #include "FXApp.h"
 #include "FXImage.h"
 #include "FXIcon.h"
@@ -1712,7 +1713,8 @@ long FXIconList::onFocusOut(FXObject* sender,FXSelector sel,void* ptr){
 long FXIconList::onPaint(FXObject*,FXSelector,void* ptr){
   FXint rlo,rhi,clo,chi,x,y,w,h,r,c,index;
   FXEvent* event=(FXEvent*)ptr;
-  FXDCWindow dc(this,event);
+  FXStylePaint paint(this,event);
+  FXDCWindow& dc=paint.dc();
 
   // Set font
   dc.setFont(font);
