@@ -103,7 +103,7 @@ void ChartAssignmentDialog::ensureChartViews(){
     new FXLabel(header,"",nullptr,LAYOUT_FILL_X);
     FXButton* add=new FXButton(header,"Add all",nullptr,this,ID_ADD_ALL,FRAME_RAISED|LAYOUT_CENTER_Y);
     add->setUserData((FXptr)(FXuval)(index+1));
-    FXButton* clear=new FXButton(header,"Remove all",broomIcon,this,ID_CLEAR_PLOT,FRAME_RAISED|LAYOUT_CENTER_Y);
+    FXButton* clear=new FXButton(header,"Remove all",broomIcon,this,ID_CLEAR_PLOT,FRAME_RAISED|LAYOUT_CENTER_Y|ICON_BEFORE_TEXT);
     clear->setUserData((FXptr)(FXuval)(index+1));
     FXButton* remove=new FXButton(header,"X",nullptr,this,ID_REMOVE_PLOT,FRAME_RAISED|LAYOUT_FIX_WIDTH|LAYOUT_FIX_HEIGHT|LAYOUT_CENTER_Y,0,0,24,20);
     remove->setUserData((FXptr)(FXuval)(index+1));
