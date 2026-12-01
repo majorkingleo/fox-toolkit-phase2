@@ -86,6 +86,41 @@ void FXInteractivePlot::setLinkedCursor(FXbool show,FXdouble fraction){
   }
 
 
+// Link the cursors of two plots
+void FXInteractivePlot::linkCursor(FXInteractivePlot* other){
+  if(!other || other==this) return;
+  for(FXint i=0; i<peers.no(); i++){
+    if(peers[i]==other) return;
+    }
+  peers.append(other);
+  other->peers.append(this);
+  }
+
+
+// Remove the cursor link between two plots
+void FXInteractivePlot::unlinkCursor(FXInteractivePlot* other){
+  for(FXint i=0; i<peers.no(); i++){
+    if(peers[i]==other){
+      peers.erase(i);
+      for(FXint j=0; j<other->peers.no(); j++){
+        if(other->peers[j]==this){ other->peers.erase(j); break; }
+        }
+      return;
+      }
+    }
+  }
+
+
+// Mirror the pointer to the linked plots
+void FXInteractivePlot::notifyPeers(){
+  FXdouble fraction=0.0;
+  FXbool inside=getCursorFraction(fraction);
+  for(FXint i=0; i<peers.no(); i++){
+    peers[i]->setLinkedCursor(inside,fraction);
+    }
+  }
+
+
 // Send SEL_CHANGED with curve index encoded as FXuval(index+1); zero remains reserved for chart-range changes
 void FXInteractivePlot::notifyCurvePicked(FXint curve){
   if(curve>=0 && target) target->tryHandle(this,FXSEL(SEL_CHANGED,message),(void*)(FXuval)(curve+1));
@@ -132,6 +167,7 @@ long FXInteractivePlot::onMotion(FXObject*,FXSelector,void* ptr){
     cursorx=event->win_x;
     cursory=event->win_y;
     update();
+    notifyPeers();
     }
   if(panmode) return 0;
   return FX2DChart::onMotion(nullptr,0,ptr);
@@ -172,6 +208,7 @@ long FXInteractivePlot::onLeave(FXObject*,FXSelector,void*){
   if(cursorinside && !panning){
     cursorinside=false;
     update();
+    notifyPeers();
     }
   return 1;
   }
@@ -325,6 +362,7 @@ void FXInteractivePlot::drawOverlay(FXDC& dc) const {
 
 // Destroy
 FXInteractivePlot::~FXInteractivePlot(){
+  while(peers.no()>0) unlinkCursor(peers[0]);
   }
 
 }

@@ -46,12 +46,14 @@ protected:
   FXint pananchorx;
   FXint pananchory;
   FXdouble panrange[4];
+  FXArray<FXInteractivePlot*> peers;
 protected:
   FXInteractivePlot();
 private:
   FXInteractivePlot(const FXInteractivePlot&);
   FXInteractivePlot& operator=(const FXInteractivePlot&);
   void notifyCurvePicked(FXint curve);
+  void notifyPeers();
 public:
   long onLeftBtnPress(FXObject*,FXSelector,void*);
   long onMotion(FXObject*,FXSelector,void*);
@@ -72,6 +74,12 @@ public:
   /// Show a vertical line at a fraction (0..1) of the plot area width, mirroring the pointer of a linked plot;
   /// it is only drawn while the pointer is not inside this plot
   void setLinkedCursor(FXbool show,FXdouble fraction=0.0);
+
+  /// Link two plots sharing the x axis: the pointer in one shows a vertical line in the other
+  void linkCursor(FXInteractivePlot* other);
+
+  /// Remove the link to another plot; links are also removed when a plot is destroyed
+  void unlinkCursor(FXInteractivePlot* other);
 
   /// Return nearest visible curve within radius pixels, or -1; does not send a message
   /// A successful click sends SEL_CHANGED using the constructor selector and FXuval(curve index+1) as data

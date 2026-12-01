@@ -225,6 +225,12 @@ static void ensurePlotCount(ChartDocument* document,FXint count,FXFont* vertical
     }
   document->plotCount=(FXint)document->plots.size();
   document->plot=document->plots[0];
+  // The pointer in one plot also draws its vertical line in the others
+  for(FXuval a=0; a<document->plots.size(); a++){
+    for(FXuval b=a+1; b<document->plots.size(); b++){
+      static_cast<FXInteractivePlot*>(document->plots[a])->linkCursor(static_cast<FXInteractivePlot*>(document->plots[b]));
+      }
+    }
   updatePlotSizing(document,plotHeight);
   }
 
