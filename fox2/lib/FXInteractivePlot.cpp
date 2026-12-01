@@ -51,13 +51,13 @@ FXIMPLEMENT(FXInteractivePlot,FX2DPlot,FXInteractivePlotMap,ARRAYNUMBER(FXIntera
 
 
 // Deserialization
-FXInteractivePlot::FXInteractivePlot():panmode(false),panning(false),cursorinside(false),cursorx(0),cursory(0),pananchorx(0),pananchory(0){
+FXInteractivePlot::FXInteractivePlot():panmode(false),panning(false),cursorinside(false),cursorx(0),cursory(0),linkedcursor(false),linkedfraction(0.0),pananchorx(0),pananchory(0){
   panrange[0]=panrange[1]=panrange[2]=panrange[3]=0.0;
   }
 
 
 // Construct interactive plot
-FXInteractivePlot::FXInteractivePlot(FXComposite* p,FXObject* tgt,FXSelector sel,FXuint opts,FXint x,FXint y,FXint w,FXint h,FXint pl,FXint pr,FXint pt,FXint pb):FX2DPlot(p,tgt,sel,opts,x,y,w,h,pl,pr,pt,pb),panmode(false),panning(false),cursorinside(false),cursorx(0),cursory(0),pananchorx(0),pananchory(0){
+FXInteractivePlot::FXInteractivePlot(FXComposite* p,FXObject* tgt,FXSelector sel,FXuint opts,FXint x,FXint y,FXint w,FXint h,FXint pl,FXint pr,FXint pt,FXint pb):FX2DPlot(p,tgt,sel,opts,x,y,w,h,pl,pr,pt,pb),panmode(false),panning(false),cursorinside(false),cursorx(0),cursory(0),linkedcursor(false),linkedfraction(0.0),pananchorx(0),pananchory(0){
   panrange[0]=panrange[1]=panrange[2]=panrange[3]=0.0;
   }
 
@@ -65,6 +65,24 @@ FXInteractivePlot::FXInteractivePlot(FXComposite* p,FXObject* tgt,FXSelector sel
 // Change pan mode
 void FXInteractivePlot::setPanMode(FXbool mode){
   panmode=mode;
+  }
+
+
+// Pointer position as a fraction of the plot width
+FXbool FXInteractivePlot::getCursorFraction(FXdouble& fraction) const {
+  const FXRectangle& area=getPlotArea();
+  if(!cursorinside || area.w<=0) return false;
+  fraction=(FXdouble)(cursorx-area.x)/(FXdouble)area.w;
+  return true;
+  }
+
+
+// Show or hide the vertical line mirroring a linked plot
+void FXInteractivePlot::setLinkedCursor(FXbool show,FXdouble fraction){
+  if(linkedcursor==show && (!show || linkedfraction==fraction)) return;
+  linkedcursor=show;
+  linkedfraction=fraction;
+  update();
   }
 
 
@@ -229,7 +247,20 @@ FXint FXInteractivePlot::pickCurve(FXint x,FXint y,FXint radius) const {
 // Draw the crosshair and snapped values
 void FXInteractivePlot::drawOverlay(FXDC& dc) const {
   FX2DChart::drawOverlay(dc);
-  if(!cursorinside) return;
+  if(!cursorinside){
+    const FXRectangle& linkedarea=getPlotArea();
+    if(linkedcursor && linkedarea.w>0 && linkedarea.h>0){
+      FXint linkedx=linkedarea.x+(FXint)(linkedfraction*linkedarea.w);
+      if(linkedx>=linkedarea.x && linkedx<linkedarea.x+linkedarea.w){
+        dc.setForeground(readableColor(FXRGB(150,150,150),getChartStyle().forecolor));
+        dc.setLineWidth(1);
+        dc.setLineStyle(LINE_ONOFF_DASH);
+        dc.drawLine(linkedx,linkedarea.y,linkedx,linkedarea.y+linkedarea.h);
+        dc.setLineStyle(LINE_SOLID);
+        }
+      }
+    return;
+    }
   const FXRectangle& area=getPlotArea();
   if(area.w<=0 || area.h<=0) return;
   FXdouble xmin=getAxis(FX2DChart::XLO)->getAxisRangeMin();

@@ -41,6 +41,8 @@ protected:
   FXbool cursorinside;
   FXint cursorx;
   FXint cursory;
+  FXbool linkedcursor;
+  FXdouble linkedfraction;
   FXint pananchorx;
   FXint pananchory;
   FXdouble panrange[4];
@@ -63,6 +65,13 @@ public:
 
   /// Enable or disable drag-to-pan mode
   void setPanMode(FXbool mode);
+
+  /// Return true and the pointer position as a fraction (0..1) of the plot area width while the pointer is inside
+  FXbool getCursorFraction(FXdouble& fraction) const;
+
+  /// Show a vertical line at a fraction (0..1) of the plot area width, mirroring the pointer of a linked plot;
+  /// it is only drawn while the pointer is not inside this plot
+  void setLinkedCursor(FXbool show,FXdouble fraction=0.0);
 
   /// Return nearest visible curve within radius pixels, or -1; does not send a message
   /// A successful click sends SEL_CHANGED using the constructor selector and FXuval(curve index+1) as data
