@@ -64,7 +64,9 @@ ChartAssignmentDialog::ChartAssignmentDialog(FXWindow* owner,const CSVTable& sou
   FXHorizontalFrame* workspace=new FXHorizontalFrame(body,LAYOUT_SIDE_TOP|LAYOUT_FILL_X|LAYOUT_FILL_Y,0,0,0,0,0,0,0,0,8,0);
   FXVerticalFrame* seriesPane=new FXVerticalFrame(workspace,LAYOUT_FIX_WIDTH|LAYOUT_FILL_Y|FRAME_GROOVE,0,0,280,0,6,6,6,6,4,4);
   new FXLabel(seriesPane,"Series",nullptr,JUSTIFY_LEFT|LAYOUT_FILL_X);
-  seriesFilter=new FXTextField(seriesPane,18,this,ID_SERIES_FILTER,FRAME_SUNKEN|FRAME_THICK|LAYOUT_FILL_X);
+  FXHorizontalFrame* filterRow=new FXHorizontalFrame(seriesPane,LAYOUT_FILL_X,0,0,0,0,0,0,0,0,4,0);
+  new FXLabel(filterRow,"Filter:",nullptr,LAYOUT_CENTER_Y);
+  seriesFilter=new FXTextField(filterRow,18,this,ID_SERIES_FILTER,FRAME_SUNKEN|FRAME_THICK|LAYOUT_FILL_X);
   seriesFilter->setHelpText("Filter series by name");
   FXHorizontalFrame* seriesBox=new FXHorizontalFrame(seriesPane,FRAME_SUNKEN|FRAME_THICK|LAYOUT_FILL_X|LAYOUT_FILL_Y,0,0,0,0,0,0,0,0);
   series=new FXList(seriesBox,this,ID_SERIES_LIST,LIST_EXTENDEDSELECT|LAYOUT_FILL_X|LAYOUT_FILL_Y);
@@ -114,6 +116,7 @@ void ChartAssignmentDialog::ensureChartViews(){
     FXTextField* righttitle=new FXTextField(titles,8,nullptr,0,FRAME_SUNKEN|FRAME_THICK|LAYOUT_FILL_X);
     righttitle->setText(info.rightTitle.empty()?FXString("Value 2"):info.rightTitle);
     FXHorizontalFrame* options=new FXHorizontalFrame(group,LAYOUT_SIDE_TOP|LAYOUT_FILL_X,0,0,0,0,0,0,0,2,4,0);
+    new FXLabel(options,"Filter:",nullptr,LAYOUT_CENTER_Y);
     FXTextField* filter=new FXTextField(options,18,this,ID_CHART_FILTER,FRAME_SUNKEN|FRAME_THICK|LAYOUT_FILL_X|LAYOUT_CENTER_Y);
     filter->setHelpText("Filter chart series by name");
     FXCheckButton* zero=new FXCheckButton(options,"Y axes start at zero",nullptr,0,CHECKBUTTON_NORMAL|LAYOUT_CENTER_Y);
