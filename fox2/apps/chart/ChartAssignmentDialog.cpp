@@ -96,7 +96,7 @@ void ChartAssignmentDialog::ensureChartViews(){
     }
   while((FXint)chartGroups.size()<plotCount){
     FXint index=(FXint)chartGroups.size();
-    FXGroupBox* group=new FXGroupBox(chartContainer,FXString::value("Chart %d",index+1),FRAME_GROOVE|LAYOUT_FILL_X|LAYOUT_FIX_HEIGHT,0,0,0,250,6,6,14,6,4,4);
+    FXGroupBox* group=new FXGroupBox(chartContainer,FXString::value("Chart %d",index+1),FRAME_GROOVE|LAYOUT_FILL_X,0,0,0,0,6,6,14,6,4,4);
     FXHorizontalFrame* header=new FXHorizontalFrame(group,LAYOUT_SIDE_TOP|LAYOUT_FILL_X,0,0,0,0,0,0,0,0,0,0);
     new FXLabel(header,"",nullptr,LAYOUT_FILL_X);
     FXButton* add=new FXButton(header,"Add all",nullptr,this,ID_ADD_ALL,FRAME_RAISED|LAYOUT_CENTER_Y);
@@ -119,16 +119,16 @@ void ChartAssignmentDialog::ensureChartViews(){
     FXCheckButton* zero=new FXCheckButton(options,"Y axes start at zero",nullptr,0,CHECKBUTTON_NORMAL|LAYOUT_CENTER_Y);
     zero->setCheck(info.yFromZero);
     zero->setTipText("Auto-fit keeps zero inside the Y range instead of zooming in on the data");
-    FXHorizontalFrame* axes=new FXHorizontalFrame(group,LAYOUT_FILL_X|LAYOUT_FILL_Y|PACK_UNIFORM_WIDTH,0,0,0,0,0,0,0,0,6,0);
-    FXVerticalFrame* leftColumn=new FXVerticalFrame(axes,LAYOUT_FILL_X|LAYOUT_FILL_Y,0,0,0,0,0,0,0,0,0,2);
+    FXHorizontalFrame* axes=new FXHorizontalFrame(group,LAYOUT_SIDE_TOP|LAYOUT_FILL_X|PACK_UNIFORM_WIDTH,0,0,0,0,0,0,0,0,6,0);
+    FXVerticalFrame* leftColumn=new FXVerticalFrame(axes,LAYOUT_FILL_X,0,0,0,0,0,0,0,0,0,2);
     new FXLabel(leftColumn,"Left axis",nullptr,JUSTIFY_LEFT|LAYOUT_FILL_X);
-    FXHorizontalFrame* leftFrame=new FXHorizontalFrame(leftColumn,FRAME_SUNKEN|FRAME_THICK|LAYOUT_FILL_X|LAYOUT_FILL_Y,0,0,0,0,0,0,0,0);
+    FXHorizontalFrame* leftFrame=new FXHorizontalFrame(leftColumn,FRAME_SUNKEN|FRAME_THICK|LAYOUT_FILL_X,0,0,0,0,0,0,0,0);
     FXList* list=new FXList(leftFrame,this,ID_CHART_LIST,LIST_EXTENDEDSELECT|LAYOUT_FILL_X|LAYOUT_FILL_Y);
     list->setNumVisible(5);
     list->dropEnable();
-    FXVerticalFrame* rightColumn=new FXVerticalFrame(axes,LAYOUT_FILL_X|LAYOUT_FILL_Y,0,0,0,0,0,0,0,0,0,2);
+    FXVerticalFrame* rightColumn=new FXVerticalFrame(axes,LAYOUT_FILL_X,0,0,0,0,0,0,0,0,0,2);
     new FXLabel(rightColumn,"Right axis",nullptr,JUSTIFY_LEFT|LAYOUT_FILL_X);
-    FXHorizontalFrame* rightFrame=new FXHorizontalFrame(rightColumn,FRAME_SUNKEN|FRAME_THICK|LAYOUT_FILL_X|LAYOUT_FILL_Y,0,0,0,0,0,0,0,0);
+    FXHorizontalFrame* rightFrame=new FXHorizontalFrame(rightColumn,FRAME_SUNKEN|FRAME_THICK|LAYOUT_FILL_X,0,0,0,0,0,0,0,0);
     FXList* rightList=new FXList(rightFrame,this,ID_CHART_LIST,LIST_EXTENDEDSELECT|LAYOUT_FILL_X|LAYOUT_FILL_Y);
     rightList->setNumVisible(5);
     rightList->dropEnable();
