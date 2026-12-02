@@ -22,6 +22,9 @@ struct ChartLayoutInfo {
   };
 
 
+class ChartInfoDialog;
+
+
 struct ChartDocument {
   FXString filename;
   CSVTable table;
@@ -47,6 +50,9 @@ struct ChartDocument {
   FXButton* autofity;
   FXButton* resetzoom;
   FXButton* splitbutton;
+  FXButton* infobutton;
+  ChartInfoDialog* infodialog;
+  FXbool infodirty;
   FXToggleButton* zoombutton;
   FXToggleButton* dragbutton;
   FXLabel* info;
@@ -98,6 +104,7 @@ protected:
   FXSVGIcon* autoFitYIcon;
   FXSVGIcon* resetZoomIcon;
   FXSVGIcon* splitChartIcon;
+  FXSVGIcon* infoIcon;
   FXSVGIcon* xAxisIcon;
   FXSVGIcon* dateAxisIcon;
   FXSVGIcon* yAxisIcon;
@@ -136,6 +143,8 @@ public:
   long onAutoFitY(FXObject* sender,FXSelector,void*);
   long onResetZoom(FXObject*,FXSelector,void*);
   long onSplitChart(FXObject* sender,FXSelector,void*);
+  long onInfo(FXObject* sender,FXSelector,void*);
+  long onInfoUpdate(FXObject*,FXSelector,void*);
   long onPlotTool(FXObject* sender,FXSelector,void*);
   long onPlotChanged(FXObject*,FXSelector,void*);
   long onXScroll(FXObject* sender,FXSelector,void* ptr);
@@ -161,6 +170,8 @@ public:
   void attachDocument(ChartDocument* document,FXbool select=true);
   void applySeriesFilter(ChartDocument* document);
   void updateXScroll(ChartDocument* document);
+  void updateInfo(ChartDocument* document);
+  void scheduleInfoUpdate(ChartDocument* document);
   void loadDocumentSettings(ChartDocument* document);
   void saveDocumentSettings(ChartDocument* document);
   enum{
@@ -179,6 +190,8 @@ public:
     ID_AUTOFIT_Y,
     ID_RESET_ZOOM,
     ID_SPLIT_CHART,
+    ID_INFO,
+    ID_INFO_UPDATE,
     ID_PLOT_CHANGED,
     ID_SERIES,
     ID_SERIES_ALL,

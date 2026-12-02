@@ -1,5 +1,6 @@
 #include "fx.h"
 #include "ChartAssignmentDialog.h"
+#include "ChartDemoUtils.h"
 
 namespace FXCHARTDEMO {
 
@@ -86,25 +87,7 @@ ChartAssignmentDialog::ChartAssignmentDialog(FXWindow* owner,const CSVTable& sou
 
 
 void ChartAssignmentDialog::scaleLayout(FXWindow* window,FXdouble factor){
-  FXPacker* packer=dynamic_cast<FXPacker*>(window);
-  if(packer){
-    packer->setPadLeft((FXint)(packer->getPadLeft()*factor+0.5));
-    packer->setPadRight((FXint)(packer->getPadRight()*factor+0.5));
-    packer->setPadTop((FXint)(packer->getPadTop()*factor+0.5));
-    packer->setPadBottom((FXint)(packer->getPadBottom()*factor+0.5));
-    packer->setHSpacing((FXint)(packer->getHSpacing()*factor+0.5));
-    packer->setVSpacing((FXint)(packer->getVSpacing()*factor+0.5));
-    }
-  FXTopWindow* top=dynamic_cast<FXTopWindow*>(window);
-  if(top){
-    top->setPadLeft((FXint)(top->getPadLeft()*factor+0.5));
-    top->setPadRight((FXint)(top->getPadRight()*factor+0.5));
-    top->setPadTop((FXint)(top->getPadTop()*factor+0.5));
-    top->setPadBottom((FXint)(top->getPadBottom()*factor+0.5));
-    top->setHSpacing((FXint)(top->getHSpacing()*factor+0.5));
-    top->setVSpacing((FXint)(top->getVSpacing()*factor+0.5));
-    }
-  for(FXWindow* child=window->getFirst(); child; child=child->getNext()) scaleLayout(child,factor);
+  scaleChartLayout(window,factor);
   }
 
 

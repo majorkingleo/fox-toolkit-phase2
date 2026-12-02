@@ -22,6 +22,8 @@ void releaseChartFont(FXFont* font);
 // Delete all fonts made by makeChartFont
 void clearChartFonts();
 FXString displayFileName(const FXString& filename);
+// Multiply pad and spacing of every packer and top window below window (inclusive) by factor
+void scaleChartLayout(FXWindow* window,FXdouble factor);
 
 }
 

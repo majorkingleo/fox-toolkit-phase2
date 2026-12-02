@@ -12,6 +12,7 @@ set(CHART_ICON_SVGS
   icons/detach.svg
   icons/close.svg
   icons/broom.svg
+  icons/info.svg
   icons/dark/x-axis-label.svg
   icons/dark/date-axis.svg
   icons/dark/y-axis-label.svg
@@ -24,7 +25,8 @@ set(CHART_ICON_SVGS
   icons/dark/drag.svg
   icons/dark/detach.svg
   icons/dark/close.svg
-  icons/dark/broom.svg)
+  icons/dark/broom.svg
+  icons/dark/info.svg)
 
 set(CHART_GENERATED_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated")
 file(MAKE_DIRECTORY "${CHART_GENERATED_DIR}")
@@ -45,6 +47,7 @@ set(CHART_ICON_RESOURCES
   -r chart_detach icons/detach.svg
   -r chart_close icons/close.svg
   -r chart_broom icons/broom.svg
+  -r chart_info icons/info.svg
   -r chart_dark_x_axis_label icons/dark/x-axis-label.svg
   -r chart_dark_date_axis icons/dark/date-axis.svg
   -r chart_dark_y_axis_label icons/dark/y-axis-label.svg
@@ -57,7 +60,8 @@ set(CHART_ICON_RESOURCES
   -r chart_dark_drag icons/dark/drag.svg
   -r chart_dark_detach icons/dark/detach.svg
   -r chart_dark_close icons/dark/close.svg
-  -r chart_dark_broom icons/dark/broom.svg)
+  -r chart_dark_broom icons/dark/broom.svg
+  -r chart_dark_info icons/dark/info.svg)
 
 add_custom_command(
   OUTPUT "${CHART_ICONS_H}" "${CHART_ICONS_CPP}"
@@ -88,6 +92,8 @@ add_executable(chartdemo
   ChartDemoWindow.h
   ChartAssignmentDialog.h
   ChartAssignmentDialog.cpp
+  ChartInfoDialog.h
+  ChartInfoDialog.cpp
   ChartDetachedWindow.h
   ChartDetachedWindow.cpp
   ChartDemoUtils.h
