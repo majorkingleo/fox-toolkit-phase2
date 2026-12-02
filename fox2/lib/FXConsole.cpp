@@ -431,6 +431,8 @@ void FXConsole::layout(){
     if(options&CONSOLE_WRAPLINES) available=FXMAX(1,getVisibleWidth()-marginleft-marginright);
     rebuildRows(available);
     placeScrollBars(width,height);
+    vertical->setLine(hh);
+    horizontal->setLine(font->getTextWidth("8",1));
     if(!(options&CONSOLE_WRAPLINES)) break;
     FXint actual=FXMAX(1,getVisibleWidth()-marginleft-marginright);
     if(actual==layoutwidth) break;
