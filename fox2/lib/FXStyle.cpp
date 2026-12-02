@@ -506,7 +506,7 @@ FXRectangle FXStyle::drawButton(FXDCWindow& dc,FXint x,FXint y,FXint w,FXint h,c
         chrome=true;
         }
       else if(state.engaged){
-        face=blendColor(face,state.text,2);
+        face=blendColor(face,accent,25);
         tooledge=accent;
         chrome=true;
         }
@@ -514,8 +514,14 @@ FXRectangle FXStyle::drawButton(FXDCWindow& dc,FXint x,FXint y,FXint w,FXint h,c
         tooledge=theme->color(ROLE_HOVER_RING);
         chrome=true;
         }
+
+      // Keyboard focus on a checked button keeps the accent outline; on any
+      // other button it is a dimmer ring without the tinted face, so a button
+      // that merely has the focus, e.g. after a dialog closed, does not look
+      // checked
       if(state.focused){
-        tooledge=theme->color(ROLE_FOCUS_RING);
+        if(state.engaged) tooledge=theme->color(ROLE_FOCUS_RING);
+        else if(!state.down) tooledge=blendColor(theme->color(ROLE_FOCUS_RING),state.parentBack,55);
         chrome=true;
         }
       }
