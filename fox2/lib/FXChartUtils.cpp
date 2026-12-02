@@ -410,15 +410,19 @@ void getTickSpacing(FXdouble& major,FXdouble& minor,FXdouble min,FXdouble max){
   FXdouble range=max-min;
   FXdouble delta=Math::pow(10.0,Math::floor(Math::log10(range)));
   FXdouble frac=range/delta;
-  if(frac<1.5){
+
+  // A range right at a limit must not flip between two spacings because of
+  // rounding in the range; the limits are widened a little for that
+  const FXdouble tol=1.0+1.0E-3;
+  if(frac<1.5*tol){
     major=0.1*delta;
     minor=0.02*delta;
     }
-  else if(frac<3.0){
+  else if(frac<3.0*tol){
     major=0.2*delta;
     minor=0.05*delta;
     }
-  else if(frac<7.0){
+  else if(frac<7.0*tol){
     major=0.5*delta;
     minor=0.1*delta;
     }
