@@ -4258,6 +4258,24 @@ void FXTable::applyTheme(FXTheme* theme){
     rowHeader->setPadTop(0);
     rowHeader->setPadBottom(0);
     }
+  else{
+
+    // Back to the classic look; the colors of a previous theme must not stay
+    textColor=getApp()->getForeColor();
+    baseColor=getApp()->getBaseColor();
+    hiliteColor=getApp()->getHiliteColor();
+    shadowColor=getApp()->getShadowColor();
+    borderColor=getApp()->getBorderColor();
+    selbackColor=getApp()->getSelbackColor();
+    seltextColor=getApp()->getSelforeColor();
+    gridColor=makeShadowColor(getApp()->getBackColor());
+    stippleColor=FXRGB(255,0,0);
+    cellBorderColor=getApp()->getBorderColor();
+    cellBackColor[0][0]=getApp()->getBackColor();
+    cellBackColor[0][1]=getApp()->getBackColor();
+    cellBackColor[1][0]=getApp()->getBackColor();
+    cellBackColor[1][1]=getApp()->getBackColor();
+    }
   setFont(getApp()->retargetNormalFont(font,getWindowDPI()));
   FXdouble ratio=getDisplayScale()/dispscale;
   if(ratio!=1.0){
