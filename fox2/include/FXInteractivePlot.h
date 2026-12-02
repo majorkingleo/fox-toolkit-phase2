@@ -60,6 +60,7 @@ public:
   long onLeftBtnRelease(FXObject*,FXSelector,void*);
   long onUngrabbed(FXObject*,FXSelector,void*);
   long onLeave(FXObject*,FXSelector,void*);
+  long onRightBtnPress(FXObject*,FXSelector,void*);
   virtual void drawOverlay(FXDC& dc) const override;
 
   /// Construct interactive two-dimensional plot

@@ -5,7 +5,9 @@
 #include "CSVReader.h"
 #include "ChartDemoWindow.h"
 #include "ChartAssignmentDialog.h"
+#include "ChartInfoDialog.h"
 #include "ChartDemoUtils.h"
+#include "ChartExport.h"
 #include "ChartTabItem.h"
 #include "ChartDetachedWindow.h"
 #include "icons.h"
@@ -131,7 +133,13 @@ FXDEFMAP(ChartDemoWindow) ChartDemoWindowMap[]={
   FXMAPFUNC(SEL_COMMAND,ChartDemoWindow::ID_AUTOFIT_Y,ChartDemoWindow::onAutoFitY),
   FXMAPFUNC(SEL_COMMAND,ChartDemoWindow::ID_RESET_ZOOM,ChartDemoWindow::onResetZoom),
   FXMAPFUNC(SEL_COMMAND,ChartDemoWindow::ID_SPLIT_CHART,ChartDemoWindow::onSplitChart),
+  FXMAPFUNC(SEL_COMMAND,ChartDemoWindow::ID_INFO,ChartDemoWindow::onInfo),
+  FXMAPFUNC(SEL_TIMEOUT,ChartDemoWindow::ID_INFO_UPDATE,ChartDemoWindow::onInfoUpdate),
   FXMAPFUNC(SEL_CHANGED,ChartDemoWindow::ID_PLOT_CHANGED,ChartDemoWindow::onPlotChanged),
+  FXMAPFUNC(SEL_RIGHTBUTTONPRESS,ChartDemoWindow::ID_PLOT_CHANGED,ChartDemoWindow::onPlotContext),
+  FXMAPFUNCS(SEL_COMMAND,ChartDemoWindow::ID_COPY_SVG,ChartDemoWindow::ID_COPY_CSV,ChartDemoWindow::onCopy),
+  FXMAPFUNC(SEL_CLIPBOARD_REQUEST,0,ChartDemoWindow::onClipboardRequest),
+  FXMAPFUNCS(SEL_COMMAND,ChartDemoWindow::ID_EXPORT_SVG,ChartDemoWindow::ID_EXPORT_CSV,ChartDemoWindow::onExport),
   FXMAPFUNC(SEL_CHANGED,ChartDemoWindow::ID_XSCROLL,ChartDemoWindow::onXScroll),
   FXMAPFUNC(SEL_COMMAND,ChartDemoWindow::ID_XSCROLL,ChartDemoWindow::onXScroll),
   FXMAPFUNC(SEL_COMMAND,ChartDemoWindow::ID_SERIES,ChartDemoWindow::onSeries),
@@ -358,6 +366,10 @@ static const FXchar close_pressed_svg[]="<svg xmlns=\"http://www.w3.org/2000/svg
 
 ChartDemoWindow::ChartDemoWindow(FXApp* app):FXMainWindow(app,"FOX Chart Demo",nullptr,nullptr,DECOR_ALL,20,20,1100,720){
     syncingPlots=false;
+  plotMenu=nullptr;
+  menuDocument=nullptr;
+  clipFormat=CHART_EXPORT_SVG;
+  svgType=pngType=pngNamedType=csvType=0;
   fontDPI=0;
   fontScale=0.0;
   pixelScale=0.0;
@@ -379,6 +391,7 @@ ChartDemoWindow::ChartDemoWindow(FXApp* app):FXMainWindow(app,"FOX Chart Demo",n
   autoFitYIcon=new FXSVGIcon(app,(const FXuchar*)(dark?chart_dark_autofix_y_axis:chart_autofix_y_axis),FXRGB(192,192,192),0,20,20);
   resetZoomIcon=new FXSVGIcon(app,(const FXuchar*)(dark?chart_dark_reset_zoom:chart_reset_zoom),FXRGB(192,192,192),0,24,24);
   splitChartIcon=new FXSVGIcon(app,(const FXuchar*)(dark?chart_dark_split_chart:chart_split_chart),FXRGB(192,192,192),0,20,20);
+  infoIcon=new FXSVGIcon(app,(const FXuchar*)(dark?chart_dark_info:chart_info),FXRGB(192,192,192),0,20,20);
   xAxisIcon=new FXSVGIcon(app,(const FXuchar*)(dark?chart_dark_x_axis_label:chart_x_axis_label),FXRGB(192,192,192),0,20,20);
   dateAxisIcon=new FXSVGIcon(app,(const FXuchar*)(dark?chart_dark_date_axis:chart_date_axis),FXRGB(192,192,192),0,20,20);
   yAxisIcon=new FXSVGIcon(app,(const FXuchar*)(dark?chart_dark_y_axis_label:chart_y_axis_label),FXRGB(192,192,192),0,20,20);
@@ -390,6 +403,14 @@ ChartDemoWindow::ChartDemoWindow(FXApp* app):FXMainWindow(app,"FOX Chart Demo",n
   new FXMenuCommand(filemenu,"&Open Data...\tCtl-O\tOpen delimited text, OpenDocument or Excel files",nullptr,this,ID_OPEN);
   new FXMenuCommand(filemenu,"&Quit\tCtl-Q",nullptr,this,ID_QUIT);
   new FXMenuTitle(menubar,"&File",nullptr,filemenu);
+  plotMenu=new FXMenuPane(this);
+  new FXMenuCommand(plotMenu,"Copy as SVG",nullptr,this,ID_COPY_SVG);
+  new FXMenuCommand(plotMenu,"Copy as PNG",nullptr,this,ID_COPY_PNG);
+  new FXMenuCommand(plotMenu,"Copy as CSV",nullptr,this,ID_COPY_CSV);
+  new FXMenuSeparator(plotMenu);
+  new FXMenuCommand(plotMenu,"Export as SVG...",nullptr,this,ID_EXPORT_SVG);
+  new FXMenuCommand(plotMenu,"Export as PNG...",nullptr,this,ID_EXPORT_PNG);
+  new FXMenuCommand(plotMenu,"Export as CSV...",nullptr,this,ID_EXPORT_CSV);
   FXMenuPane* thememenu=new FXMenuPane(this);
   classicTheme=new FXMenuRadio(thememenu,"FOX default",this,ID_THEME_CLASSIC);
   darkTheme=new FXMenuRadio(thememenu,"FOX dark",this,ID_THEME_DARK);
@@ -435,17 +456,22 @@ ChartDemoWindow::ChartDemoWindow(FXApp* app):FXMainWindow(app,"FOX Chart Demo",n
 // Create the main window and realize its chart font for the current monitor
 void ChartDemoWindow::create(){
   FXMainWindow::create();
+  svgType=getApp()->registerDragType("image/svg+xml");
+  pngType=getApp()->registerDragType("image/png");
+  csvType=getApp()->registerDragType("text/csv");
+#if defined(WIN32)
+  pngNamedType=getApp()->registerDragType("PNG");
+#endif
   detachIcon->create();
   detachHoverIcon->create();
   detachPressedIcon->create();
   closeIcon->create();
   closeHoverIcon->create();
   closePressedIcon->create();
-  closeHoverIcon->create();
-  closePressedIcon->create();
   autoFitYIcon->create();
   resetZoomIcon->create();
   splitChartIcon->create();
+  infoIcon->create();
   xAxisIcon->create();
   dateAxisIcon->create();
   yAxisIcon->create();
@@ -472,6 +498,7 @@ void ChartDemoWindow::updateChartIcons(FXbool dark){
   FXSVGIcon* oldAutoFitY=autoFitYIcon;
   FXSVGIcon* oldResetZoom=resetZoomIcon;
   FXSVGIcon* oldSplitChart=splitChartIcon;
+  FXSVGIcon* oldInfo=infoIcon;
   FXSVGIcon* oldXAxis=xAxisIcon;
   FXSVGIcon* oldDateAxis=dateAxisIcon;
   FXSVGIcon* oldYAxis=yAxisIcon;
@@ -483,6 +510,7 @@ void ChartDemoWindow::updateChartIcons(FXbool dark){
   autoFitYIcon=new FXSVGIcon(getApp(),(const FXuchar*)(dark?chart_dark_autofix_y_axis:chart_autofix_y_axis),FXRGB(192,192,192),0,20,20);
   resetZoomIcon=new FXSVGIcon(getApp(),(const FXuchar*)(dark?chart_dark_reset_zoom:chart_reset_zoom),FXRGB(192,192,192),0,24,24);
   splitChartIcon=new FXSVGIcon(getApp(),(const FXuchar*)(dark?chart_dark_split_chart:chart_split_chart),FXRGB(192,192,192),0,20,20);
+  infoIcon=new FXSVGIcon(getApp(),(const FXuchar*)(dark?chart_dark_info:chart_info),FXRGB(192,192,192),0,20,20);
   xAxisIcon=new FXSVGIcon(getApp(),(const FXuchar*)(dark?chart_dark_x_axis_label:chart_x_axis_label),FXRGB(192,192,192),0,20,20);
   dateAxisIcon=new FXSVGIcon(getApp(),(const FXuchar*)(dark?chart_dark_date_axis:chart_date_axis),FXRGB(192,192,192),0,20,20);
   yAxisIcon=new FXSVGIcon(getApp(),(const FXuchar*)(dark?chart_dark_y_axis_label:chart_y_axis_label),FXRGB(192,192,192),0,20,20);
@@ -494,6 +522,7 @@ void ChartDemoWindow::updateChartIcons(FXbool dark){
   autoFitYIcon->create();
   resetZoomIcon->create();
   splitChartIcon->create();
+  infoIcon->create();
   xAxisIcon->create();
   dateAxisIcon->create();
   yAxisIcon->create();
@@ -513,6 +542,7 @@ void ChartDemoWindow::updateChartIcons(FXbool dark){
     document->autofity->setIcon(autoFitYIcon);
     document->resetzoom->setIcon(resetZoomIcon);
     document->splitbutton->setIcon(splitChartIcon);
+    document->infobutton->setIcon(infoIcon);
     document->seriesshow->setIcon(seriesIcon);
     document->seriesshow->setAltIcon(seriesIcon);
     document->zoombutton->setIcon(zoomIcon);
@@ -525,6 +555,7 @@ void ChartDemoWindow::updateChartIcons(FXbool dark){
   delete oldAutoFitY;
   delete oldResetZoom;
   delete oldSplitChart;
+  delete oldInfo;
   delete oldXAxis;
   delete oldDateAxis;
   delete oldYAxis;
@@ -892,6 +923,9 @@ void ChartDemoWindow::addLoadedFile(const FXString& filename,CSVTable& table){
   document->serieslist=nullptr;
   document->splitter=nullptr;
   document->splitbutton=nullptr;
+  document->infobutton=nullptr;
+  document->infodialog=nullptr;
+  document->infodirty=false;
   document->seriesshow=nullptr;
   document->seriesclose=nullptr;
   document->serieswidth=205;
@@ -962,6 +996,8 @@ void ChartDemoWindow::addLoadedFile(const FXString& filename,CSVTable& table){
   document->splitbutton=new FXButton(charttoolbar,"",splitChartIcon,this,ID_SPLIT_CHART,BUTTON_TOOLBAR|FRAME_RAISED|LAYOUT_CENTER_Y);
   document->splitbutton->setTipText("Assign series to subplots");
   if(document->xcolumns.size()<3) document->splitbutton->disable();
+  document->infobutton=new FXButton(charttoolbar,"",infoIcon,this,ID_INFO,BUTTON_TOOLBAR|FRAME_RAISED|LAYOUT_CENTER_Y);
+  document->infobutton->setTipText("Show minimum, maximum and mean of the visible data");
   document->seriesshow=new FXToggleButton(charttoolbar,"","",seriesIcon,seriesIcon,this,ID_SERIES_PANEL,TOGGLEBUTTON_TOOLBAR|TOGGLEBUTTON_KEEPSTATE|FRAME_RAISED|LAYOUT_CENTER_Y|LAYOUT_SIDE_RIGHT);
   document->seriesshow->setTipText("Show/hide the series panel");
   document->zoombutton=new FXToggleButton(charttoolbar,"","",zoomIcon,zoomIcon,this,ID_PLOT_TOOL,TOGGLEBUTTON_TOOLBAR|TOGGLEBUTTON_KEEPSTATE|FRAME_RAISED|LAYOUT_CENTER_Y|LAYOUT_SIDE_RIGHT);
@@ -1424,6 +1460,138 @@ long ChartDemoWindow::onPlotChanged(FXObject* sender,FXSelector,void* ptr){
   }
 
 
+// Right click on a plot opens the export menu
+long ChartDemoWindow::onPlotContext(FXObject* sender,FXSelector,void* ptr){
+  const FXEvent* event=(const FXEvent*)ptr;
+  menuDocument=nullptr;
+  for(FXuval i=0; i<documents.size() && !menuDocument; i++){
+    for(FXuval p=0; p<documents[i]->plots.size(); p++) if(documents[i]->plots[p]==sender) menuDocument=documents[i];
+    }
+  if(!menuDocument || !event) return 0;
+  plotMenu->create();
+  plotMenu->popup(nullptr,event->root_x,event->root_y);
+  return 1;
+  }
+
+
+// Export the chart of the document under the context menu
+long ChartDemoWindow::onExport(FXObject*,FXSelector sel,void*){
+  ChartDocument* document=menuDocument;
+  if(!document || document->plots.empty()) return 1;
+  FXString extension;
+  FXString patterns;
+  FXString caption;
+  switch(FXSELID(sel)){
+    case ID_EXPORT_SVG:
+      extension="svg";
+      patterns="SVG Files (*.svg)\nAll Files (*)";
+      caption="Export chart as SVG";
+      break;
+    case ID_EXPORT_PNG:
+      extension="png";
+      patterns="PNG Files (*.png)\nAll Files (*)";
+      caption="Export chart as PNG";
+      break;
+    default:
+      extension="csv";
+      patterns="CSV Files (*.csv)\nAll Files (*)";
+      caption="Export visible data as CSV";
+      break;
+    }
+  FXString directory=FXPath::directory(document->filename);
+  const FXchar* lastdirectory=getApp()->reg().readStringEntry("SETTINGS","exportDirectory");
+  if(lastdirectory && *lastdirectory) directory=lastdirectory;
+  if(directory.empty()) directory=FXSystem::getCurrentDirectory();
+  FXString suggestion=FXPath::stripExtension(FXPath::name(document->filename));
+  if(suggestion.empty()) suggestion="chart";
+  else if(extension=="csv") suggestion+="-export";
+  FXString filename=FXFileDialog::getSaveFilename(this,caption,FXPath::absolute(directory,suggestion+"."+extension),patterns);
+  if(filename.empty()) return 1;
+  if(FXPath::extension(filename).empty()) filename+="."+extension;
+  if(FXStat::exists(filename) && FXMessageBox::question(this,MBOX_YES_NO,"Overwrite File","%s already exists.\nDo you want to overwrite it?",filename.text())!=MBOX_CLICKED_YES) return 1;
+  getApp()->reg().writeStringEntry("SETTINGS","exportDirectory",FXPath::directory(filename).text());
+  getApp()->reg().write();
+  FXbool ok;
+  switch(FXSELID(sel)){
+    case ID_EXPORT_SVG: ok=exportChart(document->plots,CHART_EXPORT_SVG,filename); break;
+    case ID_EXPORT_PNG: ok=exportChart(document->plots,CHART_EXPORT_PNG,filename); break;
+    default: ok=exportChart(document->plots,CHART_EXPORT_CSV,filename); break;
+    }
+  if(!ok) FXMessageBox::error(this,MBOX_OK,"Export Failed","Could not write %s.",filename.text());
+  return 1;
+  }
+
+
+// Put the chart of the document under the context menu on the clipboard
+long ChartDemoWindow::onCopy(FXObject*,FXSelector sel,void*){
+  ChartDocument* document=menuDocument;
+  if(!document || document->plots.empty()) return 1;
+  ChartExportFormat format=CHART_EXPORT_CSV;
+  if(FXSELID(sel)==ID_COPY_SVG) format=CHART_EXPORT_SVG;
+  else if(FXSELID(sel)==ID_COPY_PNG) format=CHART_EXPORT_PNG;
+  std::string rendered;
+  std::string renderedDib;
+  FXDragType types[6];
+  FXuint numtypes=0;
+  if(format==CHART_EXPORT_PNG){
+    types[numtypes++]=pngType;
+#if defined(WIN32)
+    types[numtypes++]=pngNamedType;
+    types[numtypes++]=imageType;                // CF_DIB, what GIMP and Office ask for
+#endif
+    }
+  else{
+    types[numtypes++]=(format==CHART_EXPORT_SVG) ? svgType : csvType;
+    types[numtypes++]=utf8Type;
+    types[numtypes++]=utf16Type;
+    types[numtypes++]=textType;
+    types[numtypes++]=stringType;
+    }
+  if(!renderChart(document->plots,format,rendered) ||
+#if defined(WIN32)
+     (format==CHART_EXPORT_PNG && !renderChart(document->plots,CHART_EXPORT_DIB,renderedDib)) ||
+#endif
+     !acquireClipboard(types,numtypes)){
+    FXMessageBox::error(this,MBOX_OK,"Copy Failed","Could not copy the chart to the clipboard.");
+    return 1;
+    }
+  clipData.swap(rendered);
+  clipDib.swap(renderedDib);
+  clipFormat=format;
+  return 1;
+  }
+
+
+// A peer asks for the copied chart: image bytes for PNG, text for SVG and CSV
+long ChartDemoWindow::onClipboardRequest(FXObject* sender,FXSelector sel,void* ptr){
+  const FXEvent* event=(const FXEvent*)ptr;
+  if(FXMainWindow::onClipboardRequest(sender,sel,ptr)) return 1;
+  if(clipData.empty()) return 0;
+#if defined(WIN32)
+  if(event->target==imageType){
+    FXuchar* bytes=nullptr;
+    if(clipFormat!=CHART_EXPORT_PNG || clipDib.empty() || !allocElms(bytes,clipDib.size())) return 0;
+    memcpy(bytes,clipDib.data(),clipDib.size());
+    setDNDData(FROM_CLIPBOARD,event->target,bytes,(FXuint)clipDib.size());
+    return 1;
+    }
+#endif
+  if(event->target==pngType || (pngNamedType && event->target==pngNamedType)){
+    FXuchar* bytes=nullptr;
+    if(clipFormat!=CHART_EXPORT_PNG || !allocElms(bytes,clipData.size())) return 0;
+    memcpy(bytes,clipData.data(),clipData.size());
+    setDNDData(FROM_CLIPBOARD,event->target,bytes,(FXuint)clipData.size());
+    return 1;
+    }
+  if(clipFormat==CHART_EXPORT_PNG) return 0;
+  if(event->target==svgType || event->target==csvType || event->target==utf8Type || event->target==utf16Type || event->target==textType || event->target==stringType){
+    setDNDData(FROM_CLIPBOARD,event->target,FXString(clipData.data(),(FXint)clipData.size()));
+    return 1;
+    }
+  return 0;
+  }
+
+
 void ChartDemoWindow::updateXScroll(ChartDocument* document){
   FX2DPlot* reference=document->plot;
   for(FXuval p=0; p<document->plots.size(); p++) if(document->plots[p]->numCurves()>0){ reference=document->plots[p]; break; }
@@ -1445,6 +1613,109 @@ void ChartDemoWindow::updateXScroll(ChartDocument* document){
   document->xscroll->setRange(range,false);
   document->xscroll->setPage(page,false);
   document->xscroll->setPosition(position,false);
+  scheduleInfoUpdate(document);
+  }
+
+
+// Format an X axis value for the range line of the info dialog
+static FXString formatInfoX(ChartDocument* document,FXdouble value,FXdouble span){
+  FXint column=document->selectedx;
+  if(column>=0 && column<(FXint)document->table.columns.size() && document->table.columns[column].timestamp){
+    if(document->xdates) return formatDateTick(value,1.0,document->table.columns[column].timeOrigin);
+    return formatElapsedTick(value,span>0.0?span/10.0:1.0);
+    }
+  return FXString::value("%.8g",value);
+  }
+
+
+// Collect minimum, maximum and mean of every plotted series inside the visible X range
+void ChartDemoWindow::updateInfo(ChartDocument* document){
+  document->infodirty=false;
+  if(!document->infodialog) return;
+  std::vector<ChartSeriesStats> stats;
+  FXdouble viewmin=0.0,viewmax=0.0;
+  FXbool havemin=false;
+  for(FXuval p=0; p<document->plots.size(); p++){
+    FX2DPlot* plot=document->plots[p];
+    FXAxis* xaxis=plot->getAxis(FX2DChart::XLO);
+    FXdouble xlo=xaxis->getAxisRangeMin();
+    FXdouble xhi=xaxis->getAxisRangeMax();
+    for(FXint c=0; c<plot->numCurves(); c++){
+      FXCurve* curve=plot->getCurve(c);
+      if(!curve->isVisible()) continue;
+      if(!havemin){
+        viewmin=xlo;
+        viewmax=xhi;
+        havemin=true;
+        }
+      ChartSeriesStats entry;
+      entry.name=curve->getLabel();
+      entry.color=curve->getLineStyle().color;
+      FXData* xdata=curve->getXData();
+      FXData* ydata=curve->getYData();
+      if(xdata && ydata){
+        FXint n=FXMIN(xdata->no(),ydata->no());
+        FXdouble factor=curve->getScale();
+        FXdouble shift=curve->getOffset();
+        FXdouble sum=0.0;
+        for(FXint i=0; i<n; i++){
+          FXdouble x=xdata->get(i);
+          if(!(x>=xlo && x<=xhi)) continue;
+          FXdouble y=ydata->get(i)*factor+shift;
+          if(!Math::fpFinite(y)) continue;
+          if(entry.count==0){
+            entry.minimum=y;
+            entry.maximum=y;
+            }
+          else{
+            if(y<entry.minimum) entry.minimum=y;
+            if(y>entry.maximum) entry.maximum=y;
+            }
+          sum+=y;
+          entry.count++;
+          }
+        if(entry.count>0) entry.mean=sum/entry.count;
+        }
+      stats.push_back(entry);
+      }
+    }
+  FXString range="No series are plotted";
+  if(havemin){
+    FXint column=document->selectedx;
+    FXString name=(column>=0 && column<(FXint)document->table.columns.size())?document->table.columns[column].name:FXString::null;
+    range="Visible range of "+name+": "+formatInfoX(document,viewmin,viewmax-viewmin)+" to "+formatInfoX(document,viewmax,viewmax-viewmin);
+    }
+  document->infodialog->setStats(range,stats);
+  }
+
+
+// Refresh the info dialog shortly after the view changed
+void ChartDemoWindow::scheduleInfoUpdate(ChartDocument* document){
+  if(!document->infodialog || !document->infodialog->shown()) return;
+  document->infodirty=true;
+  FXSelector update=FXSEL(SEL_TIMEOUT,ID_INFO_UPDATE);
+  if(!getApp()->hasTimeout(this,update)) getApp()->addTimeout(this,update,100000000);
+  }
+
+
+long ChartDemoWindow::onInfoUpdate(FXObject*,FXSelector,void*){
+  for(FXuval i=0; i<documents.size(); i++) if(documents[i]->infodirty) updateInfo(documents[i]);
+  return 1;
+  }
+
+
+long ChartDemoWindow::onInfo(FXObject* sender,FXSelector,void*){
+  for(FXuval i=0; i<documents.size(); i++){
+    ChartDocument* document=documents[i];
+    if(document->infobutton!=sender) continue;
+    if(!document->infodialog) document->infodialog=new ChartInfoDialog(this,"Series Info - "+displayFileName(document->filename));
+    document->infodialog->create();
+    updateInfo(document);
+    if(document->infodialog->shown()) document->infodialog->raise();
+    else document->infodialog->show(PLACEMENT_OWNER);
+    return 1;
+    }
+  return 0;
   }
 
 
@@ -1582,6 +1853,8 @@ long ChartDemoWindow::onCloseTab(FXObject* sender,FXSelector,void*){
     delete document->tabitem;
     delete document->page;
     documents.erase(documents.begin()+i);
+    if(menuDocument==document) menuDocument=nullptr;
+    delete document->infodialog;
     delete document;
     if(window) window->close(false);
     if(current==tabIndex) current=documents.empty()?0:FXMIN(tabIndex,(FXint)documents.size());
@@ -1693,6 +1966,7 @@ long ChartDemoWindow::onMainClose(FXObject*,FXSelector,void*){
 
 ChartDemoWindow::~ChartDemoWindow(){
   getApp()->removeTimeout(this,FXSEL(SEL_TIMEOUT,ID_LOAD_POLL));
+  getApp()->removeTimeout(this,FXSEL(SEL_TIMEOUT,ID_INFO_UPDATE));
   for(FXuval i=0; i<loaders.size(); i++){
     loaders[i]->join();
     delete loaders[i];
@@ -1705,6 +1979,7 @@ ChartDemoWindow::~ChartDemoWindow(){
       delete window;
       }
     saveDocumentSettings(documents[i]);
+    delete documents[i]->infodialog;
     delete documents[i];
     }
   documents.clear();
@@ -1719,11 +1994,10 @@ ChartDemoWindow::~ChartDemoWindow(){
   delete closeIcon;
   delete closeHoverIcon;
   delete closePressedIcon;
-  delete closeHoverIcon;
-  delete closePressedIcon;
   delete autoFitYIcon;
   delete resetZoomIcon;
   delete splitChartIcon;
+  delete infoIcon;
   delete xAxisIcon;
   delete dateAxisIcon;
   delete yAxisIcon;
@@ -1731,6 +2005,7 @@ ChartDemoWindow::~ChartDemoWindow(){
   delete zoomIcon;
   delete dragIcon;
   delete filemenu;
+  delete plotMenu;
 }
 
 }

@@ -29,6 +29,7 @@ icons/drag.svg \
 icons/detach.svg \
 icons/close.svg \
 icons/broom.svg \
+icons/info.svg \
 icons/dark/x-axis-label.svg \
 icons/dark/date-axis.svg \
 icons/dark/y-axis-label.svg \
@@ -41,7 +42,8 @@ icons/dark/crop.svg \
 icons/dark/drag.svg \
 icons/dark/detach.svg \
 icons/dark/close.svg \
-icons/dark/broom.svg
+icons/dark/broom.svg \
+icons/dark/info.svg
 CHART_ICON_INPUTS = $(addprefix $(srcdir)/,$(ICON_SVGS))
 
 ICON_RESOURCES = \
@@ -58,6 +60,7 @@ ICON_RESOURCES = \
 -r chart_detach $(srcdir)/icons/detach.svg \
 -r chart_close $(srcdir)/icons/close.svg \
 -r chart_broom $(srcdir)/icons/broom.svg \
+-r chart_info $(srcdir)/icons/info.svg \
 -r chart_dark_x_axis_label $(srcdir)/icons/dark/x-axis-label.svg \
 -r chart_dark_date_axis $(srcdir)/icons/dark/date-axis.svg \
 -r chart_dark_y_axis_label $(srcdir)/icons/dark/y-axis-label.svg \
@@ -70,7 +73,8 @@ ICON_RESOURCES = \
 -r chart_dark_drag $(srcdir)/icons/dark/drag.svg \
 -r chart_dark_detach $(srcdir)/icons/dark/detach.svg \
 -r chart_dark_close $(srcdir)/icons/dark/close.svg \
--r chart_dark_broom $(srcdir)/icons/dark/broom.svg
+-r chart_dark_broom $(srcdir)/icons/dark/broom.svg \
+-r chart_dark_info $(srcdir)/icons/dark/info.svg
 
 icons.h: $(srcdir)/marble.bmp $(CHART_ICON_INPUTS) $(top_builddir)/utils/reswrap$(EXEEXT)
 	$(top_builddir)/utils/reswrap$(EXEEXT) -h -o $@ -r marble $(srcdir)/marble.bmp
@@ -95,6 +99,10 @@ CSVReader.cpp \
 ChartDemoWindow.h \
 ChartAssignmentDialog.h \
 ChartAssignmentDialog.cpp \
+ChartInfoDialog.h \
+ChartInfoDialog.cpp \
+ChartExport.h \
+ChartExport.cpp \
 ChartDetachedWindow.h \
 ChartDetachedWindow.cpp \
 ChartDemoUtils.h \
@@ -120,6 +128,7 @@ icons/drag.svg \
 icons/detach.svg \
 icons/close.svg \
 icons/broom.svg \
+icons/info.svg \
 icons/dark/x-axis-label.svg \
 icons/dark/date-axis.svg \
 icons/dark/y-axis-label.svg \
@@ -132,4 +141,5 @@ icons/dark/crop.svg \
 icons/dark/drag.svg \
 icons/dark/detach.svg \
 icons/dark/close.svg \
-icons/dark/broom.svg
+icons/dark/broom.svg \
+icons/dark/info.svg

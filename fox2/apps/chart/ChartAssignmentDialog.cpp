@@ -1,5 +1,6 @@
 #include "fx.h"
 #include "ChartAssignmentDialog.h"
+#include "ChartDemoUtils.h"
 
 namespace FXCHARTDEMO {
 
@@ -46,7 +47,7 @@ FXDEFMAP(ChartAssignmentDialog) ChartAssignmentDialogMap[]={
 FXIMPLEMENT(ChartAssignmentDialog,FXDialogBox,ChartAssignmentDialogMap,ARRAYNUMBER(ChartAssignmentDialogMap))
 
 
-ChartAssignmentDialog::ChartAssignmentDialog(FXWindow* owner,const CSVTable& source,const std::vector<FXint>& seriesColumns,FXint xaxis,const std::vector<FXint>& currentAssignment,const std::vector<FXbool>& currentRight,const std::vector<ChartLayoutInfo>& currentCharts,FXint currentPlotCount):FXDialogBox(owner,"Assign Series to Charts",DECOR_TITLE|DECOR_BORDER|DECOR_RESIZE|DECOR_CLOSE,0,0,1000,700,12,12,12,12,8,6),series(nullptr),seriesFilter(nullptr),chartContainer(nullptr),chartScroll(nullptr),columns(seriesColumns),assignment(currentAssignment),rightAxis(currentRight),chartInfos(currentCharts),table(&source),seriesDragType(0),xcolumn(xaxis),plotCount(FXMAX(1,currentPlotCount)),broomIcon(nullptr){
+ChartAssignmentDialog::ChartAssignmentDialog(FXWindow* owner,const CSVTable& source,const std::vector<FXint>& seriesColumns,FXint xaxis,const std::vector<FXint>& currentAssignment,const std::vector<FXbool>& currentRight,const std::vector<ChartLayoutInfo>& currentCharts,FXint currentPlotCount):FXDialogBox(owner,"Assign Series to Charts",DECOR_TITLE|DECOR_BORDER|DECOR_RESIZE|DECOR_CLOSE,0,0,1000,700,12,12,12,12,8,6),series(nullptr),seriesFilter(nullptr),seriesPane(nullptr),chartContainer(nullptr),chartScroll(nullptr),columns(seriesColumns),assignment(currentAssignment),rightAxis(currentRight),chartInfos(currentCharts),table(&source),seriesDragType(0),xcolumn(xaxis),plotCount(FXMAX(1,currentPlotCount)),layoutScale(1.0),broomIcon(nullptr){
   FXbool dark=(FXREDVAL(getBackColor())*299+FXGREENVAL(getBackColor())*587+FXBLUEVAL(getBackColor())*114)<128000;
   broomIcon=new FXSVGIcon(getApp(),(const FXuchar*)(dark?chart_dark_broom:chart_broom),FXRGB(192,192,192),0,20,20);
   broomIcon->create();
@@ -62,7 +63,7 @@ ChartAssignmentDialog::ChartAssignmentDialog(FXWindow* owner,const CSVTable& sou
   FXVerticalFrame* body=new FXVerticalFrame(this,LAYOUT_SIDE_TOP|LAYOUT_FILL_X|LAYOUT_FILL_Y,0,0,0,0,2,2,2,2,6,6);
   new FXLabel(body,"Drag series onto the left or right axis list of a chart. The right axis has its own scale and only appears when it has series. Ctrl-click toggles selection; Shift-click selects a range.",nullptr,JUSTIFY_LEFT|LAYOUT_FILL_X);
   FXHorizontalFrame* workspace=new FXHorizontalFrame(body,LAYOUT_SIDE_TOP|LAYOUT_FILL_X|LAYOUT_FILL_Y,0,0,0,0,0,0,0,0,8,0);
-  FXVerticalFrame* seriesPane=new FXVerticalFrame(workspace,LAYOUT_FIX_WIDTH|LAYOUT_FILL_Y|FRAME_GROOVE,0,0,280,0,6,6,6,6,4,4);
+  seriesPane=new FXVerticalFrame(workspace,LAYOUT_FIX_WIDTH|LAYOUT_FILL_Y|FRAME_GROOVE,0,0,280,0,6,6,6,6,4,4);
   new FXLabel(seriesPane,"Series",nullptr,JUSTIFY_LEFT|LAYOUT_FILL_X);
   FXHorizontalFrame* filterRow=new FXHorizontalFrame(seriesPane,LAYOUT_FILL_X,0,0,0,0,0,0,0,0,4,0);
   new FXLabel(filterRow,"Filter:",nullptr,LAYOUT_CENTER_Y);
@@ -79,6 +80,35 @@ ChartAssignmentDialog::ChartAssignmentDialog(FXWindow* owner,const CSVTable& sou
   chartContainer=new ChartAssignmentContent(chartScroll,LAYOUT_FILL_X|LAYOUT_FILL_Y,0,0,0,0,4,4,4,4,4,4);
   ensureChartViews();
   refreshSeries();
+  applyLayoutScale(getDisplayScale());
+  setWidth((FXint)(getWidth()*layoutScale+0.5));
+  setHeight((FXint)(getHeight()*layoutScale+0.5));
+  }
+
+
+void ChartAssignmentDialog::scaleLayout(FXWindow* window,FXdouble factor){
+  scaleChartLayout(window,factor);
+  }
+
+
+void ChartAssignmentDialog::applyLayoutScale(FXdouble factor){
+  if(factor<=0.0) return;
+  scaleLayout(this,factor);
+  layoutScale*=factor;
+  if(seriesPane) seriesPane->setWidth((FXint)(280*layoutScale+0.5));
+  for(FXuval i=0; i<chartRemoveButtons.size(); i++){
+    chartRemoveButtons[i]->setWidth((FXint)(24*layoutScale+0.5));
+    chartRemoveButtons[i]->setHeight((FXint)(20*layoutScale+0.5));
+    }
+  recalc();
+  layout();
+  }
+
+
+void ChartAssignmentDialog::applyTheme(FXTheme* theme){
+  FXDialogBox::applyTheme(theme);
+  FXdouble currentScale=getDisplayScale();
+  if(currentScale>0.0 && layoutScale>0.0 && currentScale!=layoutScale) applyLayoutScale(currentScale/layoutScale);
   }
 
 
@@ -106,6 +136,8 @@ void ChartAssignmentDialog::ensureChartViews(){
     FXButton* clear=new FXButton(header,"Remove all",broomIcon,this,ID_CLEAR_PLOT,FRAME_RAISED|LAYOUT_CENTER_Y|ICON_BEFORE_TEXT);
     clear->setUserData((FXptr)(FXuval)(index+1));
     FXButton* remove=new FXButton(header,"X",nullptr,this,ID_REMOVE_PLOT,FRAME_RAISED|LAYOUT_FIX_WIDTH|LAYOUT_FIX_HEIGHT|LAYOUT_CENTER_Y,0,0,24,20);
+    remove->setWidth((FXint)(24*layoutScale+0.5));
+    remove->setHeight((FXint)(20*layoutScale+0.5));
     remove->setUserData((FXptr)(FXuval)(index+1));
     ChartLayoutInfo info=index<(FXint)chartInfos.size()?chartInfos[index]:ChartLayoutInfo();
     FXHorizontalFrame* titles=new FXHorizontalFrame(group,LAYOUT_SIDE_TOP|LAYOUT_FILL_X,0,0,0,0,0,0,2,2,4,0);
@@ -136,6 +168,7 @@ void ChartAssignmentDialog::ensureChartViews(){
     rightList->setNumVisible(5);
     rightList->dropEnable();
     if(chartContainer->id()) group->create();
+    scaleLayout(group,layoutScale);
     chartGroups.push_back(group);
     chartFilters.push_back(filter);
     leftTitles.push_back(lefttitle);

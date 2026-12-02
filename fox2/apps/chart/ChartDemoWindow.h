@@ -6,6 +6,7 @@
 #include "FXCharts.h"
 #include "CSVReader.h"
 #include <vector>
+#include <string>
 
 namespace FXCHARTDEMO {
 
@@ -20,6 +21,9 @@ struct ChartLayoutInfo {
   FXbool yFromZero;
   ChartLayoutInfo():yFromZero(false){ }
   };
+
+
+class ChartInfoDialog;
 
 
 struct ChartDocument {
@@ -47,6 +51,9 @@ struct ChartDocument {
   FXButton* autofity;
   FXButton* resetzoom;
   FXButton* splitbutton;
+  FXButton* infobutton;
+  ChartInfoDialog* infodialog;
+  FXbool infodirty;
   FXToggleButton* zoombutton;
   FXToggleButton* dragbutton;
   FXLabel* info;
@@ -84,7 +91,15 @@ class ChartDemoWindow : public FXMainWindow {
 protected:
   FXMenuBar* menubar;
   FXMenuPane* filemenu;
-  FXTabBook* tabs;
+  FXMenuPane* plotMenu;
+  ChartDocument* menuDocument;
+  std::string clipData;         // Chart copied to the clipboard
+  std::string clipDib;          // Same chart as CF_DIB bytes (PNG copy on Win32)
+  FXint clipFormat;             // ChartExportFormat of clipData
+  FXDragType svgType;
+  FXDragType pngType;
+  FXDragType pngNamedType;      // Win32 clipboard format "PNG"
+  FXDragType csvType;  FXTabBook* tabs;
   FXStatusBar* statusbar;
   FXProgressBar* loadingBar;
   FXFont* verticalLabelFont;
@@ -98,6 +113,7 @@ protected:
   FXSVGIcon* autoFitYIcon;
   FXSVGIcon* resetZoomIcon;
   FXSVGIcon* splitChartIcon;
+  FXSVGIcon* infoIcon;
   FXSVGIcon* xAxisIcon;
   FXSVGIcon* dateAxisIcon;
   FXSVGIcon* yAxisIcon;
@@ -136,8 +152,14 @@ public:
   long onAutoFitY(FXObject* sender,FXSelector,void*);
   long onResetZoom(FXObject*,FXSelector,void*);
   long onSplitChart(FXObject* sender,FXSelector,void*);
+  long onInfo(FXObject* sender,FXSelector,void*);
+  long onInfoUpdate(FXObject*,FXSelector,void*);
   long onPlotTool(FXObject* sender,FXSelector,void*);
   long onPlotChanged(FXObject*,FXSelector,void*);
+  long onPlotContext(FXObject*,FXSelector,void*);
+  long onExport(FXObject*,FXSelector,void*);
+  long onCopy(FXObject*,FXSelector,void*);
+  long onClipboardRequest(FXObject*,FXSelector,void*);
   long onXScroll(FXObject* sender,FXSelector,void* ptr);
   long onSeries(FXObject*,FXSelector,void*);
   long onSeriesSelection(FXObject*,FXSelector,void*);
@@ -161,6 +183,8 @@ public:
   void attachDocument(ChartDocument* document,FXbool select=true);
   void applySeriesFilter(ChartDocument* document);
   void updateXScroll(ChartDocument* document);
+  void updateInfo(ChartDocument* document);
+  void scheduleInfoUpdate(ChartDocument* document);
   void loadDocumentSettings(ChartDocument* document);
   void saveDocumentSettings(ChartDocument* document);
   enum{
@@ -179,8 +203,15 @@ public:
     ID_AUTOFIT_Y,
     ID_RESET_ZOOM,
     ID_SPLIT_CHART,
+    ID_INFO,
+    ID_INFO_UPDATE,
     ID_PLOT_CHANGED,
-    ID_SERIES,
+    ID_COPY_SVG,
+    ID_COPY_PNG,
+    ID_COPY_CSV,
+    ID_EXPORT_SVG,
+    ID_EXPORT_PNG,
+    ID_EXPORT_CSV,    ID_SERIES,
     ID_SERIES_ALL,
     ID_SERIES_NONE,
     ID_LOAD_POLL,
