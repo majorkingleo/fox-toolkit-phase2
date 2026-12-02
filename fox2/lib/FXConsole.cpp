@@ -445,6 +445,10 @@ void FXConsole::layout(){
     }
   scrollpending=false;
 
+  // The rows may have changed without the scroll position moving, and a repaint
+  // requested before this layout would have drawn the old rows
+  update(0,0,getVisibleWidth(),getVisibleHeight());
+
   // No more dirty
   flags&=~FLAG_DIRTY;
   }
@@ -510,7 +514,9 @@ void FXConsole::rebuildRows(FXint availableWidth){
       }
     }
   if(!(options&CONSOLE_WRAPLINES)) contentwidth=marginleft+marginright+maxwidth;
-  contentheight=margintop+marginbottom+font->getFontHeight()*FXMAX(visiblelines,(FXint)rows.size());
+  // Content is exactly its rows; the scroll area pads it to the viewport size, so
+  // following the end of a short text keeps it at the top instead of shifted up
+  contentheight=margintop+marginbottom+font->getFontHeight()*(FXint)rows.size();
   }
 
 
