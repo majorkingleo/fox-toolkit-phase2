@@ -556,6 +556,7 @@ void FXChart::load(FXStream& store){
 
 // Destroy
 FXChart::~FXChart(){
+  getApp()->removeTimeout(this,FXSEL(SEL_TIMEOUT,ID_FADE));
   delete chart;
   delete backbuffer;
   captionfont=(FXFont*)-1L;
