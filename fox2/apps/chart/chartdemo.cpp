@@ -7,6 +7,7 @@
 #include "ChartAssignmentDialog.h"
 #include "ChartInfoDialog.h"
 #include "ChartDemoUtils.h"
+#include "ChartExport.h"
 #include "ChartTabItem.h"
 #include "ChartDetachedWindow.h"
 #include "icons.h"
@@ -135,6 +136,8 @@ FXDEFMAP(ChartDemoWindow) ChartDemoWindowMap[]={
   FXMAPFUNC(SEL_COMMAND,ChartDemoWindow::ID_INFO,ChartDemoWindow::onInfo),
   FXMAPFUNC(SEL_TIMEOUT,ChartDemoWindow::ID_INFO_UPDATE,ChartDemoWindow::onInfoUpdate),
   FXMAPFUNC(SEL_CHANGED,ChartDemoWindow::ID_PLOT_CHANGED,ChartDemoWindow::onPlotChanged),
+  FXMAPFUNC(SEL_RIGHTBUTTONPRESS,ChartDemoWindow::ID_PLOT_CHANGED,ChartDemoWindow::onPlotContext),
+  FXMAPFUNCS(SEL_COMMAND,ChartDemoWindow::ID_EXPORT_SVG,ChartDemoWindow::ID_EXPORT_CSV,ChartDemoWindow::onExport),
   FXMAPFUNC(SEL_CHANGED,ChartDemoWindow::ID_XSCROLL,ChartDemoWindow::onXScroll),
   FXMAPFUNC(SEL_COMMAND,ChartDemoWindow::ID_XSCROLL,ChartDemoWindow::onXScroll),
   FXMAPFUNC(SEL_COMMAND,ChartDemoWindow::ID_SERIES,ChartDemoWindow::onSeries),
@@ -361,6 +364,8 @@ static const FXchar close_pressed_svg[]="<svg xmlns=\"http://www.w3.org/2000/svg
 
 ChartDemoWindow::ChartDemoWindow(FXApp* app):FXMainWindow(app,"FOX Chart Demo",nullptr,nullptr,DECOR_ALL,20,20,1100,720){
     syncingPlots=false;
+  plotMenu=nullptr;
+  menuDocument=nullptr;
   fontDPI=0;
   fontScale=0.0;
   pixelScale=0.0;
@@ -394,6 +399,10 @@ ChartDemoWindow::ChartDemoWindow(FXApp* app):FXMainWindow(app,"FOX Chart Demo",n
   new FXMenuCommand(filemenu,"&Open Data...\tCtl-O\tOpen delimited text, OpenDocument or Excel files",nullptr,this,ID_OPEN);
   new FXMenuCommand(filemenu,"&Quit\tCtl-Q",nullptr,this,ID_QUIT);
   new FXMenuTitle(menubar,"&File",nullptr,filemenu);
+  plotMenu=new FXMenuPane(this);
+  new FXMenuCommand(plotMenu,"Export as SVG...",nullptr,this,ID_EXPORT_SVG);
+  new FXMenuCommand(plotMenu,"Export as PNG...",nullptr,this,ID_EXPORT_PNG);
+  new FXMenuCommand(plotMenu,"Export as CSV...",nullptr,this,ID_EXPORT_CSV);
   FXMenuPane* thememenu=new FXMenuPane(this);
   classicTheme=new FXMenuRadio(thememenu,"FOX default",this,ID_THEME_CLASSIC);
   darkTheme=new FXMenuRadio(thememenu,"FOX dark",this,ID_THEME_DARK);
@@ -1437,6 +1446,68 @@ long ChartDemoWindow::onPlotChanged(FXObject* sender,FXSelector,void* ptr){
   }
 
 
+// Right click on a plot opens the export menu
+long ChartDemoWindow::onPlotContext(FXObject* sender,FXSelector,void* ptr){
+  const FXEvent* event=(const FXEvent*)ptr;
+  menuDocument=nullptr;
+  for(FXuval i=0; i<documents.size() && !menuDocument; i++){
+    for(FXuval p=0; p<documents[i]->plots.size(); p++) if(documents[i]->plots[p]==sender) menuDocument=documents[i];
+    }
+  if(!menuDocument || !event) return 0;
+  plotMenu->create();
+  plotMenu->popup(nullptr,event->root_x,event->root_y);
+  return 1;
+  }
+
+
+// Export the chart of the document under the context menu
+long ChartDemoWindow::onExport(FXObject*,FXSelector sel,void*){
+  ChartDocument* document=menuDocument;
+  if(!document || document->plots.empty()) return 1;
+  FXString extension;
+  FXString patterns;
+  FXString caption;
+  switch(FXSELID(sel)){
+    case ID_EXPORT_SVG:
+      extension="svg";
+      patterns="SVG Files (*.svg)\nAll Files (*)";
+      caption="Export chart as SVG";
+      break;
+    case ID_EXPORT_PNG:
+      extension="png";
+      patterns="PNG Files (*.png)\nAll Files (*)";
+      caption="Export chart as PNG";
+      break;
+    default:
+      extension="csv";
+      patterns="CSV Files (*.csv)\nAll Files (*)";
+      caption="Export visible data as CSV";
+      break;
+    }
+  FXString directory=FXPath::directory(document->filename);
+  const FXchar* lastdirectory=getApp()->reg().readStringEntry("SETTINGS","exportDirectory");
+  if(lastdirectory && *lastdirectory) directory=lastdirectory;
+  if(directory.empty()) directory=FXSystem::getCurrentDirectory();
+  FXString suggestion=FXPath::stripExtension(FXPath::name(document->filename));
+  if(suggestion.empty()) suggestion="chart";
+  else if(extension=="csv") suggestion+="-export";
+  FXString filename=FXFileDialog::getSaveFilename(this,caption,FXPath::absolute(directory,suggestion+"."+extension),patterns);
+  if(filename.empty()) return 1;
+  if(FXPath::extension(filename).empty()) filename+="."+extension;
+  if(FXStat::exists(filename) && FXMessageBox::question(this,MBOX_YES_NO,"Overwrite File","%s already exists.\nDo you want to overwrite it?",filename.text())!=MBOX_CLICKED_YES) return 1;
+  getApp()->reg().writeStringEntry("SETTINGS","exportDirectory",FXPath::directory(filename).text());
+  getApp()->reg().write();
+  FXbool ok;
+  switch(FXSELID(sel)){
+    case ID_EXPORT_SVG: ok=exportChartSvg(document->plots,filename); break;
+    case ID_EXPORT_PNG: ok=exportChartPng(document->plots,filename); break;
+    default: ok=exportChartCsv(document->plots,filename); break;
+    }
+  if(!ok) FXMessageBox::error(this,MBOX_OK,"Export Failed","Could not write %s.",filename.text());
+  return 1;
+  }
+
+
 void ChartDemoWindow::updateXScroll(ChartDocument* document){
   FX2DPlot* reference=document->plot;
   for(FXuval p=0; p<document->plots.size(); p++) if(document->plots[p]->numCurves()>0){ reference=document->plots[p]; break; }
@@ -1698,6 +1769,7 @@ long ChartDemoWindow::onCloseTab(FXObject* sender,FXSelector,void*){
     delete document->tabitem;
     delete document->page;
     documents.erase(documents.begin()+i);
+    if(menuDocument==document) menuDocument=nullptr;
     delete document->infodialog;
     delete document;
     if(window) window->close(false);
@@ -1849,6 +1921,7 @@ ChartDemoWindow::~ChartDemoWindow(){
   delete zoomIcon;
   delete dragIcon;
   delete filemenu;
+  delete plotMenu;
 }
 
 }

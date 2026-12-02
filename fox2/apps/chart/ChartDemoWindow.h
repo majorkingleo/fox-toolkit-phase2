@@ -90,7 +90,8 @@ class ChartDemoWindow : public FXMainWindow {
 protected:
   FXMenuBar* menubar;
   FXMenuPane* filemenu;
-  FXTabBook* tabs;
+  FXMenuPane* plotMenu;
+  ChartDocument* menuDocument;  FXTabBook* tabs;
   FXStatusBar* statusbar;
   FXProgressBar* loadingBar;
   FXFont* verticalLabelFont;
@@ -147,6 +148,8 @@ public:
   long onInfoUpdate(FXObject*,FXSelector,void*);
   long onPlotTool(FXObject* sender,FXSelector,void*);
   long onPlotChanged(FXObject*,FXSelector,void*);
+  long onPlotContext(FXObject*,FXSelector,void*);
+  long onExport(FXObject*,FXSelector,void*);
   long onXScroll(FXObject* sender,FXSelector,void* ptr);
   long onSeries(FXObject*,FXSelector,void*);
   long onSeriesSelection(FXObject*,FXSelector,void*);
@@ -193,7 +196,9 @@ public:
     ID_INFO,
     ID_INFO_UPDATE,
     ID_PLOT_CHANGED,
-    ID_SERIES,
+    ID_EXPORT_SVG,
+    ID_EXPORT_PNG,
+    ID_EXPORT_CSV,    ID_SERIES,
     ID_SERIES_ALL,
     ID_SERIES_NONE,
     ID_LOAD_POLL,

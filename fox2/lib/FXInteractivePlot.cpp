@@ -41,6 +41,7 @@ FXDEFMAP(FXInteractivePlot) FXInteractivePlotMap[]={
   FXMAPFUNC(SEL_LEFTBUTTONPRESS,0,FXInteractivePlot::onLeftBtnPress),
   FXMAPFUNC(SEL_MOTION,0,FXInteractivePlot::onMotion),
   FXMAPFUNC(SEL_LEFTBUTTONRELEASE,0,FXInteractivePlot::onLeftBtnRelease),
+  FXMAPFUNC(SEL_RIGHTBUTTONPRESS,0,FXInteractivePlot::onRightBtnPress),
   FXMAPFUNC(SEL_UNGRABBED,0,FXInteractivePlot::onUngrabbed),
   FXMAPFUNC(SEL_LEAVE,0,FXInteractivePlot::onLeave),
   };
@@ -199,6 +200,13 @@ long FXInteractivePlot::onUngrabbed(FXObject*,FXSelector,void* ptr){
     panning=false;
     return 1;
     }
+  return 0;
+  }
+
+
+// Right click is left to the target, e.g. to show a context menu
+long FXInteractivePlot::onRightBtnPress(FXObject*,FXSelector,void* ptr){
+  if(isEnabled() && target && target->tryHandle(this,FXSEL(SEL_RIGHTBUTTONPRESS,message),ptr)) return 1;
   return 0;
   }
 

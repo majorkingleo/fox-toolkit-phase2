@@ -101,6 +101,8 @@ ChartAssignmentDialog.h \
 ChartAssignmentDialog.cpp \
 ChartInfoDialog.h \
 ChartInfoDialog.cpp \
+ChartExport.h \
+ChartExport.cpp \
 ChartDetachedWindow.h \
 ChartDetachedWindow.cpp \
 ChartDemoUtils.h \
