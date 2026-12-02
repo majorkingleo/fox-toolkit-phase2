@@ -37,6 +37,7 @@
 #include "FXFont.h"
 #include "FXEvent.h"
 #include "FXDCWindow.h"
+#include "FXImage.h"
 #include "FXHash.h"
 #include "FXStream.h"
 #include "FXStringDictionary.h"
@@ -290,6 +291,7 @@ FXuint FXConsoleBuffer::getStyle(FXint lineindex,FXint byte) const {
 FXConsole::FXConsole(){
   flags|=FLAG_ENABLED|FLAG_DROPTARGET;
   font=nullptr;
+  backbuffer=nullptr;
   margintop=0;
   marginbottom=0;
   marginleft=0;
@@ -325,6 +327,7 @@ FXConsole::FXConsole(FXComposite *p,FXObject* tgt,FXSelector sel,FXuint opts,FXi
   defaultCursor=getApp()->getDefaultCursor(DEF_TEXT_CURSOR);
   dragCursor=getApp()->getDefaultCursor(DEF_TEXT_CURSOR);
   font=getApp()->getRoleFont(FONT_MONO);
+  backbuffer=nullptr;
   textColor=getApp()->getForeColor();
   selbackColor=getApp()->getSelbackColor();
   seltextColor=getApp()->getSelforeColor();
@@ -368,6 +371,7 @@ void FXConsole::create(){
 void FXConsole::detach(){
   FXScrollArea::detach();
   font->detach();
+  if(backbuffer) backbuffer->detach();
   }
 
 
@@ -1047,45 +1051,42 @@ void FXConsole::drawContents(FXDCWindow& dc,FXint x,FXint y,FXint w,FXint h) con
 // Draw the text
 long FXConsole::onPaint(FXObject*,FXSelector,void* ptr){
   FXEvent* event=(FXEvent*)ptr;
-  FXDCWindow dc(this,event);
-  dc.setFont(font);
-
-  // Clear the whole exposed area; the margins below cover only their strips
-  dc.setForeground(backColor);
-  dc.fillRectangle(event->rect.x,event->rect.y,event->rect.w,event->rect.h);
 
   // Viewport
   FXint vw=getVisibleWidth();
   FXint vh=getVisibleHeight();
 
-  // Paint top margin
-  if(event->rect.y<=margintop){
+  // Nothing to compose
+  if(vw<=0 || vh<=0){
+    FXDCWindow dc(this,event);
     dc.setForeground(backColor);
-    dc.fillRectangle(0,0,vw,margintop);
+    dc.fillRectangle(event->rect.x,event->rect.y,event->rect.w,event->rect.h);
+    return 1;
     }
 
-  // Paint bottom margin
-  if(event->rect.y+event->rect.h>=vh-marginbottom){
-    dc.setForeground(backColor);
-    dc.fillRectangle(0,vh-marginbottom,vw,marginbottom);
+  // Off-screen image covering the viewport
+  if(!backbuffer){
+    backbuffer=new FXImage(getApp(),nullptr,IMAGE_OPAQUE,vw,vh);
+    backbuffer->create();
+    }
+  else if(backbuffer->getWidth()!=vw || backbuffer->getHeight()!=vh){
+    backbuffer->resize(vw,vh);
     }
 
-  // Paint left margin
-  if(event->rect.x<marginleft){
-    dc.setForeground(backColor);
-    dc.fillRectangle(0,margintop,marginleft,vh-margintop-marginbottom);
+  // Compose the whole viewport off-screen so the window never shows a cleared state
+  {
+    FXDCWindow bdc(backbuffer);
+    bdc.setFont(font);
+    bdc.setForeground(backColor);
+    bdc.fillRectangle(0,0,vw,vh);
+    bdc.setClipRectangle(marginleft,margintop,vw-marginright-marginleft,vh-margintop-marginbottom);
+    drawContents(bdc,0,0,vw,vh);
     }
 
-  // Paint right margin
-  if(event->rect.x+event->rect.w>=vw-marginright){
-    dc.setForeground(backColor);
-    dc.fillRectangle(vw-marginright,margintop,marginright,vh-margintop-marginbottom);
-    }
-
-  // Paint text
-  dc.setClipRectangle(marginleft,margintop,vw-marginright-marginleft,vh-margintop-marginbottom);
-  drawContents(dc,event->rect.x,event->rect.y,event->rect.w,event->rect.h);
-
+  // Copy to the window in one step
+  FXDCWindow dc(this,event);
+  getApp()->syncPresent();
+  dc.drawImage(backbuffer,0,0);
   return 1;
   }
 
@@ -1339,6 +1340,8 @@ void FXConsole::load(FXStream& store){
 
 // Clean up
 FXConsole::~FXConsole(){
+  delete backbuffer;
+  backbuffer=nullptr;
   font=(FXFont*)-1L;
   }
 

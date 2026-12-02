@@ -40,6 +40,8 @@
 
 namespace FX {
 
+class FXImage;
+
 
 /// Scrollbar options
 enum {
@@ -111,6 +113,7 @@ protected:
   FXArray<FXHiliteStyle> styletable; // Per-run text styles
   std::vector<VisualRow> rows;  // Wrapped rows for current viewport
   FXFont        *font;          // Text font
+  FXImage       *backbuffer;    // Off-screen image the visible area is composed in
   FXint          margintop;     // Margins top
   FXint          marginbottom;  // Margin bottom
   FXint          marginleft;    // Margin left
