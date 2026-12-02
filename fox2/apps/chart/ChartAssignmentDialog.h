@@ -19,6 +19,7 @@ class ChartAssignmentDialog : public FXDialogBox {
 protected:
   FXList* series;
   FXTextField* seriesFilter;
+  FXVerticalFrame* seriesPane;
   FXVerticalFrame* chartContainer;
   FXScrollWindow* chartScroll;
   std::vector<FXGroupBox*> chartGroups;
@@ -39,9 +40,12 @@ protected:
   FXDragType seriesDragType;
   FXint xcolumn;
   FXint plotCount;
+  FXdouble layoutScale;
   std::vector<FXint> draggedSeries;
   FXSVGIcon* broomIcon;
   void refreshSeries();
+  void scaleLayout(FXWindow* window,FXdouble factor);
+  void applyLayoutScale(FXdouble factor);
   void updateChartLists();
   void ensureChartViews();
 private:
@@ -75,6 +79,7 @@ public:
     ID_LAST
     };
   ChartAssignmentDialog(FXWindow* owner,const CSVTable& source,const std::vector<FXint>& seriesColumns,FXint xaxis,const std::vector<FXint>& currentAssignment,const std::vector<FXbool>& currentRight,const std::vector<ChartLayoutInfo>& currentCharts,FXint currentPlotCount);
+  virtual void applyTheme(FXTheme* theme) override;
   void getAssignment(std::vector<FXint>& result,std::vector<FXbool>& right,std::vector<ChartLayoutInfo>& charts,FXint& count) const;
   };
 
