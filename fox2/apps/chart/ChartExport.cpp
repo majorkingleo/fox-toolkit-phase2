@@ -485,14 +485,15 @@ std::string csvField(const FXString& text){
 }
 
 
-FXbool exportChartSvg(const std::vector<FX2DPlot*>& plots,const FXString& filename){
+static FXbool renderSvg(const std::vector<FX2DPlot*>& plots,std::string& data){
   Scene scene;
   if(!buildScene(plots,scene)) return false;
-  return writeText(filename,svgDocument(scene));
+  data=svgDocument(scene);
+  return true;
   }
 
 
-FXbool exportChartPng(const std::vector<FX2DPlot*>& plots,const FXString& filename){
+static FXbool renderPng(const std::vector<FX2DPlot*>& plots,FXbool dib,std::string& data){
   Scene scene;
   if(!buildScene(plots,scene)) return false;
   FXPNGImage image(plots[0]->getApp(),nullptr,IMAGE_KEEP|IMAGE_OWNED,scene.width,scene.height);
@@ -529,15 +530,44 @@ FXbool exportChartPng(const std::vector<FX2DPlot*>& plots,const FXString& filena
   FXColor* pixels=image.getData();
   if(!pixels) return false;
   for(FXint i=0; i<scene.width*scene.height; i++) pixels[i]|=0xff000000;
-  FXFileStream store;
-  if(!store.open(filename,FXStreamSave)) return false;
+  if(dib){                                      // Bottom-up 24 bit BITMAPINFOHEADER + pixels (CF_DIB)
+    const size_t stride=((size_t)scene.width*3+3)&~(size_t)3;
+    const size_t imageSize=stride*(size_t)scene.height;
+    data.assign(40+imageSize,'\0');
+    auto put32=[&data](size_t at,unsigned long value){
+      for(int b=0; b<4; b++) data[at+b]=(char)((value>>(8*b))&0xff);
+      };
+    put32(0,40);
+    put32(4,(unsigned long)scene.width);
+    put32(8,(unsigned long)scene.height);
+    data[12]=1;                                 // planes
+    data[14]=24;                                // bits per pixel
+    put32(20,(unsigned long)imageSize);
+    for(FXint y=0; y<scene.height; y++){
+      const FXColor* source=pixels+(size_t)(scene.height-1-y)*(size_t)scene.width;
+      char* row=&data[40+(size_t)y*stride];
+      for(FXint x=0; x<scene.width; x++){
+        row[3*x+0]=(char)FXBLUEVAL(source[x]);
+        row[3*x+1]=(char)FXGREENVAL(source[x]);
+        row[3*x+2]=(char)FXREDVAL(source[x]);
+        }
+      }
+    return true;
+    }
+  FXMemoryStream store;
+  store.open(FXStreamSave,nullptr,0);
   const FXbool ok=fxsavePNG(store,pixels,scene.width,scene.height);
+  FXuchar* buffer=nullptr;
+  FXuval length=0;
+  store.takeBuffer(buffer,length);
   store.close();
-  return ok;
+  if(ok && buffer) data.assign((const char*)buffer,(size_t)length);
+  freeElms(buffer);
+  return ok && !data.empty();
   }
 
 
-FXbool exportChartCsv(const std::vector<FX2DPlot*>& plots,const FXString& filename){
+static FXbool renderCsv(const std::vector<FX2DPlot*>& plots,std::string& data){
   std::vector<const FXCurve*> curves;
   const FX2DPlot* base=nullptr;
   for(FXuval i=0; i<plots.size(); i++){
@@ -575,7 +605,27 @@ FXbool exportChartCsv(const std::vector<FX2DPlot*>& plots,const FXString& filena
       }
     out<<'\n';
     }
-  return writeText(filename,out.str());
+  data=out.str();
+  return true;
+  }
+
+
+FXbool renderChart(const std::vector<FX2DPlot*>& plots,ChartExportFormat format,std::string& data){
+  data.clear();
+  switch(format){
+    case CHART_EXPORT_SVG: return renderSvg(plots,data);
+    case CHART_EXPORT_PNG: return renderPng(plots,false,data);
+    case CHART_EXPORT_DIB: return renderPng(plots,true,data);
+    case CHART_EXPORT_CSV: return renderCsv(plots,data);
+    }
+  return false;
+  }
+
+
+FXbool exportChart(const std::vector<FX2DPlot*>& plots,ChartExportFormat format,const FXString& filename){
+  std::string data;
+  if(!renderChart(plots,format,data)) return false;
+  return writeText(filename,data);
   }
 
 }

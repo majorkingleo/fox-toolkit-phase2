@@ -6,6 +6,7 @@
 #include "FXCharts.h"
 #include "CSVReader.h"
 #include <vector>
+#include <string>
 
 namespace FXCHARTDEMO {
 
@@ -91,7 +92,14 @@ protected:
   FXMenuBar* menubar;
   FXMenuPane* filemenu;
   FXMenuPane* plotMenu;
-  ChartDocument* menuDocument;  FXTabBook* tabs;
+  ChartDocument* menuDocument;
+  std::string clipData;         // Chart copied to the clipboard
+  std::string clipDib;          // Same chart as CF_DIB bytes (PNG copy on Win32)
+  FXint clipFormat;             // ChartExportFormat of clipData
+  FXDragType svgType;
+  FXDragType pngType;
+  FXDragType pngNamedType;      // Win32 clipboard format "PNG"
+  FXDragType csvType;  FXTabBook* tabs;
   FXStatusBar* statusbar;
   FXProgressBar* loadingBar;
   FXFont* verticalLabelFont;
@@ -150,6 +158,8 @@ public:
   long onPlotChanged(FXObject*,FXSelector,void*);
   long onPlotContext(FXObject*,FXSelector,void*);
   long onExport(FXObject*,FXSelector,void*);
+  long onCopy(FXObject*,FXSelector,void*);
+  long onClipboardRequest(FXObject*,FXSelector,void*);
   long onXScroll(FXObject* sender,FXSelector,void* ptr);
   long onSeries(FXObject*,FXSelector,void*);
   long onSeriesSelection(FXObject*,FXSelector,void*);
@@ -196,6 +206,9 @@ public:
     ID_INFO,
     ID_INFO_UPDATE,
     ID_PLOT_CHANGED,
+    ID_COPY_SVG,
+    ID_COPY_PNG,
+    ID_COPY_CSV,
     ID_EXPORT_SVG,
     ID_EXPORT_PNG,
     ID_EXPORT_CSV,    ID_SERIES,

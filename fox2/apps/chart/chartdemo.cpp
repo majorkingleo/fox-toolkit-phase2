@@ -137,6 +137,8 @@ FXDEFMAP(ChartDemoWindow) ChartDemoWindowMap[]={
   FXMAPFUNC(SEL_TIMEOUT,ChartDemoWindow::ID_INFO_UPDATE,ChartDemoWindow::onInfoUpdate),
   FXMAPFUNC(SEL_CHANGED,ChartDemoWindow::ID_PLOT_CHANGED,ChartDemoWindow::onPlotChanged),
   FXMAPFUNC(SEL_RIGHTBUTTONPRESS,ChartDemoWindow::ID_PLOT_CHANGED,ChartDemoWindow::onPlotContext),
+  FXMAPFUNCS(SEL_COMMAND,ChartDemoWindow::ID_COPY_SVG,ChartDemoWindow::ID_COPY_CSV,ChartDemoWindow::onCopy),
+  FXMAPFUNC(SEL_CLIPBOARD_REQUEST,0,ChartDemoWindow::onClipboardRequest),
   FXMAPFUNCS(SEL_COMMAND,ChartDemoWindow::ID_EXPORT_SVG,ChartDemoWindow::ID_EXPORT_CSV,ChartDemoWindow::onExport),
   FXMAPFUNC(SEL_CHANGED,ChartDemoWindow::ID_XSCROLL,ChartDemoWindow::onXScroll),
   FXMAPFUNC(SEL_COMMAND,ChartDemoWindow::ID_XSCROLL,ChartDemoWindow::onXScroll),
@@ -366,6 +368,8 @@ ChartDemoWindow::ChartDemoWindow(FXApp* app):FXMainWindow(app,"FOX Chart Demo",n
     syncingPlots=false;
   plotMenu=nullptr;
   menuDocument=nullptr;
+  clipFormat=CHART_EXPORT_SVG;
+  svgType=pngType=pngNamedType=csvType=0;
   fontDPI=0;
   fontScale=0.0;
   pixelScale=0.0;
@@ -400,6 +404,10 @@ ChartDemoWindow::ChartDemoWindow(FXApp* app):FXMainWindow(app,"FOX Chart Demo",n
   new FXMenuCommand(filemenu,"&Quit\tCtl-Q",nullptr,this,ID_QUIT);
   new FXMenuTitle(menubar,"&File",nullptr,filemenu);
   plotMenu=new FXMenuPane(this);
+  new FXMenuCommand(plotMenu,"Copy as SVG",nullptr,this,ID_COPY_SVG);
+  new FXMenuCommand(plotMenu,"Copy as PNG",nullptr,this,ID_COPY_PNG);
+  new FXMenuCommand(plotMenu,"Copy as CSV",nullptr,this,ID_COPY_CSV);
+  new FXMenuSeparator(plotMenu);
   new FXMenuCommand(plotMenu,"Export as SVG...",nullptr,this,ID_EXPORT_SVG);
   new FXMenuCommand(plotMenu,"Export as PNG...",nullptr,this,ID_EXPORT_PNG);
   new FXMenuCommand(plotMenu,"Export as CSV...",nullptr,this,ID_EXPORT_CSV);
@@ -448,6 +456,12 @@ ChartDemoWindow::ChartDemoWindow(FXApp* app):FXMainWindow(app,"FOX Chart Demo",n
 // Create the main window and realize its chart font for the current monitor
 void ChartDemoWindow::create(){
   FXMainWindow::create();
+  svgType=getApp()->registerDragType("image/svg+xml");
+  pngType=getApp()->registerDragType("image/png");
+  csvType=getApp()->registerDragType("text/csv");
+#if defined(WIN32)
+  pngNamedType=getApp()->registerDragType("PNG");
+#endif
   detachIcon->create();
   detachHoverIcon->create();
   detachPressedIcon->create();
@@ -1499,12 +1513,82 @@ long ChartDemoWindow::onExport(FXObject*,FXSelector sel,void*){
   getApp()->reg().write();
   FXbool ok;
   switch(FXSELID(sel)){
-    case ID_EXPORT_SVG: ok=exportChartSvg(document->plots,filename); break;
-    case ID_EXPORT_PNG: ok=exportChartPng(document->plots,filename); break;
-    default: ok=exportChartCsv(document->plots,filename); break;
+    case ID_EXPORT_SVG: ok=exportChart(document->plots,CHART_EXPORT_SVG,filename); break;
+    case ID_EXPORT_PNG: ok=exportChart(document->plots,CHART_EXPORT_PNG,filename); break;
+    default: ok=exportChart(document->plots,CHART_EXPORT_CSV,filename); break;
     }
   if(!ok) FXMessageBox::error(this,MBOX_OK,"Export Failed","Could not write %s.",filename.text());
   return 1;
+  }
+
+
+// Put the chart of the document under the context menu on the clipboard
+long ChartDemoWindow::onCopy(FXObject*,FXSelector sel,void*){
+  ChartDocument* document=menuDocument;
+  if(!document || document->plots.empty()) return 1;
+  ChartExportFormat format=CHART_EXPORT_CSV;
+  if(FXSELID(sel)==ID_COPY_SVG) format=CHART_EXPORT_SVG;
+  else if(FXSELID(sel)==ID_COPY_PNG) format=CHART_EXPORT_PNG;
+  std::string rendered;
+  std::string renderedDib;
+  FXDragType types[6];
+  FXuint numtypes=0;
+  if(format==CHART_EXPORT_PNG){
+    types[numtypes++]=pngType;
+#if defined(WIN32)
+    types[numtypes++]=pngNamedType;
+    types[numtypes++]=imageType;                // CF_DIB, what GIMP and Office ask for
+#endif
+    }
+  else{
+    types[numtypes++]=(format==CHART_EXPORT_SVG) ? svgType : csvType;
+    types[numtypes++]=utf8Type;
+    types[numtypes++]=utf16Type;
+    types[numtypes++]=textType;
+    types[numtypes++]=stringType;
+    }
+  if(!renderChart(document->plots,format,rendered) ||
+#if defined(WIN32)
+     (format==CHART_EXPORT_PNG && !renderChart(document->plots,CHART_EXPORT_DIB,renderedDib)) ||
+#endif
+     !acquireClipboard(types,numtypes)){
+    FXMessageBox::error(this,MBOX_OK,"Copy Failed","Could not copy the chart to the clipboard.");
+    return 1;
+    }
+  clipData.swap(rendered);
+  clipDib.swap(renderedDib);
+  clipFormat=format;
+  return 1;
+  }
+
+
+// A peer asks for the copied chart: image bytes for PNG, text for SVG and CSV
+long ChartDemoWindow::onClipboardRequest(FXObject* sender,FXSelector sel,void* ptr){
+  const FXEvent* event=(const FXEvent*)ptr;
+  if(FXMainWindow::onClipboardRequest(sender,sel,ptr)) return 1;
+  if(clipData.empty()) return 0;
+#if defined(WIN32)
+  if(event->target==imageType){
+    FXuchar* bytes=nullptr;
+    if(clipFormat!=CHART_EXPORT_PNG || clipDib.empty() || !allocElms(bytes,clipDib.size())) return 0;
+    memcpy(bytes,clipDib.data(),clipDib.size());
+    setDNDData(FROM_CLIPBOARD,event->target,bytes,(FXuint)clipDib.size());
+    return 1;
+    }
+#endif
+  if(event->target==pngType || (pngNamedType && event->target==pngNamedType)){
+    FXuchar* bytes=nullptr;
+    if(clipFormat!=CHART_EXPORT_PNG || !allocElms(bytes,clipData.size())) return 0;
+    memcpy(bytes,clipData.data(),clipData.size());
+    setDNDData(FROM_CLIPBOARD,event->target,bytes,(FXuint)clipData.size());
+    return 1;
+    }
+  if(clipFormat==CHART_EXPORT_PNG) return 0;
+  if(event->target==svgType || event->target==csvType || event->target==utf8Type || event->target==utf16Type || event->target==textType || event->target==stringType){
+    setDNDData(FROM_CLIPBOARD,event->target,FXString(clipData.data(),(FXint)clipData.size()));
+    return 1;
+    }
+  return 0;
   }
 
 
