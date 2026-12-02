@@ -395,11 +395,11 @@ FXint FXConsole::getDefaultHeight(){
 
 // Move content
 void FXConsole::moveContents(FXint x,FXint y){
-  FXint dx=x-pos_x;
-  FXint dy=y-pos_y;
   pos_x=x;
   pos_y=y;
-  scroll(marginleft,margintop,getVisibleWidth()-marginleft-marginright,getVisibleHeight()-margintop-marginbottom,dx,dy);
+  // The viewport is composed off-screen on every paint, so repainting it entirely
+  // is simpler and safer than blitting window pixels and patching the exposed strip
+  update(0,0,getVisibleWidth(),getVisibleHeight());
   }
 
 
