@@ -166,9 +166,10 @@ void FX2DPlot::fitY(){
   }
 
 
-// Append a point unless it repeats the previous one
+// Append a point unless it repeats the previous one; the library is built with
+// -ffast-math, where comparing against a NaN gap point is unreliable, so test it first
 static void appendCurvePoint(FXArray<FXPointF>& points,FXfloat x,FXfloat y){
-  if(points.no()==0 || points.tail().x!=x || points.tail().y!=y) points.append(FXPointF(x,y));
+  if(points.no()==0 || !Math::fpFinite(points.tail().x) || !Math::fpFinite(points.tail().y) || points.tail().x!=x || points.tail().y!=y) points.append(FXPointF(x,y));
   }
 
 
@@ -220,7 +221,7 @@ static void flushCurveBucket(FXArray<FXPointF>& points,FXfloat x,FXfloat lo,FXfl
     appendCurvePoint(points,x,lo);
     return;
     }
-  if(points.no() && FXABS(points.tail().y-hi)<FXABS(points.tail().y-lo)){
+  if(points.no() && Math::fpFinite(points.tail().y) && FXABS(points.tail().y-hi)<FXABS(points.tail().y-lo)){
     appendCurvePoint(points,x,hi);
     appendCurvePoint(points,x,lo);
     }
