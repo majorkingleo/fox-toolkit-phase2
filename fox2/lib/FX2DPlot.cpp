@@ -336,8 +336,25 @@ void FX2DPlot::drawPlot(FXDC& dc,FXint plotleft,FXint plottop,FXint plotright,FX
       getCurveSegments(points.data(),points.no(),segments);
       for(FXuval segment=0; segment<segments.size(); segment++){
         FXCurveSegment part=segments[segment];
+        if(part.gap){
+          // A bridge starts at the last point of a run and ends at the next finite point
+          FXint next=part.first+1;
+          while(next<points.no() && !(Math::fpFinite(points[next].x) && Math::fpFinite(points[next].y))) next++;
+          if(next>=points.no()) continue;
+          FXPointF bridge[2]={points[part.first],points[next]};
+          dc.setLineStyle(LINE_ONOFF_DASH);
+          dc.drawLinesF(bridge,2);
+          continue;
+          }
+        if(part.count==1){
+          // An isolated sample has no line; show it as a dot so the series stays visible
+          FXint radius=FXMAX(1,curve->getLineStyle().weight);
+          dc.setLineStyle(LINE_SOLID);
+          dc.fillEllipse((FXint)Math::lrint(points[part.first].x)-radius,(FXint)Math::lrint(points[part.first].y)-radius,2*radius+1,2*radius+1);
+          continue;
+          }
         if(part.count<2) continue;
-        dc.setLineStyle(part.gap?LINE_ONOFF_DASH:linestyle);
+        dc.setLineStyle(linestyle);
         dc.drawLinesF(points.data()+part.first,part.count);
         }
       dc.setLineStyle(linestyle);
