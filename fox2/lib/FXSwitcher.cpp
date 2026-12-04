@@ -169,8 +169,8 @@ void FXSwitcher::layout(){
   if(current<0) current=0;
   if(current>=numChildren()) current=numChildren()-1;
   for(child=getFirst(),i=0; child; child=child->getNext(),i++){
-    child->position(x,y,w,h);
     if(i==current){
+      child->position(x,y,w,h);       // Hidden panes are placed when they become current
       child->show();
       }
     else{

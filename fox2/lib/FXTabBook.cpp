@@ -247,7 +247,6 @@ void FXTabBook::layout(){
     for(tab=getFirst(),yy=py+shift,i=0; tab && tab->getNext(); tab=tab->getNext()->getNext(),i++){
       pane=tab->getNext();
       if(tab->shown()){
-        pane->position(px,py,pw,ph);
         hints=tab->getLayoutHints();
         if(hints&LAYOUT_FIX_WIDTH) w=tab->getWidth();
         else if(options&PACK_UNIFORM_WIDTH) w=maxtabw;
@@ -287,6 +286,7 @@ void FXTabBook::layout(){
             tab->position(px+pw-2,y,w,h);
           else
             tab->position(px-w+2,y,w,h);
+          pane->position(px,py,pw,ph);
           pane->show();
           raisepane=pane;
           raisetab=tab;
@@ -344,7 +344,6 @@ void FXTabBook::layout(){
     for(tab=getFirst(),xx=px+shift,i=0; tab && tab->getNext(); tab=tab->getNext()->getNext(),i++){
       pane=tab->getNext();
       if(tab->shown()){
-        pane->position(px,py,pw,ph);
         hints=tab->getLayoutHints();
         if(hints&LAYOUT_FIX_WIDTH) w=tab->getWidth();
         else if(options&PACK_UNIFORM_WIDTH) w=maxtabw;
@@ -384,6 +383,7 @@ void FXTabBook::layout(){
             tab->position(x,py+ph-2,w,h);
           else
             tab->position(x,py-h+2,w,h);
+          pane->position(px,py,pw,ph);
           pane->show();
           raisepane=pane;
           raisetab=tab;

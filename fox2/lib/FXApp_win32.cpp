@@ -44,6 +44,7 @@
 // Trace topic shared with FXApp.cpp
 #define TOPIC_DETAIL    1002
 #define TOPIC_DND       1004
+#define TOPIC_TIMING    1022
 
 
 namespace FX {
@@ -491,7 +492,35 @@ void FXApp::repaint(){
 // This window procedure is a static member function of class FXApp.
 // Its sole purpose is to forward the message info on to FXApp::dispatchEvent().
 FXival CALLBACK FXApp::wndproc(FXID hwnd,FXuint iMsg,FXuval wParam,FXival lParam){
+#ifndef NDEBUG
+  // Time the handling of top-level messages (trace topic TOPIC_TIMING); messages sent while another
+  // message is being handled are only counted, so the trace output does not distort the timings.
+  // The modal move/size loops run inside these two messages, so they do not count as nesting.
+  static int depth=0;
+  static unsigned long nested=0;
+  if(iMsg==WM_NCLBUTTONDOWN || iMsg==WM_SYSCOMMAND){
+    return app->dispatchEvent(hwnd,iMsg,wParam,lParam);
+    }
+  if(depth>0){
+    nested++;
+    depth++;
+    const FXival result=app->dispatchEvent(hwnd,iMsg,wParam,lParam);
+    depth--;
+    return result;
+    }
+  nested=0;
+  depth=1;
+  const FXTime start=FXThread::steadytime();
+  const FXival result=app->dispatchEvent(hwnd,iMsg,wParam,lParam);
+  const FXTime elapsed=FXThread::steadytime()-start;
+  depth=0;
+  if(elapsed>=1000000 || iMsg==WM_SIZE || iMsg==WM_MOVE || iMsg==WM_PAINT || iMsg==WM_ENTERSIZEMOVE || iMsg==WM_EXITSIZEMOVE){
+    FXTRACE(TOPIC_TIMING,"wndproc msg=0x%04x hwnd=%p wParam=%lx lParam=%lx nested=%lu took %.3f ms\n",iMsg,(void*)hwnd,(unsigned long)wParam,(unsigned long)lParam,nested,(double)elapsed/1000000.0);
+    }
+  return result;
+#else
   return app->dispatchEvent(hwnd,iMsg,wParam,lParam);
+#endif
   }
 
 
