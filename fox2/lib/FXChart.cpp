@@ -254,14 +254,20 @@ FXColor FXChart::backColorAt(FXint x,FXint y) const {
 // Layout the chart
 void FXChart::layout(){
   FXuint dirty=(flags&FLAG_DIRTY);
+  FXTime t0=FXThread::steadytime();
   FXComposite::layout();
+  FXTime t1=FXThread::steadytime();
+  FXTime t2=t1,t3=t1;
   if((chart->getWidth()!=width) || (chart->getHeight()!=height) || dirty){
     if((chart->getWidth()!=width) || (chart->getHeight()!=height)){
       chart->resize(width,height);
       skipFades();
       }
+    t2=FXThread::steadytime();
     updateChart();
+    t3=FXThread::steadytime();
     }
+  FXTRACE(1022,"%s::layout %dx%d composite=%.3f imageresize=%.3f updateChart=%.3f ms\n",getClassName(),width,height,(t1-t0)/1e6,(t2-t1)/1e6,(t3-t2)/1e6);
   }
 
 
@@ -351,7 +357,9 @@ long FXChart::onClipboardRequest(FXObject *sender,FXSelector sel,void *ptr){
 // copied to the window in one step, so the overlay does not flicker when it
 // moves with the pointer
 long FXChart::onPaint(FXObject*,FXSelector,void* ptr){
+  FXTime p0=FXThread::steadytime();
   if(chartdirty) updateChart();
+  FXTime p1=FXThread::steadytime();
   if(0<width && 0<height){
     if(!backbuffer){
       backbuffer=new FXImage(getApp(),nullptr,IMAGE_OPAQUE,width,height);
@@ -360,14 +368,21 @@ long FXChart::onPaint(FXObject*,FXSelector,void* ptr){
     else if(backbuffer->getWidth()!=width || backbuffer->getHeight()!=height){
       backbuffer->resize(width,height);
       }
+    FXTime p2=FXThread::steadytime();
+    FXTime p3,p4;
     {
       FXDCWindow bdc(backbuffer);
       bdc.drawImage(chart,0,0);
+      p3=FXThread::steadytime();
       drawOverlay(bdc);
+      p4=FXThread::steadytime();
       }
+    FXTime p5=FXThread::steadytime();
     FXDCWindow dc(this,(FXEvent*)ptr);
     getApp()->syncPresent();
     dc.drawImage(backbuffer,0,0);
+    FXTime p6=FXThread::steadytime();
+    FXTRACE(1022,"%s::onPaint %dx%d update=%.3f bbresize=%.3f bbdraw=%.3f overlay=%.3f bbrelease=%.3f present=%.3f ms\n",getClassName(),width,height,(p1-p0)/1e6,(p2-p1)/1e6,(p3-p2)/1e6,(p4-p3)/1e6,(p5-p4)/1e6,(p6-p5)/1e6);
     return 1;
     }
   FXDCWindow dc(this,(FXEvent*)ptr);

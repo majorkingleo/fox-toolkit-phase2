@@ -454,6 +454,10 @@ void FXApp::flush(FXbool){
   }
 
 
+// Set while the user drags or resizes a window (modal loop of DefWindowProc)
+static bool sizemoveloop=false;
+
+
 // Wait for the desktop compositor to present a frame
 void FXApp::syncPresent(){
   typedef HRESULT (WINAPI *DwmFlushProc)();
@@ -464,7 +468,8 @@ void FXApp::syncPresent(){
     HMODULE dwm=LoadLibraryA("dwmapi.dll");
     if(dwm) dwmflush=(DwmFlushProc)GetProcAddress(dwm,"DwmFlush");
     }
-  if(initialized && dwmflush){
+  // Waiting for the compositor costs up to one frame per paint, which makes interactive resizing lag.
+  if(initialized && dwmflush && !sizemoveloop){
     // Several charts painted back to back (e.g. linked cursors) belong to the same frame;
     // waiting for the compositor again would delay each following chart by one frame.
     static LARGE_INTEGER lastflush={};
@@ -510,12 +515,14 @@ FXival CALLBACK FXApp::wndproc(FXID hwnd,FXuint iMsg,FXuval wParam,FXival lParam
     }
   nested=0;
   depth=1;
+  const FXWindow* target=app->findWindowWithId(hwnd);
+  const FXchar* classname=target ? target->getClassName() : "?";
   const FXTime start=FXThread::steadytime();
   const FXival result=app->dispatchEvent(hwnd,iMsg,wParam,lParam);
   const FXTime elapsed=FXThread::steadytime()-start;
   depth=0;
   if(elapsed>=1000000 || iMsg==WM_SIZE || iMsg==WM_MOVE || iMsg==WM_PAINT || iMsg==WM_ENTERSIZEMOVE || iMsg==WM_EXITSIZEMOVE){
-    FXTRACE(TOPIC_TIMING,"wndproc msg=0x%04x hwnd=%p wParam=%lx lParam=%lx nested=%lu took %.3f ms\n",iMsg,(void*)hwnd,(unsigned long)wParam,(unsigned long)lParam,nested,(double)elapsed/1000000.0);
+    FXTRACE(TOPIC_TIMING,"wndproc msg=0x%04x hwnd=%p wParam=%lx lParam=%lx nested=%lu took %.3f ms class=%s\n",iMsg,(void*)hwnd,(unsigned long)wParam,(unsigned long)lParam,nested,(double)elapsed/1000000.0,classname);
     }
   return result;
 #else
@@ -1558,9 +1565,13 @@ Alt key seems to repeat.
       //if(window->handle(this,FXSEL(event.type,0),(void *)lParam)) refresh();
       return 0;
 
-    case WM_TIMER:              // added by msh 2/DEC/99
     case WM_ENTERSIZEMOVE:
+      sizemoveloop=true;
+      return DefWindowProc((HWND)hwnd,iMsg,wParam,lParam);
     case WM_EXITSIZEMOVE:
+      sizemoveloop=false;
+      return DefWindowProc((HWND)hwnd,iMsg,wParam,lParam);
+    case WM_TIMER:              // added by msh 2/DEC/99
     case WM_ENTERMENULOOP:
     case WM_MENUCHAR:
     case WM_MENUSELECT:
