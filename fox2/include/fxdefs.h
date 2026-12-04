@@ -639,6 +639,8 @@ enum {
 * followed by a comma-separeted list of topic ranges.  For example,
 * parameter "-tracetopics 1000:1023,0:3" selects topics 1000 through
 * 1023, and topics 0 through 3.
+* Each printed trace line is prefixed with the local time as
+* "HH:MM:SS.mmm" (milliseconds).
 */
 #ifndef NDEBUG
 #define FXTRACE(topic, ...) FX::fxtrace(topic, __VA_ARGS__)

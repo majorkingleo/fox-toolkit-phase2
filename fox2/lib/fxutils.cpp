@@ -30,6 +30,9 @@
 #include "FXStream.h"
 #include "FXString.h"
 #include "FXElement.h"
+#include "FXAutoThreadStorageKey.h"
+#include "FXThread.h"
+#include "FXSystem.h"
 
 /*
   Notes:
@@ -176,7 +179,10 @@ void fxtrace(FXuint level,const FXchar* format,...){
     va_start(arguments,format);
     message.vformat(format,arguments);
     va_end(arguments);
-    fxmessage("%s",message.text());
+    // Every trace line starts with the local time, so intervals between
+    // events (resize, layout, paint...) can be read from the log
+    FXString stamp=FXSystem::localTime(FXThread::time(),"%H:%M:%S.%fm");
+    fxmessage("%s %s",stamp.text(),message.text());
     }
   }
 
