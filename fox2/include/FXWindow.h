@@ -758,7 +758,11 @@ public:
   /// Return true if this window is able to receive drops
   FXbool isDropEnabled() const;
 
-  /// Enable this window to receive drops
+  /**
+  * Enable this window to receive drops.  A drag over a child that is not a
+  * drop target itself is offered to the nearest enabled ancestor, so enabling
+  * a container covers the plain labels and frames inside it.
+  */
   virtual void dropEnable();
 
   /// Disable this window from receiving drops

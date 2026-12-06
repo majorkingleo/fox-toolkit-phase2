@@ -1878,6 +1878,20 @@ void FXWindow::dropDisable(){
   }
 
 
+// The window that takes a drop: this one when it accepts drops, otherwise the
+// nearest drop-enabled ancestor inside the same shell.  A plain label or image
+// inside a window that called dropEnable() thus receives the drag as well.
+FXWindow* fxdropTargetAt(FXWindow* window){
+  FXWindow* shell=window?window->getShell():nullptr;
+  while(window){
+    if(window->isDropEnabled()) return window;
+    if(window==shell) break;
+    window=window->getParent();
+    }
+  return nullptr;
+  }
+
+
 // Get dropped data; called in response to DND enter or DND drop
 FXbool FXWindow::getDNDData(FXDNDOrigin origin,FXDragType targettype,FXuchar*& ptr,FXuint& size) const {
   if(xid==0){ fxerror("%s::getDNDData: window has not yet been created.\n",getClassName()); }

@@ -264,6 +264,7 @@ struct FXWaylandApp {
   FXuint                   dragaction;      // Action the target picked
   FXuint                   dragserial;      // Serial of the drag enter
   FXbool                   dragfinished;    // The drag is over
+  FXbool                   dragdropped;     // The drop is queued, the offer is still needed
   wl_surface*              dragsurface;     // Surface the drag is over
   FXString*         typenames;          // Mime name of every drag type
   FXuint            numtypes;           // Number of registered drag types

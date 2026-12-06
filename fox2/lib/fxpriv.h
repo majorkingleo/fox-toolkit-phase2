@@ -23,12 +23,18 @@
 
 namespace FX {
 
+class FXWindow;
+
 // DND protocol version
 #define XDND_PROTOCOL_VERSION   5
 
 // Color scheme preferred by the desktop, from the platform specific source;
 // name receives a static description of the setting that decided the answer
 extern FXint fxdesktopcolorscheme(const FXchar*& name);
+
+// The window that takes a drop: this one when it accepts drops, otherwise its
+// nearest drop-enabled ancestor inside the same shell, or null when none does
+extern FXWindow* fxdropTargetAt(FXWindow* window);
 
 
 #if defined(WIN32)  /////////////// Windows /////////////////////////////////////

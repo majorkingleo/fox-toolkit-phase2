@@ -1062,9 +1062,13 @@ FXbool FXApp::dispatchEvent(FXRawEvent& ev){
           fxwaylandFinishDrop(app,ansAction);
           dropWindow=nullptr;
           }
+        else{
+          // No widget took the drag; still drop the offer of the peer.
+          fxwaylandFinishDrop(app,DRAG_REJECT);
+          }
         return true;
         }
-      window=widgetAt(this,app,ev.id,ev.x,ev.y);
+      window=fxdropTargetAt(widgetAt(this,app,ev.id,ev.x,ev.y));
       fresh=false;
       if(window!=dropWindow){
         if(dropWindow){
@@ -1072,7 +1076,7 @@ FXbool FXApp::dispatchEvent(FXRawEvent& ev){
           if(dropWindow->handle(this,FXSEL(SEL_DND_LEAVE,0),&event)) refresh();
           }
         dropWindow=nullptr;
-        if(window && window->isDropEnabled()){
+        if(window){
           dropWindow=window;
           fresh=true;
           }
@@ -1644,6 +1648,7 @@ FXbool fxwaylandOfferData(FXWaylandApp* app,FXDragType type,FXuchar*& data,FXuin
   switch(origin){
     case FXXWL_FROM_CLIPBOARD: owner=foxapp->getClipboardWindow(); break;
     case FXXWL_FROM_SELECTION: owner=foxapp->getSelectionWindow(); break;
+    case FXXWL_FROM_DRAGNDROP: owner=foxapp->getDragWindow(); break;
     default: break;
     }
   if(!owner) return false;

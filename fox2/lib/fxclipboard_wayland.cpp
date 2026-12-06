@@ -347,6 +347,8 @@ static void clearDragTypes(FXWaylandApp* app){
 
 
 static void clearDrag(FXWaylandApp* app){
+  if(app->dragoffer) fxwaylandTrace("clear drag, offer %p\n",(void*)app->dragoffer);
+  app->dragdropped=false;
   clearDragTypes(app);
   if(app->dragoffer && app->dragoffer!=app->doffer && app->dragoffer!=app->pendingoffer){
     wl_data_offer_destroy(app->dragoffer);
@@ -388,6 +390,7 @@ static void deviceEnter(void* data,wl_data_device*,uint32_t serial,wl_surface* s
   app->dragsurface=surface;
   app->dragserial=serial;
   app->dragfinished=false;
+  app->dragdropped=false;
   app->dragaction=FXXWL_DRAG_REJECT;
   fxwaylandTrace("drag entered a window at %d,%d\n",wl_fixed_to_int(sx),wl_fixed_to_int(sy));
   postDrag(app,FXXWL_DNDENTER,surface,
@@ -413,6 +416,13 @@ static void deviceMotion(void* data,wl_data_device*,uint32_t time,wl_fixed_t sx,
 static void deviceLeave(void* data,wl_data_device*){
   FXWaylandApp* app=fxwayland(data);
   if(!app) return;
+  fxwaylandTrace("drag left the surface, offer %p\n",(void*)app->dragoffer);
+
+  // The compositor follows a drop with a leave; the drop itself is queued and
+  // still has to read the data through the offer, so the offer lives until the
+  // drop has been handled.  finishDrop() clears it then.
+  if(app->dragdropped) return;
+
   if(app->dragoffer){
     postDrag(app,FXXWL_DNDLEAVE,app->dragsurface,0,0,app->dragaction);
     clearDrag(app);
@@ -425,6 +435,7 @@ static void deviceDrop(void* data,wl_data_device*){
   FXWaylandApp* app=fxwayland(data);
   if(!app || !app->dragoffer) return;
   fxwaylandTrace("drag dropped, action %u\n",app->dragaction);
+  app->dragdropped=true;
   postDrag(app,FXXWL_DNDDROP,app->dragsurface,0,0,app->dragaction);
   }
 
@@ -924,8 +935,8 @@ void fxwaylandDragData(FXWaylandApp* app,FXDragType type,FXuchar*& data,FXuint& 
   FXString mime;
   data=nullptr;
   size=0;
-  if(!app || !app->dragoffer) return;
-  if((mime=mimeOfDragType(app,type)).empty()) return;
+  if(!app || !app->dragoffer){ fxwaylandTrace("drag data: no offer\n"); return; }
+  if((mime=mimeOfDragType(app,type)).empty()){ fxwaylandTrace("drag data: type %u is not offered\n",(unsigned int)type); return; }
   if(pipe(filedes)<0) return;
   wl_data_offer_receive(app->dragoffer,mime.text(),filedes[1]);
   ::close(filedes[1]);

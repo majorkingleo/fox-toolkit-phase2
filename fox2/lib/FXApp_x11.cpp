@@ -1794,7 +1794,7 @@ FXbool FXApp::dispatchEvent(FXRawEvent& ev){
               if(dropWindow->handle(this,FXSEL(SEL_DND_LEAVE,0),&event)) refresh();
               }
             dropWindow=nullptr;
-            if(window && window->isDropEnabled()){
+            if((window=fxdropTargetAt(window))!=nullptr){
               dropWindow=window;
               event.type=SEL_DND_ENTER;
               if(dropWindow->handle(this,FXSEL(SEL_DND_ENTER,0),&event)) refresh();

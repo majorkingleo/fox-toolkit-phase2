@@ -1641,11 +1641,12 @@ Alt key seems to repeat.
           POINT point;
           if(dragquerypoint(drop,&point)){
             ClientToScreen((HWND)hwnd,&point);
-            win=findWindowAt(point.x,point.y);
-            for(ancestor=win; ancestor && ancestor!=window; ancestor=ancestor->getParent()){
-              }
-            FXTRACE(TOPIC_DND,"shell drop at %d,%d resolves to %s (%p), enabled=%d, inside shell=%d\n",point.x,point.y,win?win->getClassName():"none",(void*)win,win?win->isDropEnabled():0,win && ancestor==window);
-            if(win && ancestor==window && win->isDropEnabled()){
+            win=fxdropTargetAt(findWindowAt(point.x,point.y));
+            // The drop belongs to the shell that received WM_DROPFILES; the
+            // child under the pointer may have handed it to an ancestor.
+            if(win && win->getShell()!=window) win=nullptr;
+            FXTRACE(TOPIC_DND,"shell drop at %d,%d resolves to %s (%p), enabled=%d\n",point.x,point.y,win?win->getClassName():"none",(void*)win,win?win->isDropEnabled():0);
+            if(win){
               freeElms(ddeData);
               ddeData=nullptr;
               ddeSize=0;
@@ -1767,7 +1768,7 @@ Alt key seems to repeat.
       event.time=GetMessageTime();
       event.root_x=(int)((short)LOWORD(wParam));
       event.root_y=(int)((short)HIWORD(wParam));
-      win=findWindowAt(event.root_x,event.root_y);
+      win=fxdropTargetAt(findWindowAt(event.root_x,event.root_y));
       ddeAction=(FXDragAction)(iMsg-WM_DND_POSITION_REJECT);    // Action encoded in message
       FXTRACE(TOPIC_EVENT,"DNDPosition from remote window %d action %d\n",lParam,ddeAction);
       ansAction=DRAG_REJECT;
@@ -1781,7 +1782,7 @@ Alt key seems to repeat.
           if(dropWindow->handle(this,FXSEL(SEL_DND_LEAVE,0),&event)) refresh();
           }
         dropWindow=nullptr;
-        if(win && win->isDropEnabled()){
+        if(win){
           dropWindow=win;
           event.type=SEL_DND_ENTER;
           if(dropWindow->handle(this,FXSEL(SEL_DND_ENTER,0),&event)) refresh();
