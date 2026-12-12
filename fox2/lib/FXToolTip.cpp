@@ -181,7 +181,11 @@ void FXToolTip::detach(){
 void FXToolTip::show(){
   FXShell::show();
   // Shape after the shell is shown: on Wayland the surface of a popup comes
-  // into being there, and shaping a window without a surface is a no-op
+  // into being there, and every show creates a new one, so the remembered
+  // radius and size must not skip the call and leave the corners uncut
+  shapeRadius=0;
+  shapeWidth=0;
+  shapeHeight=0;
   shapeTip();
   raise();
   }
@@ -237,7 +241,10 @@ long FXToolTip::onPaint(FXObject*,FXSelector,void* ptr){
   FXint y=margin;
   FXint w=width-(margin<<1);
   FXint h=height-(margin<<1);
-  dc.setForeground(backColor);
+  // Seed the surface with the border color where the corner is rounded: the
+  // style blends the outline with what it finds, and the corner cut has to
+  // keep the border color on the pixels it only partly covers
+  dc.setForeground(0<radius?theme->color(ROLE_BORDER):backColor);
   dc.fillRectangle(ev->rect.x,ev->rect.y,ev->rect.w,ev->rect.h);
   dc.setFont(font);
   if(0<radius){

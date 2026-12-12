@@ -530,10 +530,13 @@ long FXPopup::onPaint(FXObject*,FXSelector,void* ptr){
     FXint borderWidth=FXMAX(theme->metric(METRIC_BORDER_WIDTH,getDisplayScale()),1);
     shapePopup();
     style->drawShadow(dc,x,y,w,h,radius);
-    // The face fills the whole surface first: the style blends the rounded edge
-    // with what it finds, so it must not find the empty corner of a fresh
-    // frame, and the mask then cuts the outline away again
-    dc.setForeground(theme->color(ROLE_SURFACE));
+    // Fill the whole surface with the border color first: the style blends the
+    // rounded edge with what it finds, and the outline has to stay the border
+    // color where a corner pixel is only partly covered.  Seeding it with the
+    // face made every boundary pixel a mix of border and face, and the corner
+    // cut then faded that mixed color towards the backdrop, which left a light
+    // fringe around the corners
+    dc.setForeground(theme->color(ROLE_BORDER));
     dc.fillRectangle(x,y,w,h);
     style->drawRoundedRectangle(dc,x,y,w,h,radius,theme->color(ROLE_SURFACE),theme->color(ROLE_BORDER),borderWidth);
     return 1;
@@ -750,7 +753,11 @@ void FXPopup::show(){
   if(!(flags&FLAG_SHOWN)){
     FXShell::show();
     // Shape after the shell is shown: on Wayland the surface of a popup comes
-    // into being there, and shaping a window without a surface is a no-op
+    // into being there, and every show creates a new one, so the remembered
+    // radius and size must not skip the call and leave the corners uncut
+    shapeRadius=0;
+    shapeWidth=0;
+    shapeHeight=0;
     shapePopup();
     prevActive=getApp()->popupWindow;
     if(prevActive) prevActive->nextActive=this;

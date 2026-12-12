@@ -27,6 +27,7 @@
 #include "FXPoint.h"
 #include "FXRectangle.h"
 #include "FXString.h"
+#include "fxshadow.h"
 #include "fxwinmap.h"
 #include "fxwaylandpriv.h"
 
@@ -791,13 +792,28 @@ static FXuint cornerCoverage(FXint px,FXint py,FXint cx,FXint cy,FXint radius){
 // instead of its own background.  Every window of the tree paints into one
 // store per shell, so this runs on the finished frame: a menu item that fills
 // its whole row cannot paint over the corner.
+// A surface that carries the margin of its drop shadow holds the ring in the
+// same store: the corner square then reaches into the shadow, so those pixels
+// are rebuilt as surface coverage over the shadow instead of being cut away.
+// The margin is the inset of the rounded rectangle, which only a popup has.
+static FXint shadowMargin(const FXWaylandSurface* s,const FXRectangle& area){
+  FXint left=area.x;
+  FXint top=area.y;
+  FXint right=s->storew-(area.x+area.w);
+  FXint bottom=s->storeh-(area.y+area.h);
+  if(0<left && left==top && left==right && left==bottom) return left;
+  return 0;
+  }
+
+
 // Cut the corners of one rounded rectangle out of the store
 static void maskRectangle(FXWaylandSurface* s,const FXRectangle& area,FXint radius){
   FXint r=FXMIN(radius,FXMIN(area.w,area.h)/2);
+  FXint margin=shadowMargin(s,area);
   FXint cx[4],cy[4],ox[4],oy[4];
   FXColor* p;
   FXColor c;
-  FXuint cov,red,green,blue;
+  FXuint cov,alpha,shadow,calpha,red,green,blue;
   FXint i,px,py;
   if(r<=0 || area.w<=0 || area.h<=0) return;
   cx[0]=cx[2]=area.x+r;
@@ -814,11 +830,34 @@ static void maskRectangle(FXWaylandSurface* s,const FXRectangle& area,FXint radi
       for(px=0; px<r; px++,p++){
         cov=cornerCoverage(ox[i]+px,oy[i]+py,cx[i],cy[i],r);
         if(cov>=255) continue;
+        shadow=0;
+        if(0<margin){
+          shadow=fxShadowAlpha(fxRoundRectDistance(ox[i]+px+0.5,oy[i]+py+0.5,area.x,area.y,area.w,area.h,r),margin);
+          }
         c=*p;
-        red=(FXREDVAL(c)*cov+127)/255;
-        green=(FXGREENVAL(c)*cov+127)/255;
-        blue=(FXBLUEVAL(c)*cov+127)/255;
-        *p=(cov<<24)|(red<<16)|(green<<8)|blue;
+        calpha=(FXuint)c>>24;
+        red=FXREDVAL(c);
+        green=FXGREENVAL(c);
+        blue=FXBLUEVAL(c);
+
+        // Nothing was painted in this pixel; only the shadow survives
+        if(calpha==0){
+          *p=shadow<<24;
+          continue;
+          }
+
+        // The store is premultiplied, so the coverage below starts from the
+        // color the widget painted, not from the faded product of two passes
+        if(calpha<255){
+          red=FXMIN(255u,(red*255+calpha/2)/calpha);
+          green=FXMIN(255u,(green*255+calpha/2)/calpha);
+          blue=FXMIN(255u,(blue*255+calpha/2)/calpha);
+          }
+        alpha=cov+shadow*(255-cov)/255;
+        red=(red*cov+127)/255;
+        green=(green*cov+127)/255;
+        blue=(blue*cov+127)/255;
+        *p=(alpha<<24)|(red<<16)|(green<<8)|blue;
         }
       }
     }

@@ -1804,6 +1804,41 @@ a focused linked test verifies both preset colors/metrics and that the
 application allowlist validates and falls back when its requested default is
 not allowed.
 
+**Progress: rounded chrome no longer loses the right and bottom edge
+(2026-12-12).** `FXStyle::drawRoundedRectangle()` and the rounded button path
+passed `w-1` and `h-1` to `drawRoundRect()`, so the shape covered
+`[x,x+w-1) x [y,y+h-1)`: the right and bottom edge of a popup lost its hairline
+and kept a one pixel strip of the plain face, and the corner arcs sat one pixel
+inside the shape the window was cut to, which broke the bottom right corner on
+X11 and put a second line along the two edges on Wayland. The one pixel shrink
+came from a Windows button-spacing workaround; the shape now covers the whole
+rectangle, so the border, the rounded corners and the window shape agree.
+
+The Wayland corner pass also rebuilt the corner gap of a popup as plain surface:
+after `FXPopup::onPaint()` filled the surface, the mask cut the corner away, so
+the shadow that the drop shadow ring had written there was lost and the corner
+showed a light notch. `maskRectangle()` now derives the shadow margin from the
+uniform inset of the rounded rectangle (which is how a popup carries its ring),
+and rebuilds each corner pixel as surface coverage over that shadow; the ring
+falloff moved into `fxShadowAlpha()`/`fxRoundRectDistance()` in `fxshadow.h` so
+the corner and the ring are computed from one definition. The corner shadows
+now wrap around a popup on Wayland, and the popup, menu and nested menu gates
+pass.
+
+**Progress: popup corners survive a reopen and keep the border color
+(2026-12-12).** Two more defects showed up once the corners were cut correctly.
+First, every show of a popup or tool tip creates a new Wayland surface, which
+starts without a corner mask, but `shapePopup()`/`shapeTip()` skipped the
+`setCornerRadius()` call because the remembered radius and size had not changed:
+the second opening of a menu came up with uncut, square corners. Both `show()`
+overrides now forget the remembered shape before shaping, so the new surface gets
+its mask. Second, the surface was seeded with the face color before the rounded
+chrome was drawn, so a partly covered corner pixel held a mix of border and face
+and the corner cut faded that mix towards the backdrop: a light fringe around
+every corner. The seed is now the border color, so the pixels the cut touches
+hold the outline color and the coverage produces the edge it should, on X11 and
+Win32 as well as on Wayland.
+
 ## Validation
 
 - Pixel comparison of the classic theme against the Phase 3 build

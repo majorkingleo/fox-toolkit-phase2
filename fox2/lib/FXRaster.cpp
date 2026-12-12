@@ -36,6 +36,7 @@
 #include "fxglyphs.h"
 #include "fxstipples.h"
 #include "fxraster.h"
+#include "fxshadow.h"
 
 /*
   Notes:
@@ -1815,7 +1816,7 @@ void FXRaster::clearClipMask(){
 
 
 // Distance from a point to a rounded rectangle, negative inside it
-static FXdouble roundRectDistance(FXdouble px,FXdouble py,FXint x,FXint y,FXint w,FXint h,FXint r){
+FXdouble fxRoundRectDistance(FXdouble px,FXdouble py,FXint x,FXint y,FXint w,FXint h,FXint r){
   FXdouble cx=x+w*0.5;
   FXdouble cy=y+h*0.5;
   FXdouble dx=FXABS(px-cx)-(w*0.5-r);
@@ -1823,6 +1824,15 @@ static FXdouble roundRectDistance(FXdouble px,FXdouble py,FXint x,FXint y,FXint 
   if(dx<0.0) dx=0.0;
   if(dy<0.0) dy=0.0;
   return sqrt(dx*dx+dy*dy)-r;
+  }
+
+
+// Alpha of the drop shadow at a point the given distance outside the surface;
+// the same falloff the ring is filled with, so a corner rebuilt from it lines up
+FXuint fxShadowAlpha(FXdouble distance,FXint margin){
+  if(distance<=0.0 || margin<=0 || (FXdouble)margin<=distance) return 0;
+  distance=1.0-distance/(FXdouble)margin;
+  return (FXuint)(distance*distance*96.0+0.5);
   }
 
 
@@ -1836,13 +1846,7 @@ void fxShadowRing(FXRaster& raster,FXint x,FXint y,FXint w,FXint h,FXint radius,
   r=(radius>0)?FXMIN(radius,FXMIN(w,h)/2):0;
   for(py=y-margin; py<y+h+margin; py++){
     for(px=x-margin; px<x+w+margin; px++){
-      FXdouble d=roundRectDistance(px+0.5,py+0.5,x,y,w,h,r);
-      FXuint a=0;
-      if(d<=0.0) continue;
-      if(d<(FXdouble)margin){
-        d=1.0-d/(FXdouble)margin;
-        a=(FXuint)(d*d*96.0+0.5);
-        }
+      FXuint a=fxShadowAlpha(fxRoundRectDistance(px+0.5,py+0.5,x,y,w,h,r),margin);
       raster.plotAlpha(px,py,FXRGB(0,0,0),FXMAX(a,minalpha));
       }
     }
