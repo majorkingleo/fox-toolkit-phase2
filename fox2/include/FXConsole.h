@@ -301,6 +301,9 @@ public:
   /// Return the number of matches in the retained buffer
   FXint getFindCount() const { return (FXint)findmatches.size(); }
 
+  /// Return index of the match last navigated to, or -1
+  FXint getFindIndex() const { return findindex; }
+
   /// Select and scroll to the next/previous search match
   FXbool findNext();
   FXbool findPrev();

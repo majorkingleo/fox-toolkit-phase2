@@ -858,6 +858,7 @@ long FXConsole::onMotion(FXObject*,FXSelector,void* ptr){
 // Keyboard shortcuts for selection and copy
 long FXConsole::onKeyPress(FXObject*,FXSelector,void* ptr){
   FXEvent* event=(FXEvent*)ptr;
+  if(target && target->tryHandle(this,FXSEL(SEL_KEYPRESS,message),ptr)) return 1;
   if((event->state&CONTROLMASK) && event->code==KEY_a){
     selectAll();
     return 1;
@@ -923,8 +924,14 @@ FXuint FXConsole::styleOf(FXint line,FXint p) const {
   // Selected part of text
   if(isSelected(line,p)) s|=STYLE_SELECTED;
 
-  // Search matches
-  if(isFindHighlighted(line,p)) s|=STYLE_HILITE;
+  // Search matches; the one navigated to is drawn like a selection
+  if(isFindHighlighted(line,p)){
+    s|=STYLE_HILITE;
+    if(0<=findindex && findindex<(FXint)findmatches.size() && line<(FXint)findlineoffsets.size()){
+      FXint pos=findlineoffsets[line]+p;
+      if(findmatches[findindex].startpos<=pos && pos<findmatches[findindex].endpos) s|=STYLE_SELECTED;
+      }
+    }
 
   // Current active line
 //  if((row==cursorrow)&&(options&TEXT_SHOWACTIVE)) s|=STYLE_ACTIVE;
