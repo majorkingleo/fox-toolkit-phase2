@@ -1060,6 +1060,11 @@ void FXConsole::drawContents(FXDCWindow& dc,FXint x,FXint y,FXint w,FXint h) con
 long FXConsole::onPaint(FXObject*,FXSelector,void* ptr){
   FXEvent* event=(FXEvent*)ptr;
 
+  // Rows still describe the text before the latest appends; once the history is full
+  // each append drops the oldest line, so painting them would show every line one
+  // row off for a frame. Bring them up to date first.
+  if(flags&FLAG_DIRTY) layout();
+
   // Viewport
   FXint vw=getVisibleWidth();
   FXint vh=getVisibleHeight();
