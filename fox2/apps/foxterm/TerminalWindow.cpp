@@ -1152,7 +1152,7 @@ long TerminalWindow::onTheme(FXObject*,FXSelector sel,void*){
 
 // About
 long TerminalWindow::onCmdAbout(FXObject*,FXSelector,void*){
-  FXMessageBox::information(this,MBOX_OK,"About FoxTerm","FoxTerm\nA FOX terminal widget application.\nCopyright (C) 2026 Jeroen van der Zijp");
+  FXMessageBox::information(this,MBOX_OK,"About FoxTerm","FoxTerm\nA FOX terminal widget application.\nCopyright (C) 2026 Martin Oberzalek");
   return 1;
   }
 

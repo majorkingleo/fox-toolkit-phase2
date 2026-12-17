@@ -354,9 +354,9 @@ from PIL import Image
 image = Image.open(sys.argv[1]).convert("RGB")
 px = image.load()
 # The empty grid puts the cursor in the first cell: 6 px padding, 27 rows of
-# strip and hairline, 8x18 cells
+# strip and hairline, 8x15 cells
 solid = 0
-for y in range(33, 51):
+for y in range(33, 48):
     for x in range(6, 14):
         r,g,b = px[x, y]
         if r > 200 and g > 200 and b > 200:
@@ -364,10 +364,10 @@ for y in range(33, 51):
 print(solid)
 EOF
 )
-  if [ "${cursor:-0}" -gt 130 ]; then
-    echo "    the cursor cell is a filled block ($cursor of 144 pixels)"
+  if [ "${cursor:-0}" -gt 110 ]; then
+    echo "    the cursor cell is a filled block ($cursor of 120 pixels)"
   else
-    note "the cursor is not drawn in the focused grid ($cursor of 144 pixels are light)"
+    note "the cursor is not drawn in the focused grid ($cursor of 120 pixels are light)"
     fi
 else
   note "no frame for the cursor check"

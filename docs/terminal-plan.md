@@ -2302,7 +2302,7 @@ Cause: `cellw` comes from `getTextWidth("M")` of whatever face `FONT_MONO`
 resolves to. If that face is proportional, or hinting rounds `M` wider than the
 advance, every cell is too wide. Work:
 - Verify that `FONT_MONO` resolves to a fixed-pitch face (`FXFont` pitch flag);
-  if not, search the fallback list (`Cascadia Mono`, `Consolas`, `DejaVu Sans
+  if not, search the fallback list (`Cascadia Mono`, `Consolas`, `Hack`, `DejaVu Sans
   Mono`, `Liberation Mono`, `Noto Sans Mono`) and use the first fixed-pitch hit.
 - Take `cellw` as the maximum advance over `0`..`9` and `M` and `W`, and take
   `cellh` as `ascent+descent` without extra leading; no rounding up of both.
@@ -2319,9 +2319,11 @@ that is `Noto Sans` with `i=3, M=11, W=12, 0=7`, while the terminal sized a cell
 from `M`: 11 px cells for an 8 px grid, which is the letter spacing of V1.
 
 - `FXApp::roleFontDesc()` resolves the fixed pitch role when the theme leaves it
-  open: `Cascadia Mono`, `Consolas`, `DejaVu Sans Mono`, `Liberation Mono`,
-  `Noto Sans Mono`, `monospace` are tried in order, and a candidate is only
-  accepted when `FXFont::isFontMono()` reports fixed pitch. The result is cached
+  open: `Cascadia Mono`, `Consolas`, `Hack`, `DejaVu Sans Mono`, `Liberation Mono`,
+  `Noto Sans Mono`, `monospace` are tried in order; a candidate is accepted only
+  when `FXFont::isFontMono()` reports fixed pitch and the resolved family really
+  matches the requested name (so a fontconfig/GDI substitute does not hide a
+  later face), except the generic `monospace` fallback.  The result is cached
   and re-resolved by `releaseRoleFonts()` on a theme change. `FXText`,
   `FXConsole` and `FXTerminal` all asked for the mono role and all silently got
   the proportional face; they now get `Noto Sans Mono` with an 8 px advance on
@@ -2329,7 +2331,10 @@ from `M`: 11 px cells for an 8 px grid, which is the letter spacing of V1.
 - `FXTerminal` metrics: `cellw` is the widest advance of `0`..`9`, `M` and `W`
   (equal for a fixed pitch face), `cellh` is `ascent+descent` with no leading,
   metrics are taken again in `create()` once the font is realized, and
-  `fixedpitch` records whether ten glyphs really advance ten cells.
+  `fixedpitch` records whether ten glyphs really advance ten cells. The default
+  fixed pitch face is now `Hack` on POSIX when installed (the Konsole face) and
+  `Cascadia Mono`/`Consolas` on Windows; a substituted family no longer hides
+  the next candidate.
 - `FXTerminal::onPaint()` draws a run of cells that share foreground,
   background and attributes with one `drawText()`, plus one underline,
   overline or strike line per run. Runs are only joined for a fixed pitch face
@@ -2915,7 +2920,7 @@ Four defects, found by tracing every `screen.resize()` of `ls -al /etc` and the
 
 Gate: `scripts/gate-wayland-foxterm-scroll.sh` got phase 6. The child prints
 120 rows, then a red, a blue and a yellow line one second apart; the three lines
-must be one cell height apart (18 px) and the yellow one must sit at the bottom
+must be one cell height apart (15 px with the default Hack face) and the yellow one must sit at the bottom
 of the grid. It fails on the old build (all three lines at y 40) and passes now.
 The frame comparison of phases 4 and 5 leaves out the scroll bar column, whose
 thumb moves by a pixel when a row is added: phase 4 now measures 0 differing
@@ -3032,7 +3037,7 @@ Measured with a temporary print at paint time: before the fix `hasFocus=0`
 
 Gate: `scripts/gate-wayland-foxterm-chrome.sh` got phase 3. `grep` on a frame can
 not tell a cursor from text, so the child prints nothing at all and the first
-8x18 cell must be filled: 144 of 144 light pixels, which the old build reports as
+8x15 cell must be filled: 120 of 120 light pixels, which the old build reports as
 0.  The phase has to give the window the keyboard first (`swaymsg focus` plus a
 modifier press through `wtype`), because a headless sway has no keyboard until a
 client like `wtype` provides one, and the cursor is only drawn for a focused

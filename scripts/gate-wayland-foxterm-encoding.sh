@@ -44,12 +44,12 @@ CLIP=scripts/wlclip.c
 DC_XML=scripts/protocols/wlr-data-control-unstable-v1.xml
 
 # Geometry of the tiled window on the headless output: 26 rows of tab strip,
-# one hairline, then the grid with 6 px padding and an 8x18 cell.
+# one hairline, then the grid with 6 px padding and an 8x15 cell.
 GRID=300,120             # a cell in the upper half of the grid
 CASCADE=320,273          # the Encoding cascade of the menu posted at GRID
 ROW0=33                  # top of the first grid row
 CELLW=8
-CELLH=18
+CELLH=15
 COL0=6
 BYTECOL=3                # the byte sits at column 3 of "AAA<0xE4>BBB"
 

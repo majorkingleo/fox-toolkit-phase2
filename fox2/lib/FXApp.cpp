@@ -1579,7 +1579,7 @@ void FXApp::destroyFontSets(){
 
 // Face names tried, in order, when the theme leaves the fixed pitch role open
 static const FXchar* const monofaces[]={
-  "Cascadia Mono","Consolas","DejaVu Sans Mono","Liberation Mono","Noto Sans Mono","monospace"
+  "Cascadia Mono","Consolas","Hack","DejaVu Sans Mono","Liberation Mono","Noto Sans Mono","monospace"
   };
 
 
@@ -1588,7 +1588,10 @@ static const FXchar* const monofaces[]={
 // rejected and the next one is tried
 static void resolveMonoDesc(FXApp* app,const FXFontDesc& base,FXFontDesc& desc){
   FXFont *font;
+  FXFontDesc actual;
+  FXString matched;
   FXbool mono;
+  FXbool wanted;
   FXint i;
   desc=base;
   for(i=0; i<(FXint)ARRAYNUMBER(monofaces); i++){
@@ -1596,9 +1599,15 @@ static void resolveMonoDesc(FXApp* app,const FXFontDesc& base,FXFontDesc& desc){
     font=new FXFont(app,desc);
     font->create();
     mono=font->isFontMono();
+    actual=font->getActualFontDesc();
+    matched=FXString(actual.face).before('[').trimEnd();
+    // Fontconfig and GDI substitute a generic mono face for a missing family;
+    // accept the candidate only when it really resolved to that family, except
+    // for the generic "monospace" fallback at the end of the list
+    wanted=(FXString::comparecase(matched.text(),monofaces[i])==0) || (strcmp(monofaces[i],"monospace")==0);
     font->destroy();
     delete font;
-    if(mono) return;
+    if(mono && wanted) return;
     }
   desc.face[0]=0;
   }
