@@ -51,6 +51,7 @@
 #include "fxterminalcharset.h"
 #include "fxterminalparser.h"
 #include "fxpty.h"
+#include "fxplatform.h"
 
 #include <vector>
 
@@ -119,7 +120,10 @@ struct FXTerminalPrivate {
   FXColor               cursorcolor;
   FXColor               selbackcolor;
   FXColor               seltextcolor;
-  FXTerminalPrivate():parser(screen,&charset),font(nullptr),notify(nullptr),notifyselector(0),cellw(1),cellh(1),ascent(1),padding(-1),marginleft(0),marginright(0),margintop(0),marginbottom(0),contentwidth(1),contentheight(1),selstartrow(-1),selstartcol(-1),selendrow(-1),selendcol(-1),anchorrow(-1),anchorcol(-1),mousemode(0),mousereport(false),rightreport(false),follow(true),blinkon(true),fixedpitch(false),readwatch(false),writewatch(false),exitnotified(false),kind(TERMINAL_XTERM),findflags(0),findindex(-1),lastbell(0),defaultfg(FXRGB(204,204,204)),defaultbg(FXRGB(12,12,12)),cursorcolor(FXRGB(255,255,255)),selbackcolor(FXRGB(38,79,120)),seltextcolor(FXRGB(255,255,255)){ }
+  FXint                 requestedtransparency;
+  FXint                 transparency;
+  FXint                 backgroundopacity;
+  FXTerminalPrivate():parser(screen,&charset),font(nullptr),notify(nullptr),notifyselector(0),cellw(1),cellh(1),ascent(1),padding(-1),marginleft(0),marginright(0),margintop(0),marginbottom(0),contentwidth(1),contentheight(1),selstartrow(-1),selstartcol(-1),selendrow(-1),selendcol(-1),anchorrow(-1),anchorcol(-1),mousemode(0),mousereport(false),rightreport(false),follow(true),blinkon(true),fixedpitch(false),readwatch(false),writewatch(false),exitnotified(false),kind(TERMINAL_XTERM),findflags(0),findindex(-1),lastbell(0),defaultfg(FXRGB(204,204,204)),defaultbg(FXRGB(12,12,12)),cursorcolor(FXRGB(255,255,255)),selbackcolor(FXRGB(38,79,120)),seltextcolor(FXRGB(255,255,255)),requestedtransparency(TRANSPARENCY_OFF),transparency(TRANSPARENCY_OFF),backgroundopacity(100){ }
   };
 
 
@@ -438,6 +442,44 @@ static FXint defaultPadding(FXApp* app){
   }
 
 
+// Supported transparency modes of the platform under this view
+static FXuint supportedTransparencyModes(FXTerminal *term){
+  FXuint mask=1u<<TRANSPARENCY_OFF;
+  FXWindow *shell=term->getShell();
+  if(shell && shell->isOpacitySupported()) mask|=1u<<TRANSPARENCY_WINDOW;
+  if(fxplatformSupportsBackgroundAlpha()) mask|=1u<<TRANSPARENCY_BACKGROUND;
+  return mask;
+  }
+
+
+// Downgrade a requested mode to the next mode the platform supports
+static FXint effectiveTransparencyMode(FXTerminal *term,FXint requested){
+  FXuint mask=supportedTransparencyModes(term);
+  FXint mode=FXCLAMP(TRANSPARENCY_OFF,requested,TRANSPARENCY_BACKGROUND);
+  if(mode==TRANSPARENCY_BACKGROUND && !(mask&(1u<<TRANSPARENCY_BACKGROUND))) mode=TRANSPARENCY_WINDOW;
+  if(mode==TRANSPARENCY_WINDOW && !(mask&(1u<<TRANSPARENCY_WINDOW))) mode=TRANSPARENCY_OFF;
+  return mode;
+  }
+
+
+// Apply the current transparency settings to the view and its shell
+static void applyTerminalTransparency(FXTerminal *term,FXTerminalPrivate *p){
+  FXint mode=effectiveTransparencyMode(term,p->requestedtransparency);
+  FXbool changed=(mode!=p->transparency);
+  FXWindow *shell;
+  FXint want;
+  p->transparency=mode;
+  if((shell=term->getShell())!=nullptr){
+    want=(mode==TRANSPARENCY_WINDOW) ? p->backgroundopacity : 100;
+    if(shell->isOpacitySupported()){
+      if(shell->getOpacity()!=want) shell->setOpacity(want);
+      }
+    }
+  if(changed && p->notify) p->notify->tryHandle(term,FXSEL(SEL_COMMAND,FXTerminal::ID_TRANSPARENCY),nullptr);
+  term->update();
+  }
+
+
 // Return the text of a selected cell range
 static FXString selectedText(FXTerminalPrivate *p){
   FXint r1,c1,r2,c2;
@@ -532,6 +574,7 @@ void FXTerminal::create(){
   if(priv) updateMetrics(priv);
   createComposeContext();
   if(getComposeContext() && priv && priv->font) getComposeContext()->setFont(priv->font);
+  if(priv) applyTerminalTransparency(this,priv);
   recalc();
   }
 
@@ -860,6 +903,46 @@ FXString FXTerminal::getWorkingDirectory() const {
 // Return the TERM value
 FXString FXTerminal::getTerm() const {
   return priv ? priv->term : FXString();
+  }
+
+
+// Select the transparency mode
+void FXTerminal::setTransparencyMode(FXint mode){
+  if(!priv) return;
+  mode=FXCLAMP(TRANSPARENCY_OFF,mode,TRANSPARENCY_BACKGROUND);
+  if(priv->requestedtransparency!=mode){
+    priv->requestedtransparency=mode;
+    }
+  applyTerminalTransparency(this,priv);
+  }
+
+
+// Return the effective transparency mode
+FXint FXTerminal::getTransparencyMode() const {
+  return priv ? priv->transparency : TRANSPARENCY_OFF;
+  }
+
+
+// Set the opacity percentage used by window and background modes
+void FXTerminal::setBackgroundOpacity(FXint percent){
+  if(!priv) return;
+  percent=FXCLAMP(0,percent,100);
+  if(priv->backgroundopacity!=percent){
+    priv->backgroundopacity=percent;
+    }
+  applyTerminalTransparency(this,priv);
+  }
+
+
+// Return the background opacity percentage
+FXint FXTerminal::getBackgroundOpacity() const {
+  return priv ? priv->backgroundopacity : 100;
+  }
+
+
+// Return the bit mask of supported transparency modes
+FXuint FXTerminal::getSupportedTransparencyModes() const {
+  return supportedTransparencyModes(const_cast<FXTerminal*>(this));
   }
 
 
@@ -1280,12 +1363,20 @@ long FXTerminal::onPaint(FXObject*,FXSelector,void* ptr){
   FXint y;
   FXColor fg;
   FXColor bg;
+  FXuint bgalpha=255;
+  FXbool translucent;
   FXString text;
   std::vector<FXTerminalDeferred> deferred;
   if(!priv) return 0;
+  translucent=(priv->transparency==TRANSPARENCY_BACKGROUND);
+  if(translucent){
+    bgalpha=(FXuint)((priv->backgroundopacity*FXALPHAVAL(priv->defaultbg)+50)/100);
+    bgalpha=FXMIN(bgalpha,255u);
+    }
   dc.setFont(priv->font);
   dc.setForeground(priv->defaultbg);
-  dc.fillRectangle(event->rect.x,event->rect.y,event->rect.w,event->rect.h);
+  if(translucent) dc.clearRectangleAlpha(event->rect.x,event->rect.y,event->rect.w,event->rect.h,bgalpha);
+  else dc.fillRectangle(event->rect.x,event->rect.y,event->rect.w,event->rect.h);
   hist=priv->screen.getScrollbackCount();
   total=hist+priv->screen.getRows();
   firstrow=firstVisibleRow(this,priv);
@@ -1341,7 +1432,8 @@ long FXTerminal::onPaint(FXObject*,FXSelector,void* ptr){
           }
         }
       dc.setForeground(bg);
-      dc.fillRectangle(x,y,cells*priv->cellw,priv->cellh);
+      if(translucent) dc.clearRectangleAlpha(x,y,cells*priv->cellw,priv->cellh,bgalpha);
+      else dc.fillRectangle(x,y,cells*priv->cellw,priv->cellh);
       if(!text.empty() && drawable && alone){
         // Draw later, clipped to its cells; a blank cell after it may be used
         // too, as the icon fonts draw glyphs a little wider than the cell

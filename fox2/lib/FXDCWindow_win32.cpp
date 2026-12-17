@@ -495,6 +495,12 @@ void FXDCWindow::fillRectangles(const FXRectangle* rectangles,FXuint nrectangles
   }
 
 
+// Per-pixel background alpha is not enabled on Win32 yet; keep the opaque fill
+void FXDCWindow::clearRectangleAlpha(FXint x,FXint y,FXint w,FXint h,FXuint){
+  fillRectangle(x,y,w,h);
+  }
+
+
 // Fill using currently selected ROP mode
 void FXDCWindow::fillRoundRectangle(FXint x,FXint y,FXint w,FXint h,FXint ew,FXint eh){
   if(!surface){ fxerror("FXDCWindow::fillRoundRectangle: DC not connected to drawable.\n"); }

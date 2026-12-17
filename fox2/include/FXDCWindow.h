@@ -120,6 +120,11 @@ public:
   virtual void fillRectangle(FXint x,FXint y,FXint w,FXint h) override;
   virtual void fillRectangles(const FXRectangle* rectangles,FXuint nrectangles) override;
 
+  /// Replace a rectangle with the foreground color at an explicit alpha;
+  /// implemented with premultiplied pixels on the raster backends, opaque
+  /// fallback where the platform has no per-pixel alpha surface yet
+  void clearRectangleAlpha(FXint x,FXint y,FXint w,FXint h,FXuint alpha);
+
   /// Filled rounded rectangle with ellipse with ew and ellips height eh
   virtual void fillRoundRectangle(FXint x,FXint y,FXint w,FXint h,FXint ew,FXint eh) override;
 

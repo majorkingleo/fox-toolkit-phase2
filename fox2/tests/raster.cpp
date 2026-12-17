@@ -223,7 +223,7 @@ static void resetCell(DC& dc,FXint x,FXint y){
 // Draw one primitive into cell x,y of the scene
 template<class DC>
 static void drawCell(DC& dc,FXint i,FXint x,FXint y,const FXAssets& a){
-  FXPoint points[6];
+  FXPoint points[10];
   FXRectangle rectangles[2];
   FXuchar dashpat[2];
   FXRegion region;
@@ -530,6 +530,59 @@ static FXbool writePPM(const FXchar* file,const FXColor* pixels,FXint w,FXint h)
   }
 
 
+// Test the alpha-aware raster operations without any display
+static FXint testAlphaRaster(){
+  FXColor pix[8];
+  FXint failures=0;
+  FXRaster raster(pix,8,1);
+  auto check=[&](FXbool ok,const FXchar* what){
+    if(!ok){
+      printf("alpha: FAIL %s\n",what);
+      failures++;
+      }
+    };
+  raster.setForeground(FXRGB(200,100,50));
+
+  // clearRectangleAlpha writes premultiplied pixels
+  clearElms(pix,8);
+  raster.clearRectangleAlpha(0,0,8,1,0);
+  check(pix[0]==0,"alpha 0 is fully transparent");
+  raster.clearRectangleAlpha(0,0,8,1,128);
+  check(pix[4]==((128u<<24)|(100u<<16)|(50u<<8)|25u),"alpha 128 is premultiplied");
+  raster.clearRectangleAlpha(0,0,8,1,255);
+  check(pix[0]==FXRGB(200,100,50),"alpha 255 is the opaque fill");
+
+  // blend over a transparent destination
+  pix[0]=0;
+  raster.blend(0,0,128);
+  check(pix[0]==((128u<<24)|(100u<<16)|(50u<<8)|25u),"blend over alpha 0 preserves alpha");
+
+  // blend over an opaque destination is the historic opaque formula
+  pix[0]=FXRGB(12,20,30);
+  raster.blend(0,0,128);
+  check(pix[0]==FXRGB(106,60,40),"blend over alpha 255 stays opaque");
+
+  // blend over a translucent premultiplied destination is source-over
+  raster.setForeground(FXRGB(12,12,12));
+  raster.clearRectangleAlpha(0,0,8,1,128);
+  raster.setForeground(FXRGB(204,204,204));
+  raster.blend(0,0,128);
+  check(FXALPHAVAL(pix[0])==192 && FXREDVAL(pix[0])==105 && FXGREENVAL(pix[0])==105 && FXBLUEVAL(pix[0])==105,
+        "blend over alpha 128 is source-over");
+
+  // blendPixel behaves the same way for image/icon coverage
+  pix[0]=0;
+  raster.blendPixel(0,0,FXRGB(200,100,50),128);
+  check(pix[0]==((128u<<24)|(100u<<16)|(50u<<8)|25u),"blendPixel over alpha 0");
+  pix[0]=FXRGB(12,20,30);
+  raster.blendPixel(0,0,FXRGB(200,100,50),128);
+  check(pix[0]==FXRGB(106,60,40),"blendPixel over alpha 255 stays opaque");
+
+  if(failures==0) printf("alpha: 7 raster alpha checks passed\n");
+  return failures;
+  }
+
+
 // Compare two buffers cell by cell; differences are written to diff.ppm
 static FXint compare(const FXchar* dir,const FXColor* raster,const FXColor* x11){
   FXColor* diff;
@@ -680,7 +733,8 @@ int main(int argc,char** argv){
 
   freeElms(rasterpix);
 
-  if(failures<0) return 0;
-  printf("\n%d cell(s) outside their limit\n",failures);
+  if(failures<0) failures=0;
+  failures+=testAlphaRaster();
+  if(failures>0) printf("\n%d check(s) failed\n",failures);
   return failures?1:0;
   }

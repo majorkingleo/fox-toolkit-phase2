@@ -53,6 +53,14 @@ enum {
   };
 
 
+/// Transparency modes for the terminal view
+enum FXTerminalTransparency {
+  TRANSPARENCY_OFF,          // opaque baseline
+  TRANSPARENCY_WINDOW,       // whole shell alpha
+  TRANSPARENCY_BACKGROUND    // cell backgrounds alpha, text opaque
+  };
+
+
 /// Description of the shell launched for a terminal session
 struct FXAPI FXTerminalLaunch {
   FXString shell;                      // Executable path
@@ -217,6 +225,23 @@ public:
 
   /// Return the number of rows
   FXint getRows() const;
+
+  /// Select the transparency mode: off, whole window or background only.
+  /// A mode the backend cannot draw is downgraded to the next lower mode.
+  void setTransparencyMode(FXint mode);
+
+  /// Return the effective transparency mode in use
+  FXint getTransparencyMode() const;
+
+  /// Set the opacity percentage used by window and background modes
+  void setBackgroundOpacity(FXint percent);
+
+  /// Return the background opacity percentage (0..100)
+  FXint getBackgroundOpacity() const;
+
+  /// Return a bit mask of supported transparency modes:
+  /// (1<<TRANSPARENCY_OFF), (1<<TRANSPARENCY_WINDOW), (1<<TRANSPARENCY_BACKGROUND)
+  FXuint getSupportedTransparencyModes() const;
 
   /// Return the cursor row
   FXint getCursorRow() const;

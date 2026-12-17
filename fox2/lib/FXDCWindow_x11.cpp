@@ -334,6 +334,12 @@ void FXDCWindow::fillRectangles(const FXRectangle* rectangles,FXuint nrectangles
   }
 
 
+// Per-pixel background alpha is not enabled on X11 yet; keep the opaque fill
+void FXDCWindow::clearRectangleAlpha(FXint x,FXint y,FXint w,FXint h,FXuint){
+  fillRectangle(x,y,w,h);
+  }
+
+
 // Fill rounded rectangle
 void FXDCWindow::fillRoundRectangle(FXint x,FXint y,FXint w,FXint h,FXint ew,FXint eh){
   XArc arcs[4]; XRectangle recs[3];

@@ -2329,6 +2329,12 @@ const FXchar* fxplatformDefaultScale(){
   }
 
 
+// Win32 background alpha is capability-gated and not enabled yet
+FXbool fxplatformSupportsBackgroundAlpha(){
+  return false;
+  }
+
+
 // No platform specific arguments
 FXbool FXApp::parsePlatformArgument(int,char**,FXint&,const FXchar*&,const FXchar*&){
   return false;

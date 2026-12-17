@@ -820,6 +820,35 @@ void FXRaster::fillRectangles(const FXRectangle* rectangles,FXuint nrectangles){
   }
 
 
+// Replace a rectangle with the foreground color at an explicit alpha; the
+// written pixel is premultiplied so it can go straight into a wl_shm buffer
+void FXRaster::clearRectangleAlpha(FXint x,FXint y,FXint w,FXint h,FXuint alpha){
+  FXint x1,x2,y1,y2,yy;
+  FXColor color;
+  if(w<=0 || h<=0) return;
+  x1=FXMAX(x,clip.x);
+  x2=FXMIN(x+w,clip.x+clip.w);
+  y1=FXMAX(y,clip.y);
+  y2=FXMIN(y+h,clip.y+clip.h);
+  if(x2<=x1 || y2<=y1) return;
+  if(alpha>=255){
+    color=0xff000000u|(fg&0x00ffffffu);
+    }
+  else if(alpha==0){
+    color=0;
+    }
+  else{
+    color=(alpha<<24)|
+          (((FXREDVAL(fg)*alpha+127)/255)<<16)|
+          (((FXGREENVAL(fg)*alpha+127)/255)<<8)|
+          ((FXBLUEVAL(fg)*alpha+127)/255);
+    }
+  for(yy=y1; yy<y2; yy++){
+    fillElms(pixel(x1,yy),color,x2-x1);
+    }
+  }
+
+
 // Fill a rounded rectangle; as in X11 this is four quarter arcs and three rectangles
 void FXRaster::fillRoundRectangle(FXint x,FXint y,FXint w,FXint h,FXint ew,FXint eh){
   FXArc arcs[4];
@@ -1272,7 +1301,7 @@ void FXRaster::drawFocusRectangle(FXint x,FXint y,FXint w,FXint h){
 void FXRaster::blend(FXint x,FXint y,FXuint cov){
   FXColor* p;
   FXColor d;
-  FXuint inv;
+  FXuint da,inv,dr,dg,db,sa,outa,outr,outg,outb;
   if(!inClip(x,y) || cov==0) return;
   p=pixel(x,y);
   if(cov>=255){
@@ -1280,10 +1309,30 @@ void FXRaster::blend(FXint x,FXint y,FXuint cov){
     return;
     }
   d=*p;
+  da=FXALPHAVAL(d);
   inv=255-cov;
-  *p=0xff000000u|FXRGB((FXREDVAL(fg)*cov+FXREDVAL(d)*inv+127)/255,
-                       (FXGREENVAL(fg)*cov+FXGREENVAL(d)*inv+127)/255,
-                       (FXBLUEVAL(fg)*cov+FXBLUEVAL(d)*inv+127)/255);
+
+  // Opaque destination: keep the exact historic result
+  if(da>=255){
+    *p=0xff000000u|FXRGB((FXREDVAL(fg)*cov+FXREDVAL(d)*inv+127)/255,
+                         (FXGREENVAL(fg)*cov+FXGREENVAL(d)*inv+127)/255,
+                         (FXBLUEVAL(fg)*cov+FXBLUEVAL(d)*inv+127)/255);
+    return;
+    }
+
+  // Source-over on a transparent or translucent premultiplied destination
+  dr=FXREDVAL(d);
+  dg=FXGREENVAL(d);
+  db=FXBLUEVAL(d);
+  sa=cov;
+  outa=sa+(da*inv+127)/255;
+  outr=(FXREDVAL(fg)*sa+dr*inv+127)/255;
+  outg=(FXGREENVAL(fg)*sa+dg*inv+127)/255;
+  outb=(FXBLUEVAL(fg)*sa+db*inv+127)/255;
+  if(outr>outa) outr=outa;
+  if(outg>outa) outg=outa;
+  if(outb>outa) outb=outa;
+  *p=(outa<<24)|(outr<<16)|(outg<<8)|outb;
   }
 
 
@@ -1292,7 +1341,7 @@ void FXRaster::blend(FXint x,FXint y,FXuint cov){
 void FXRaster::blendPixel(FXint x,FXint y,FXColor color,FXuint alpha){
   FXColor* p;
   FXColor d;
-  FXuint inv;
+  FXuint da,inv,dr,dg,db,sa,outa,outr,outg,outb;
   if(!inClip(x,y) || alpha==0) return;
   p=pixel(x,y);
   if(alpha>=255){
@@ -1300,10 +1349,30 @@ void FXRaster::blendPixel(FXint x,FXint y,FXColor color,FXuint alpha){
     return;
     }
   d=*p;
+  da=FXALPHAVAL(d);
   inv=255-alpha;
-  *p=0xff000000u|FXRGB((FXREDVAL(color)*alpha+FXREDVAL(d)*inv+127)/255,
-                       (FXGREENVAL(color)*alpha+FXGREENVAL(d)*inv+127)/255,
-                       (FXBLUEVAL(color)*alpha+FXBLUEVAL(d)*inv+127)/255);
+
+  // Opaque destination: keep the exact historic result
+  if(da>=255){
+    *p=0xff000000u|FXRGB((FXREDVAL(color)*alpha+FXREDVAL(d)*inv+127)/255,
+                         (FXGREENVAL(color)*alpha+FXGREENVAL(d)*inv+127)/255,
+                         (FXBLUEVAL(color)*alpha+FXBLUEVAL(d)*inv+127)/255);
+    return;
+    }
+
+  // Source-over on a transparent or translucent premultiplied destination
+  dr=FXREDVAL(d);
+  dg=FXGREENVAL(d);
+  db=FXBLUEVAL(d);
+  sa=alpha;
+  outa=sa+(da*inv+127)/255;
+  outr=(FXREDVAL(color)*sa+dr*inv+127)/255;
+  outg=(FXGREENVAL(color)*sa+dg*inv+127)/255;
+  outb=(FXBLUEVAL(color)*sa+db*inv+127)/255;
+  if(outr>outa) outr=outa;
+  if(outg>outa) outg=outa;
+  if(outb>outa) outb=outa;
+  *p=(outa<<24)|(outr<<16)|(outg<<8)|outb;
   }
 
 

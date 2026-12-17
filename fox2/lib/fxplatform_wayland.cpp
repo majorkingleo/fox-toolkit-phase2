@@ -118,6 +118,12 @@ const FXchar* fxplatformDefaultScale(){
   return "auto";
   }
 
+
+// Wayland surfaces are premultiplied ARGB8888, so per-pixel alpha is native
+FXbool fxplatformSupportsBackgroundAlpha(){
+  return true;
+  }
+
 }
 
 #endif

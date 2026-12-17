@@ -76,6 +76,11 @@ extern const FXchar* fxplatformDefaultFont();
 extern const FXchar* fxplatformDefaultScale();
 
 
+/// Return true when the platform can present per-pixel alpha in a top-level
+/// surface, so a widget can make only its background translucent
+extern FXbool fxplatformSupportsBackgroundAlpha();
+
+
 }
 
 #endif

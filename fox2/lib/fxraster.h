@@ -194,6 +194,10 @@ public:
   void fillRectangle(FXint x,FXint y,FXint w,FXint h);
   void fillRectangles(const FXRectangle* rectangles,FXuint nrectangles);
 
+  /// Replace a rectangle with the foreground color at an explicit alpha,
+  /// writing premultiplied pixels; alpha 255 is the opaque fill
+  void clearRectangleAlpha(FXint x,FXint y,FXint w,FXint h,FXuint alpha);
+
   /// Fill rounded rectangle
   void fillRoundRectangle(FXint x,FXint y,FXint w,FXint h,FXint ew,FXint eh);
 

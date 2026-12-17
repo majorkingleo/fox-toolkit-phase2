@@ -2525,6 +2525,12 @@ const FXchar* fxplatformDefaultScale(){
   }
 
 
+// X11 background alpha needs an ARGB visual and XRender; not enabled yet
+FXbool fxplatformSupportsBackgroundAlpha(){
+  return false;
+  }
+
+
 // Parse X11 specific arguments; return true if the argument at j was consumed
 FXbool FXApp::parsePlatformArgument(int argc,char** argv,FXint& j,const FXchar*& dpy,const FXchar*& istyle){
   // Start synchronized mode

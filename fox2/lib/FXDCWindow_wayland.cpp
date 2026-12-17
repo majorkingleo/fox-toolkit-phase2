@@ -309,6 +309,12 @@ void FXDCWindow::fillRectangles(const FXRectangle* rectangles,FXuint nrectangles
   if(ctx) raster(ctx)->fillRectangles(rectangles,nrectangles);
   }
 
+
+// Replace a rectangle with the foreground at an explicit alpha
+void FXDCWindow::clearRectangleAlpha(FXint x,FXint y,FXint w,FXint h,FXuint alpha){
+  if(ctx) raster(ctx)->clearRectangleAlpha(x,y,w,h,alpha);
+  }
+
 void FXDCWindow::fillRoundRectangle(FXint x,FXint y,FXint w,FXint h,FXint ew,FXint eh){
   if(ctx) raster(ctx)->fillRoundRectangle(x,y,w,h,ew,eh);
   }
