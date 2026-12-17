@@ -143,7 +143,9 @@ bool followViewDefaultsAndClampsWindow(){
   view.setWindowLength(0.0);
   if(view.getWindowLength()!=1.0) return false;
   view.setWindowLength(9000.0);
-  if(view.getWindowLength()!=7200.0) return false;
+  if(view.getWindowLength()!=9000.0) return false;
+  view.setWindowLength(1.0e9);
+  if(view.getWindowLength()!=(FXdouble)FXFollowView::MAX_WINDOW_SECONDS) return false;
   view.setWindowLength(std::numeric_limits<FXdouble>::quiet_NaN());
   return view.getWindowLength()==30.0;
   }

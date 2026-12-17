@@ -39,7 +39,7 @@ FXFollowView::FXFollowView():windowlength(30.0),viewleft(0.0),latesttime(0.0),fo
 // Change visible window length
 void FXFollowView::setWindowLength(FXdouble seconds){
   if(!Math::fpFinite(seconds)) seconds=30.0;
-  windowlength=FXCLAMP(1.0,seconds,7200.0);
+  windowlength=FXCLAMP(1.0,seconds,(FXdouble)MAX_WINDOW_SECONDS);
   if(following && havetime) viewleft=latesttime-windowlength;
   }
 

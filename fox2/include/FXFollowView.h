@@ -38,13 +38,14 @@ private:
   FXbool havetime;
 public:
   enum {
-    SCROLLBAR_RANGE=1000000
+    SCROLLBAR_RANGE=1000000,
+    MAX_WINDOW_SECONDS=2592000    // 30 days
     };
 public:
   /// Construct a following view with a 30-second window
   FXFollowView();
 
-  /// Set visible time span in seconds; values are clamped to 1..7200
+  /// Set visible time span in seconds; values are clamped to 1..MAX_WINDOW_SECONDS
   void setWindowLength(FXdouble seconds);
 
   /// Return visible time span in seconds
