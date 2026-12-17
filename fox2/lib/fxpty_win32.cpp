@@ -28,6 +28,7 @@
 #if defined(WIN32)
 
 #include <windows.h>
+#include <tlhelp32.h>
 #include <algorithm>
 #include <string>
 #include <vector>
@@ -422,6 +423,29 @@ fail:
 FXbool FXPty::isRunning(){
   if(!priv->process) return false;
   return WaitForSingleObject(priv->process,0)==WAIT_TIMEOUT;
+  }
+
+
+// Return true when the shell has spawned a foreground child
+FXbool FXPty::hasForegroundJob(){
+  HANDLE snapshot;
+  PROCESSENTRY32W entry;
+  FXbool busy=false;
+  if(!priv->process || WaitForSingleObject(priv->process,0)!=WAIT_TIMEOUT) return false;
+  snapshot=CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS,0);
+  if(snapshot==INVALID_HANDLE_VALUE) return true;
+  entry.dwSize=sizeof(entry);
+  if(Process32FirstW(snapshot,&entry)){
+    do{
+      if(entry.th32ParentProcessID==priv->pid){
+        busy=true;
+        break;
+        }
+      }
+    while(Process32NextW(snapshot,&entry));
+    }
+  CloseHandle(snapshot);
+  return busy;
   }
 
 

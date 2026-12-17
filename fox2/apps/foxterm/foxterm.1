@@ -15,8 +15,9 @@ pseudo terminal and accepts text, keys, mouse reporting, selection and clipboard
 operations. A window holds one tab per session in a tab strip; a tab can be
 detached into its own window without interrupting the running child.
 
-Closing a tab whose child is still running asks for confirmation when the
-profile sets \fBconfirm\fR. A child that exits closes its tab when the profile
+Closing a tab that still has a foreground job running asks for confirmation
+when the profile sets \fBconfirm\fR; an idle shell prompt does not. A child
+that exits closes its tab when the profile
 sets \fBcloseonexit\fR; otherwise the tab keeps the final screen and its title
 gains the suffix \fB[exited]\fR. Closing the last tab of the last window ends
 the application, and closing a window that still has running tabs asks once for

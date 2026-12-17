@@ -165,6 +165,9 @@ public:
   /// Return true while the child runs
   FXbool isRunning();
 
+  /// Return true when a foreground job other than the shell itself is running
+  FXbool hasForegroundJob();
+
   /// Return the child exit code, or -1
   FXint getExitCode();
 

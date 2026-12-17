@@ -1056,9 +1056,11 @@ between processes.
 - Closing a window closes its tabs. If more than one tab is running and
   `confirmClose` is on, show one dialog: "N sessions are still running. Close
   the window?" with Cancel/Close.
-- Closing a tab with a running child follows the same confirmation policy.
+- Closing a tab with a foreground job running follows the same confirmation
+  policy; an idle shell prompt does not prompt.
 - On application quit (Ctrl+Q, menu, window manager close), confirm once for
-  all running tabs, terminate every PTY, save settings and exit.
+  all tabs with a foreground job running, terminate every PTY, save settings
+  and exit.
 - Window position and size are saved when the last window closes and on
   `SEL_CONFIGURE`. Do not save when maximized beyond the work area.
 - Restore only the last window geometry and the active profile. Do not restore

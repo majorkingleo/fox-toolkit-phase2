@@ -229,6 +229,17 @@ FXbool FXPty::isRunning(){
   }
 
 
+// Return true when a foreground job other than the shell itself is running
+FXbool FXPty::hasForegroundJob(){
+  pid_t foreground;
+  reapChild(priv);
+  if(!priv->running || priv->master<0) return false;
+  foreground=tcgetpgrp(priv->master);
+  if(foreground<0) return false;
+  return foreground!=priv->pid;
+  }
+
+
 // Return the exit code
 FXint FXPty::getExitCode(){
   reapChild(priv);

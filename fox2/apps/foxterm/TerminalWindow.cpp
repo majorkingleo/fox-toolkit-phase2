@@ -286,11 +286,11 @@ const TerminalProfile& TerminalWindow::tabProfile(FXint index) const {
   }
 
 
-// Ask before closing a tab whose child is still running
+// Ask before closing a tab that still has a foreground job
 FXbool TerminalWindow::confirmCloseTab(FXint index){
   FXString prompt;
   if(!tabProfile(index).confirmClose) return true;
-  if(!tabs[index].view->isRunning()) return true;
+  if(!tabs[index].view->hasForegroundJob()) return true;
   prompt.format("The session \"%s\" is still running.\nClose the tab anyway?",tabs[index].title.text());
   return FXMessageBox::question(this,MBOX_OK_CANCEL,"Close Tab","%s",prompt.text())==MBOX_CLICKED_OK;
   }
@@ -745,7 +745,7 @@ FXbool TerminalWindow::confirmQuit(){
   for(FXint w=0; w<(FXint)terminalwindows.size(); w++){
     TerminalWindow *window=terminalwindows[w];
     for(FXint i=0; i<(FXint)window->tabs.size(); i++){
-      if(window->tabs[i].view->isRunning()){
+      if(window->tabs[i].view->hasForegroundJob()){
         running++;
         if(window->tabProfile(i).confirmClose) asked++;
         }

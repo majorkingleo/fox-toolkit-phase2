@@ -754,6 +754,12 @@ FXbool FXTerminal::isRunning(){
   }
 
 
+// Return true when a foreground job other than the shell itself is running
+FXbool FXTerminal::hasForegroundJob(){
+  return priv && priv->pty.hasForegroundJob();
+  }
+
+
 // Return the child exit code
 FXint FXTerminal::getExitCode(){
   return priv ? priv->pty.getExitCode() : -1;
