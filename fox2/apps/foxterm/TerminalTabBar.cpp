@@ -27,12 +27,37 @@ using namespace FX;
 
 namespace FX {
 
+#define TAB_MIN_WIDTH 96
+
+static FXString elideTitle(const FXString& text,FXFont* font,FXint width){
+  if(text.empty() || width<=0 || !font) return FXString::null;
+  if(font->getTextWidth(text)<=width) return text;
+  FXString tail="...";
+  FXint tailw=font->getTextWidth(tail);
+  FXint maxw=width-tailw;
+  FXint best=0;
+  if(maxw<0){
+    tail=FXString::null;
+    maxw=width;
+    }
+  for(FXint p=0; p<text.length(); ){
+    FXint next=text.inc(p);
+    if(font->getTextWidth(text.text(),next)>maxw) break;
+    best=next;
+    p=next;
+    }
+  return text.left(best)+tail;
+  }
+
+
 FXDEFMAP(TerminalTabBar) TerminalTabBarMap[]={
   FXMAPFUNC(SEL_PAINT,0,TerminalTabBar::onPaint),
   FXMAPFUNC(SEL_LEFTBUTTONPRESS,0,TerminalTabBar::onLeftBtnPress),
   FXMAPFUNC(SEL_RIGHTBUTTONPRESS,0,TerminalTabBar::onRightBtnPress),
   FXMAPFUNC(SEL_MOTION,0,TerminalTabBar::onMotion),
   FXMAPFUNC(SEL_LEAVE,0,TerminalTabBar::onLeave),
+  FXMAPFUNC(SEL_MOUSEWHEEL,0,TerminalTabBar::onMouseWheel),
+  FXMAPFUNCS(SEL_COMMAND,TerminalTabBar::ID_MENU_FIRST,TerminalTabBar::ID_MENU_LAST,TerminalTabBar::onCmdMenuTab),
   };
 
 FXIMPLEMENT(TerminalTabBar,FXPacker,TerminalTabBarMap,ARRAYNUMBER(TerminalTabBarMap))
@@ -43,6 +68,19 @@ TerminalTabBar::TerminalTabBar(FXComposite* p,FXObject* tgt,FXSelector sel,FXuin
   font=getApp()->getRoleFont(FONT_UI);
   current=0;
   hover=-1;
+  hotButton=0;
+  shift=0;
+  scrollStep=0;
+  buttonSize=0;
+  viewX=0;
+  viewW=0;
+  lastWidth=0;
+  overflow=false;
+  scrollBack=false;
+  scrollForward=false;
+  reveal=true;
+  overflowMenu=nullptr;
+  flags|=FLAG_ENABLED;
   target=tgt;
   message=sel;
   }
@@ -52,6 +90,7 @@ TerminalTabBar::TerminalTabBar(FXComposite* p,FXObject* tgt,FXSelector sel,FXuin
 void TerminalTabBar::create(){
   FXPacker::create();
   if(font) font->create();
+  layout();
   }
 
 
@@ -67,6 +106,7 @@ void TerminalTabBar::applyTheme(FXTheme* theme){
   FXPacker::applyTheme(theme);
   font=getApp()->retargetRoleFont(font,FONT_UI,getWindowDPI());
   recalc();
+  layout();
   update();
   }
 
@@ -77,7 +117,7 @@ FXint TerminalTabBar::getDefaultHeight(){
   }
 
 
-// Width of one tab
+// Natural width of one tab
 FXint TerminalTabBar::tabWidth(FXint index) const {
   FXint w;
   if(index<0 || index>=(FXint)titles.size() || !font) return 80;
@@ -86,13 +126,163 @@ FXint TerminalTabBar::tabWidth(FXint index) const {
   }
 
 
+// Compute effective tab widths, overflow and scroll offset
+void TerminalTabBar::layout(){
+  FXint i,n=(FXint)titles.size();
+  FXint total=0,floorTotal=0,excess=0,curfirst,viewstart,viewlen;
+  FXint lasttab=n-1;
+  widths.resize(n);
+  if(lastWidth!=width) reveal=true;
+  lastWidth=width;
+  if(current>=n) current=FXMAX(0,n-1);
+  if(current<0) current=0;
+  if(hover>=n) hover=-1;
+  if(n<=0 || width<=0){
+    widths.clear();
+    overflow=false;
+    buttonSize=0;
+    shift=0;
+    scrollStep=0;
+    viewX=0;
+    viewW=0;
+    scrollBack=false;
+    scrollForward=false;
+    hotButton=0;
+    flags&=~FLAG_DIRTY;
+    return;
+    }
+  std::vector<FXint> nat(n),mins(n),len(n),cum(n+1);
+  for(i=0; i<n; i++){
+    nat[i]=tabWidth(i);
+    mins[i]=FXMIN(nat[i],TAB_MIN_WIDTH);
+    total+=nat[i];
+    floorTotal+=mins[i];
+    excess+=nat[i]-mins[i];
+    }
+  overflow=false;
+  buttonSize=0;
+  if(total<=width){
+    len=nat;
+    viewX=0;
+    viewW=width;
+    shift=0;
+    scrollStep=0;
+    reveal=false;
+    }
+  else if(floorTotal<=width){
+    FXint span=width-floorTotal;
+    FXint sum=0,left;
+    for(i=0; i<n; i++){
+      FXint extra=0<excess ? FXint((FXlong)(nat[i]-mins[i])*span/excess) : 0;
+      len[i]=mins[i]+extra;
+      sum+=len[i];
+      }
+    left=width-sum;
+    for(i=0; i<n && 0<left; i++){
+      FXint add=FXMIN(left,nat[i]-len[i]);
+      if(0<add){ len[i]+=add; left-=add; }
+      }
+    viewX=0;
+    viewW=width;
+    shift=0;
+    scrollStep=0;
+    reveal=false;
+    }
+  else{
+    FXint bs=FXMAX(20,getDefaultHeight());
+    overflow=true;
+    buttonSize=(width>3*bs+TAB_MIN_WIDTH) ? bs : 0;
+    viewX=buttonSize;
+    viewW=FXMAX(0,width-3*buttonSize);
+    len=mins;
+    for(i=0; i<n; i++){
+      if(len[i]>viewW) len[i]=FXMAX(1,viewW);
+      }
+    }
+  cum[0]=0;
+  for(i=0; i<n; i++) cum[i+1]=cum[i]+len[i];
+  total=cum[n];
+  curfirst=0;
+  if(overflow){
+    if(total<=viewW){
+      overflow=false;
+      buttonSize=0;
+      viewX=0;
+      viewW=width;
+      shift=0;
+      scrollStep=0;
+      reveal=false;
+      scrollBack=false;
+      scrollForward=false;
+      }
+    else{
+      FXint startpos=-shift;
+      if(startpos<0) startpos=0;
+      if(startpos>total) startpos=total;
+      curfirst=-1;
+      for(i=0; i<n; i++){
+        if(cum[i]+len[i]>startpos){ curfirst=i; break; }
+        }
+      if(curfirst<0) curfirst=lasttab;
+      if(scrollStep!=0){
+        FXint steps=scrollStep;
+        scrollStep=0;
+        while(0<steps){
+          FXint t=curfirst;
+          if(t+1<n) curfirst=t+1;
+          else break;
+          steps--;
+          }
+        while(steps<0){
+          FXint t=curfirst;
+          if(t>0) curfirst=t-1;
+          else break;
+          steps++;
+          }
+        }
+      shift=-cum[curfirst];
+      if(reveal){
+        FXint cstart=cum[current];
+        FXint cend=cstart+len[current];
+        if(cstart+shift<0 || cend+shift>viewW){
+          if(cstart+shift<0 || cend-cstart>=viewW){
+            curfirst=current;
+            }
+          else{
+            FXint f=current;
+            while(f>0 && cend-cum[f-1]<=viewW) f--;
+            curfirst=f;
+            }
+          shift=-cum[curfirst];
+          }
+        reveal=false;
+        }
+      scrollBack=(0<curfirst);
+      scrollForward=(cum[lasttab]+len[lasttab]>cum[curfirst]+viewW);
+      }
+    }
+  else{
+    shift=0;
+    scrollStep=0;
+    reveal=false;
+    scrollBack=false;
+    scrollForward=false;
+    }
+  for(i=0; i<n; i++) widths[i]=len[i];
+  flags&=~FLAG_DIRTY;
+  }
+
+
 // Tab under a point
 FXint TerminalTabBar::tabAt(FXint x) const {
   FXint left=0;
-  for(FXint i=0; i<(FXint)titles.size(); i++){
-    FXint right=left+tabWidth(i);
-    if(left<=x && x<right) return i;
-    left=right;
+  FXint content;
+  if(widths.size()!=titles.size()) return -1;
+  if(x<viewX || x>=viewX+viewW) return -1;
+  content=x-viewX-shift;
+  for(FXint i=0; i<(FXint)widths.size(); i++){
+    if(left<=content && content<left+widths[i]) return i;
+    left+=widths[i];
     }
   return -1;
   }
@@ -100,9 +290,123 @@ FXint TerminalTabBar::tabAt(FXint x) const {
 
 // Close box under a point
 FXbool TerminalTabBar::closeAt(FXint index,FXint x) const {
-  FXint left=0;
-  for(FXint i=0; i<index; i++) left+=tabWidth(i);
-  return left+tabWidth(index)-18<=x && x<left+tabWidth(index)-4;
+  if(index<0 || index>=(FXint)widths.size() || widths.size()!=titles.size()) return false;
+  if(x<viewX || x>=viewX+viewW) return false;
+  FXint left=viewX+shift;
+  for(FXint i=0; i<index; i++) left+=widths[i];
+  FXint right=left+widths[index];
+  return right-18<=x && x<right-4;
+  }
+
+
+// Bounds of one of the overflow buttons: 1 previous, 2 next, 3 menu
+FXbool TerminalTabBar::buttonBounds(FXint which,FXint& x,FXint& y,FXint& w,FXint& h) const {
+  if(!overflow || buttonSize<=0) return false;
+  if(which==1) x=0;
+  else if(which==2) x=width-2*buttonSize;
+  else if(which==3) x=width-buttonSize;
+  else return false;
+  y=0;
+  w=buttonSize;
+  h=height;
+  return 0<w && 0<h;
+  }
+
+
+// Overflow button at point
+FXint TerminalTabBar::buttonAt(FXint x,FXint y) const {
+  FXint bx,by,bw,bh;
+  if(buttonBounds(1,bx,by,bw,bh) && bx<=x && x<bx+bw && by<=y && y<by+bh) return scrollBack ? 1 : 0;
+  if(buttonBounds(2,bx,by,bw,bh) && bx<=x && x<bx+bw && by<=y && y<by+bh) return scrollForward ? 2 : 0;
+  if(buttonBounds(3,bx,by,bw,bh) && bx<=x && x<bx+bw && by<=y && y<by+bh) return 3;
+  return 0;
+  }
+
+
+// Show a popup list of all tabs
+void TerminalTabBar::showOverflowMenu(){
+  FXint n=(FXint)titles.size();
+  FXint i,bx,by,bw,bh,rx,ry,mw,mh;
+  FXString label;
+  if(!overflow || !buttonBounds(3,bx,by,bw,bh)) return;
+  if(!overflowMenu){
+    overflowMenu=new FXMenuPane(this,POPUP_SHRINKWRAP);
+    }
+  while(overflowMenu->getFirst()){
+    delete overflowMenu->getFirst();
+    }
+  for(i=0; i<n && i<=ID_MENU_LAST-ID_MENU_FIRST; i++){
+    label=titles[i].empty() ? FXString::value("Tab %d",i+1) : titles[i];
+    new FXMenuCommand(overflowMenu,label,nullptr,this,FXSEL(SEL_COMMAND,ID_MENU_FIRST+i));
+    }
+  overflowMenu->create();
+  translateCoordinatesTo(rx,ry,getRoot(),bx,by);
+  mw=overflowMenu->getDefaultWidth();
+  mh=overflowMenu->getDefaultHeight();
+  overflowMenu->popup(nullptr,rx,ry+bh,mw,mh);
+  }
+
+
+// Select a tab from the overflow menu
+long TerminalTabBar::onCmdMenuTab(FXObject*,FXSelector sel,void*){
+  FXint index=FXSELID(sel)-ID_MENU_FIRST;
+  if(0<=index && index<(FXint)titles.size()){
+    setCurrent(index);
+    if(target) target->tryHandle(this,FXSEL(SEL_COMMAND,ID_TAB),(void*)(FXival)index);
+    }
+  return 1;
+  }
+
+
+// Scroll the strip by whole tabs
+void TerminalTabBar::scrollTabs(FXint steps){
+  if(steps!=0 && overflow && buttonSize>0){
+    scrollStep+=steps;
+    reveal=false;
+    layout();
+    update();
+    }
+  }
+
+
+// Paint the overflow buttons
+void TerminalTabBar::paintButtons(FXDCWindow& dc){
+  FXTheme* theme=getApp()->getTheme();
+  FXPoint points[3];
+  FXint x,y,w,h,cx,cy,a;
+  if(hotButton && !underCursor()) hotButton=0;
+  for(FXint which=1; which<=3; which++){
+    FXbool enabled;
+    FXColor color;
+    if(!buttonBounds(which,x,y,w,h)) continue;
+    enabled=(which==1) ? scrollBack : (which==2) ? scrollForward : true;
+    if(hotButton==which && enabled){
+      dc.setForeground(theme->color(ROLE_SURFACE,THEME_STATE_HOVER));
+      dc.fillRectangle(x+1,1,w-2,height-2);
+      }
+    color=enabled ? theme->color(ROLE_TEXT) : theme->color(ROLE_TEXT_DISABLED);
+    dc.setForeground(color);
+    cx=x+w/2;
+    cy=height/2;
+    a=FXMAX(3,buttonSize/5);
+    if(a>(height-4)/2) a=FXMAX(2,(height-4)/2);
+    if(which==1){
+      points[0].x=(FXshort)(cx+a); points[0].y=(FXshort)(cy-a);
+      points[1].x=(FXshort)(cx+a); points[1].y=(FXshort)(cy+a);
+      points[2].x=(FXshort)(cx-a); points[2].y=(FXshort)(cy);
+      }
+    else if(which==2){
+      points[0].x=(FXshort)(cx-a); points[0].y=(FXshort)(cy-a);
+      points[1].x=(FXshort)(cx-a); points[1].y=(FXshort)(cy+a);
+      points[2].x=(FXshort)(cx+a); points[2].y=(FXshort)(cy);
+      }
+    else{
+      points[0].x=(FXshort)(cx-a); points[0].y=(FXshort)(cy-a/2);
+      points[1].x=(FXshort)(cx+a); points[1].y=(FXshort)(cy-a/2);
+      points[2].x=(FXshort)(cx);   points[2].y=(FXshort)(cy+a/2);
+      }
+    dc.fillPolygon(points,3);
+    }
   }
 
 
@@ -111,32 +415,41 @@ long TerminalTabBar::onPaint(FXObject*,FXSelector,void* ptr){
   FXEvent* event=(FXEvent*)ptr;
   FXDCWindow dc(this,event);
   FXTheme* theme=getApp()->getTheme();
-  FXint left=0;
-  FXint right;
   FXint tabheight=this->height;
   dc.setForeground(theme->color(ROLE_WINDOW_BG));
   dc.fillRectangle(event->rect.x,event->rect.y,event->rect.w,event->rect.h);
   if(!font) return 1;
-  dc.setFont(font);
-  for(FXint i=0; i<(FXint)titles.size() && left<width; i++){
-    right=left+tabWidth(i);
-    if(right<event->rect.x || left>event->rect.x+event->rect.w){
+  if(widths.size()!=titles.size()) layout();
+  if(0<viewW && !widths.empty()){
+    FXRectangle oldclip=dc.getClipRectangle();
+    FXRectangle viewrect((FXshort)viewX,0,(FXshort)viewW,(FXshort)height);
+    FXRectangle clip=oldclip*viewrect;
+    dc.setClipRectangle(clip);
+    dc.setFont(font);
+    FXint left=viewX+shift;
+    for(FXint i=0; i<(FXint)titles.size(); i++){
+      FXint w=widths[i];
+      FXint right=left+w;
+      if(right>viewX && left<viewX+viewW && right>event->rect.x && left<event->rect.x+event->rect.w){
+        dc.setForeground(theme->color(ROLE_SURFACE,i==current ? THEME_STATE_FOCUSED : (i==hover ? THEME_STATE_HOVER : THEME_STATE_NORMAL)));
+        dc.fillRectangle(left,1,w,tabheight-2);
+        if(i==current){
+          dc.setForeground(theme->color(ROLE_ACCENT));
+          dc.fillRectangle(left,0,w,2);
+          }
+        FXString caption=elideTitle(titles[i],font,FXMAX(0,w-28));
+        dc.setForeground(theme->color(i==current ? ROLE_TEXT : ROLE_TEXT_DISABLED));
+        if(!caption.empty()){
+          dc.drawText(left+8,(tabheight+font->getFontAscent())/2,caption);
+          }
+        dc.drawLine(right-14,tabheight/2-3,right-8,tabheight/2+3);
+        dc.drawLine(right-14,tabheight/2+3,right-8,tabheight/2-3);
+        }
       left=right;
-      continue;
       }
-    dc.setForeground(theme->color(ROLE_SURFACE,i==current ? THEME_STATE_FOCUSED : (i==hover ? THEME_STATE_HOVER : THEME_STATE_NORMAL)));
-    dc.fillRectangle(left,1,right-left,tabheight-2);
-    if(i==current){
-      dc.setForeground(theme->color(ROLE_ACCENT));
-      dc.fillRectangle(left,0,right-left,2);
-      }
-    dc.setForeground(theme->color(i==current ? ROLE_TEXT : ROLE_TEXT_DISABLED));
-    dc.drawText(left+8,(tabheight+font->getFontAscent())/2,titles[i]);
-    dc.setForeground(theme->color(i==current ? ROLE_TEXT : ROLE_TEXT_DISABLED));
-    dc.drawLine(right-14,tabheight/2-3,right-8,tabheight/2+3);
-    dc.drawLine(right-14,tabheight/2+3,right-8,tabheight/2-3);
-    left=right;
+    dc.setClipRectangle(oldclip);
     }
+  paintButtons(dc);
   return 1;
   }
 
@@ -144,6 +457,12 @@ long TerminalTabBar::onPaint(FXObject*,FXSelector,void* ptr){
 // Select a tab or close it
 long TerminalTabBar::onLeftBtnPress(FXObject*,FXSelector,void* ptr){
   FXEvent* event=(FXEvent*)ptr;
+  FXint which=buttonAt(event->win_x,event->win_y);
+  if(which!=0){
+    if(which==3) showOverflowMenu();
+    else scrollTabs(which==1 ? -1 : 1);
+    return 1;
+    }
   FXint index=tabAt(event->win_x);
   if(index>=0){
     if(closeAt(index,event->win_x)){
@@ -162,6 +481,7 @@ long TerminalTabBar::onLeftBtnPress(FXObject*,FXSelector,void* ptr){
 // menu with an index of -1, so its entries are shown disabled, not hidden
 long TerminalTabBar::onRightBtnPress(FXObject*,FXSelector,void* ptr){
   FXEvent* event=(FXEvent*)ptr;
+  if(buttonAt(event->win_x,event->win_y)!=0) return 1;
   FXint index=tabAt(event->win_x);
   if(target) target->tryHandle(this,FXSEL(SEL_COMMAND,ID_CONTEXT_TAB),(void*)(FXival)index);
   return 1;
@@ -171,8 +491,10 @@ long TerminalTabBar::onRightBtnPress(FXObject*,FXSelector,void* ptr){
 // Track hover
 long TerminalTabBar::onMotion(FXObject*,FXSelector,void* ptr){
   FXEvent* event=(FXEvent*)ptr;
-  FXint index=tabAt(event->win_x);
-  if(hover!=index){
+  FXint newhot=buttonAt(event->win_x,event->win_y);
+  FXint index=newhot ? -1 : tabAt(event->win_x);
+  if(hotButton!=newhot || hover!=index){
+    hotButton=newhot;
     hover=index;
     update();
     }
@@ -182,11 +504,25 @@ long TerminalTabBar::onMotion(FXObject*,FXSelector,void* ptr){
 
 // Leave
 long TerminalTabBar::onLeave(FXObject*,FXSelector,void*){
-  if(hover!=-1){
+  if(hover!=-1 || hotButton!=0){
     hover=-1;
+    hotButton=0;
     update();
     }
   return 1;
+  }
+
+
+// Mouse wheel scrolls the strip when it overflows
+long TerminalTabBar::onMouseWheel(FXObject*,FXSelector,void* ptr){
+  FXEvent* event=(FXEvent*)ptr;
+  if(isEnabled() && overflow && buttonSize>0 && event->code!=0){
+    FXint steps=FXABS(event->code)/120;
+    if(steps<1) steps=1;
+    scrollTabs(event->code>0 ? -steps : steps);
+    return 1;
+    }
+  return 0;
   }
 
 
@@ -194,6 +530,9 @@ long TerminalTabBar::onLeave(FXObject*,FXSelector,void*){
 void TerminalTabBar::setTitles(const std::vector<FXString>& text){
   titles=text;
   if(current>=(FXint)titles.size()) current=FXMAX(0,(FXint)titles.size()-1);
+  if(hover>=(FXint)titles.size()) hover=-1;
+  reveal=true;
+  layout();
   update();
   }
 
@@ -201,6 +540,8 @@ void TerminalTabBar::setTitles(const std::vector<FXString>& text){
 // Append a title
 void TerminalTabBar::addTitle(const FXString& text){
   titles.push_back(text);
+  reveal=true;
+  layout();
   update();
   }
 
@@ -210,6 +551,11 @@ void TerminalTabBar::removeTitle(FXint index){
   if(index<0 || index>=(FXint)titles.size()) return;
   titles.erase(titles.begin()+index);
   if(current>=(FXint)titles.size()) current=FXMAX(0,(FXint)titles.size()-1);
+  if(hover>=0 && hover>=(FXint)titles.size()) hover=-1;
+  if(hover==index) hover=-1;
+  else if(hover>index) hover--;
+  reveal=true;
+  layout();
   update();
   }
 
@@ -218,6 +564,8 @@ void TerminalTabBar::removeTitle(FXint index){
 void TerminalTabBar::setTitle(FXint index,const FXString& text){
   if(index<0 || index>=(FXint)titles.size()) return;
   titles[index]=text;
+  reveal=true;
+  layout();
   update();
   }
 
@@ -236,6 +584,8 @@ void TerminalTabBar::setCurrent(FXint index){
     index=FXCLAMP(0,index,(FXint)titles.size()-1);
     if(current!=index){
       current=index;
+      reveal=true;
+      layout();
       update();
       }
     }
@@ -244,6 +594,8 @@ void TerminalTabBar::setCurrent(FXint index){
 
 // Destructor
 TerminalTabBar::~TerminalTabBar(){
+  delete overflowMenu;
+  overflowMenu=nullptr;
   font=(FXFont*)-1L;
   }
 

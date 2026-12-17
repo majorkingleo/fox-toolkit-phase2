@@ -1760,9 +1760,8 @@ OSC titles update the owning tab. The `New Tab`, `New Window`, `Close Tab`,
 three-tab X11 run verified the tab strip and prompt; the screenshot is
 `screenshots/tests/fox2/x11/foxterm-tabs.png`.
 
-Not yet done: tab overflow scrolling, drag reorder, duplicate/rename, close
-confirmation, Ctrl+Tab cycling, and the 20-tab gate. These remain for the
-Phase 5 follow-up.
+Not yet done: drag reorder, duplicate/rename, close confirmation, Ctrl+Tab
+cycling, and the 20-tab gate. These remain for the Phase 5 follow-up.
 
 ### Phase 6: detach
 
@@ -2056,9 +2055,10 @@ Bugs and gaps found in review:
   `vim`/`less` alternate-screen round trip, selection drag, and a real Wayland
   frame of the interactive shell. The keyboard path is now covered by
   `gate-wayland-foxterm.sh` (typing reaches the child, Ctrl+Shift shortcuts act).
-- **Missing, Phase 5:** overflow scrolling, drag reorder, duplicate, rename,
-  the 20-tab gate. Ctrl+Shift+T/W/M, Ctrl+Q and the Next/Previous Tab
-  accelerators work again through B2a.
+- **Missing, Phase 5:** drag reorder, duplicate, rename, the 20-tab gate.
+  Ctrl+Shift+T/W/M, Ctrl+Q and the Next/Previous Tab accelerators work again
+  through B2a. Tab overflow now compresses and elides titles before scrolling
+  with arrow buttons, the mouse wheel and a revealed active tab.
 - **Missing, Phase 6:** drag tear-off, tab context menu, lost-grab cancel.
   `Ctrl+Shift+M` (B2a) is the working detach shortcut.
 - **Missing, Phase 8:** multi-line paste confirmation, OSC 52 policy (requests
@@ -2326,8 +2326,8 @@ Paint everything in `onPaint` from theme roles; no child widgets per tab.
   text `ROLE_TEXT_DISABLED` blended toward `ROLE_TEXT`.
 - A 2 px `ROLE_ACCENT` line on top of the active tab, the Konsole alternative,
   selectable by a theme flag `tabAccentLine` (off by default).
-- Tab width: 120 px target, shrinking to 48 px as tabs are added, then overflow
-  arrows; title elided with `...`.
+- Tab width: 120 px target, shrinking to 96 px as tabs are added, then overflow
+  arrows and a tab-list dropdown; title elided with `...`.
 - Close button: a 12 px cross, drawn only on the active tab and on the hovered
   tab, with a round hover background; middle click closes the tab.
 - Bell and exit state: a small dot before the title (`ROLE_ACCENT` for bell,

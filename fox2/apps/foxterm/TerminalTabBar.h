@@ -30,28 +30,52 @@
 namespace FX {
 
 
+class FXMenuPane;
+
+
 /**
 * A compact tab strip. The strip paints the titles, highlights the active tab,
-* and sends ID_TAB, ID_CLOSE_TAB or ID_CONTEXT_TAB to its target. Overflow
-* scrolling and drag reorder are added by the next phase.
+* and sends ID_TAB, ID_CLOSE_TAB or ID_CONTEXT_TAB to its target. Long strips
+* compress and elide titles, then scroll by whole tabs with arrow buttons, the
+* mouse wheel and automatic reveal of the active tab.
 */
 class TerminalTabBar : public FXPacker {
   FXDECLARE(TerminalTabBar)
 protected:
   FXFont              *font;
   std::vector<FXString> titles;
+  std::vector<FXint>    widths;
   FXint                current;
   FXint                hover;
+  FXint                hotButton;
+  FXint                shift;
+  FXint                scrollStep;
+  FXint                buttonSize;
+  FXint                viewX;
+  FXint                viewW;
+  FXint                lastWidth;
+  FXbool               overflow;
+  FXbool               scrollBack;
+  FXbool               scrollForward;
+  FXbool               reveal;
+  FXMenuPane          *overflowMenu;
 protected:
-  TerminalTabBar(){}
+  TerminalTabBar():font(nullptr),current(0),hover(-1),hotButton(0),shift(0),scrollStep(0),buttonSize(0),viewX(0),viewW(0),lastWidth(0),overflow(false),scrollBack(false),scrollForward(false),reveal(true),overflowMenu(nullptr){}
   FXint tabWidth(FXint index) const;
   FXint tabAt(FXint x) const;
   FXbool closeAt(FXint index,FXint x) const;
+  FXbool buttonBounds(FXint which,FXint& x,FXint& y,FXint& w,FXint& h) const;
+  FXint buttonAt(FXint x,FXint y) const;
+  void scrollTabs(FXint steps);
+  void showOverflowMenu();
+  void paintButtons(FXDCWindow& dc);
 public:
   enum {
     ID_TAB=FXPacker::ID_LAST,
     ID_CLOSE_TAB,
     ID_CONTEXT_TAB,
+    ID_MENU_FIRST,
+    ID_MENU_LAST=ID_MENU_FIRST+200,
     ID_LAST
     };
 public:
@@ -71,6 +95,9 @@ public:
   /// Return the default height
   virtual FXint getDefaultHeight() override;
 
+  /// Compute tab widths, overflow and scroll position
+  virtual void layout() override;
+
   /// Paint the strip
   long onPaint(FXObject*,FXSelector,void*);
 
@@ -85,6 +112,12 @@ public:
 
   /// Clear the hovered tab
   long onLeave(FXObject*,FXSelector,void*);
+
+  /// Scroll tabs with the mouse wheel
+  long onMouseWheel(FXObject*,FXSelector,void*);
+
+  /// Select a tab from the overflow menu
+  long onCmdMenuTab(FXObject*,FXSelector,void*);
 
   /// Set all titles
   void setTitles(const std::vector<FXString>& text);
