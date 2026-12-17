@@ -7,6 +7,8 @@ foxterm \- FOX terminal emulator
 [\fB--term\fR \fIvt100\fR|\fIxterm\fR]
 [\fB--working-directory\fR \fIdir\fR]
 [\fB--opacity\fR \fIpercent\fR]
+[\fB--transparency\fR \fIoff\fR|\fIwindow\fR|\fIbackground\fR]
+[\fB--background-opacity\fR \fIpercent\fR]
 [\fB--execute\fR \fIcommand\fR [\fIarg\fR ...]]
 .SH DESCRIPTION
 .B foxterm
@@ -69,6 +71,25 @@ Every profile stores the encoding a new tab starts with in
 B[PROFILE.IidB] encodingR. The profile dialog edits it. The encoding
 belongs to the view, not to the child: the locale the child inherits, and so
 the charset it writes, is the one the session was started with.
+.SH TRANSPARENCY
+The hamburger menu offers three transparency modes. \fBOff\fR keeps the
+terminal opaque. \fBWindow\fR applies one opacity value to the whole shell,
+including text and the tab strip. \fBBackground\fR applies the opacity only to
+the terminal cell backgrounds and margins, while text, the cursor, the
+selection text, the tab strip and the status line stay opaque; an opacity of 0
+leaves only the text over the desktop. The \fBBackground opacity\fR submenu
+selects 100, 85, 70, 50, 25 or 0 percent. The settings are global to every
+window and tab, survive restarts and detach, and are stored as
+\fB[APPEARANCE] transparencyMode\fR and \fBbackgroundOpacity\fR in the
+registry. An older \fB[APPEARANCE] opacity\fR entry is read as window mode with
+that opacity.
+.PP
+Background transparency is compositor-backed: it is available on the Wayland
+backend, which composites premultiplied ARGB surfaces. Backends that cannot
+present per-pixel alpha advertise only window or off mode; a requested
+background mode is downgraded and the effective mode is reported in the status
+line. The desktop shows through only where the compositor supports alpha; FOX
+does not capture the desktop to fake transparency.
 .SH OPTIONS
 .TP
 .B --profile \fIname\fR
@@ -84,9 +105,17 @@ Start the child in \fIdir\fR.
 Run \fIcommand\fR directly, without a shell.
 .TP
 .B --opacity \fIpercent\fR
-Set the whole-window opacity, 0 to 100. The backend must support it; see
-\fBisOpacitySupported\fR in the FOX manual. The value is stored in the
+Set the whole-window opacity, 0 to 100. It implies window mode unless
+\fB--transparency\fR explicitly selects another mode. The backend must support
+it; see \fBisOpacitySupported\fR in the FOX manual. The value is stored in the
 application registry.
+.TP
+.B --transparency \fIoff\fR|\fIwindow\fR|\fIbackground\fR
+Select the transparency mode. Background makes only the terminal cell
+backgrounds translucent.
+.TP
+.B --background-opacity \fIpercent\fR
+Set the opacity of window or background mode, 0 to 100.
 .TP
 .B --help
 Show usage information.

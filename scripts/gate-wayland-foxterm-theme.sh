@@ -43,7 +43,7 @@ XML=scripts/protocols/wlr-virtual-pointer-unstable-v1.xml
 MENUBUTTON=1000,13        # the hamburger button at the right end of the strip
 STRIP=400,10              # a pixel of the tab strip, clear of tabs and buttons
 BOTTOM=5,630              # a pixel of the status line when it is up
-THEME_ENTRY=178           # offset of the Theme cascade in the menu
+THEME_ENTRY=201           # offset of the Theme cascade in the menu
 DARK=1                    # menu index of FOX dark
 BREEZE_DARK=3             # menu index of FOX Breeze Dark
 

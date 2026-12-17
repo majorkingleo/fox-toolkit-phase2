@@ -68,7 +68,8 @@ protected:
   FXMenuPane       *contextmenu;
   FXMenuPane       *encodingmenu;
   FXMenuPane       *tabmenu;
-  FXMenuPane       *opacitymenu;
+  FXMenuPane       *transparencymenu;
+  FXMenuPane       *bgopacitymenu;
   FXMenuPane       *thememenu;
   FXMenuRadio      *classicTheme;
   FXMenuRadio      *darkTheme;
@@ -90,6 +91,8 @@ protected:
   FXint             contexttab;        // tab the tab strip menu belongs to
   FXuint            themePreset;       // THEME_PRESET_xxx of the theme in use
   FXbool            autostart;
+  FXint             transparencyMode;  // requested transparency mode
+  FXint             backgroundOpacity; // 0..100
 protected:
   TerminalWindow(){}
   void saveGeometry();
@@ -109,6 +112,7 @@ protected:
   /// Put the check on the entry of the theme in use
   void updateThemeMenu();
   void terminateTabs();
+  void applyTransparency();
   void showStatus(const FXString& text,FXbool transient=true);
   void hideStatus();
   const TerminalProfile& tabProfile(FXint index) const;
@@ -197,8 +201,26 @@ public:
   /// Edit the active profile
   long onCmdSettings(FXObject*,FXSelector,void*);
 
-  /// Apply whole-window opacity
-  long onCmdOpacity(FXObject*,FXSelector,void*);
+  /// Select the transparency mode (off, window or background)
+  long onCmdTransparency(FXObject*,FXSelector,void*);
+
+  /// Check the active transparency mode
+  long onUpdTransparency(FXObject*,FXSelector,void*);
+
+  /// Select the background opacity percentage
+  long onCmdBackgroundOpacity(FXObject*,FXSelector,void*);
+
+  /// Check the active background opacity percentage
+  long onUpdBackgroundOpacity(FXObject*,FXSelector,void*);
+
+  /// Set the global transparency mode and opacity
+  void setTransparencySettings(FXint mode,FXint percent);
+
+  /// Return the requested transparency mode of this window
+  FXint getTransparencyModeSetting() const { return transparencyMode; }
+
+  /// Return the background opacity setting of this window
+  FXint getBackgroundOpacitySetting() const { return backgroundOpacity; }
 
   /// Show the context menu of the terminal view, posted by the widget
   long onCmdContextMenu(FXObject*,FXSelector,void*);
@@ -290,8 +312,10 @@ public:
     ID_PROFILE0,
     ID_PROFILE_LAST=ID_PROFILE0+15,
     ID_SETTINGS,
-    ID_OPACITY0,
-    ID_OPACITY_LAST=ID_OPACITY0+4,
+    ID_TRANSPARENCY0,
+    ID_TRANSPARENCY_LAST=ID_TRANSPARENCY0+2,
+    ID_BGOPACITY0,
+    ID_BGOPACITY_LAST=ID_BGOPACITY0+5,
     ID_COPY,
     ID_PASTE,
     ID_SELECT_ALL,

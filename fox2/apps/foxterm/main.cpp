@@ -48,15 +48,19 @@ static FXString quoteArgument(const FXString& argument){
 // Print usage
 static void usage(const FXchar* program){
   printf("Usage: %s [--profile NAME] [--term vt100|xterm]\n",program);
-  printf("       [--working-directory DIR] [--execute COMMAND [ARG...]]\n");
+  printf("       [--working-directory DIR] [--opacity PERCENT]\n");
+  printf("       [--transparency off|window|background]\n");
+  printf("       [--background-opacity PERCENT] [--execute COMMAND [ARG...]]\n");
   printf("\n");
-  printf("  --profile NAME          select a profile (default)\n");
-  printf("  --term vt100|xterm      select the emulation profile\n");
-  printf("  --working-directory DIR start the shell in DIR\n");
-  printf("  --opacity PERCENT       set whole-window opacity (0..100)\n");
-  printf("  --execute COMMAND       run COMMAND directly without a shell\n");
-  printf("  --help                  show this help\n");
-  printf("  --version               show the FOX version\n");
+  printf("  --profile NAME              select a profile (default)\n");
+  printf("  --term vt100|xterm          select the emulation profile\n");
+  printf("  --working-directory DIR     start the shell in DIR\n");
+  printf("  --opacity PERCENT           set whole-window opacity (0..100)\n");
+  printf("  --transparency MODE         off, window or background\n");
+  printf("  --background-opacity PCT    background opacity (0..100)\n");
+  printf("  --execute COMMAND           run COMMAND directly without a shell\n");
+  printf("  --help                      show this help\n");
+  printf("  --version                   show the FOX version\n");
   }
 
 
@@ -68,7 +72,9 @@ int main(int argc,char* argv[]){
   FXString arguments;
   FXString directory;
   FXString term;
-  FXint opacity=100;
+  FXint opacity=-1;
+  FXint transparency=-1;
+  FXint backgroundopacity=-1;
   FXint kind=TERMINAL_XTERM;
   FXApp application("FoxTerm");
   TerminalWindow *window;
@@ -102,6 +108,22 @@ int main(int argc,char* argv[]){
     if(strcmp(argv[i],"--opacity")==0 && i+1<argc){
       FXint parsed=FXString(argv[++i]).toInt();
       opacity=FXCLAMP(0,parsed,100);
+      continue;
+      }
+    if(strcmp(argv[i],"--transparency")==0 && i+1<argc){
+      FXString name(argv[++i]);
+      if(name=="off") transparency=TRANSPARENCY_OFF;
+      else if(name=="window") transparency=TRANSPARENCY_WINDOW;
+      else if(name=="background") transparency=TRANSPARENCY_BACKGROUND;
+      else{
+        fprintf(stderr,"%s: unknown transparency mode %s\n",argv[0],name.text());
+        return 2;
+        }
+      continue;
+      }
+    if(strcmp(argv[i],"--background-opacity")==0 && i+1<argc){
+      FXint parsed=FXString(argv[++i]).toInt();
+      backgroundopacity=FXCLAMP(0,parsed,100);
       continue;
       }
     if(strcmp(argv[i],"--working-directory")==0 && i+1<argc){
@@ -152,6 +174,14 @@ int main(int argc,char* argv[]){
   application.addSignal(SIGINT,window,TerminalWindow::ID_QUIT);
   new FXToolTip(&application,0);
   application.create();
-  window->setOpacity(opacity);
+  if(opacity>=0 || transparency>=0 || backgroundopacity>=0){
+    FXint mode=window->getTransparencyModeSetting();
+    FXint bgopacity=window->getBackgroundOpacitySetting();
+    if(transparency>=0) mode=transparency;
+    else if(opacity>=0) mode=TRANSPARENCY_WINDOW;
+    if(backgroundopacity>=0) bgopacity=backgroundopacity;
+    else if(opacity>=0) bgopacity=opacity;
+    window->setTransparencySettings(mode,bgopacity);
+    }
   return application.run();
   }

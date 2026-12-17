@@ -789,7 +789,7 @@ background alpha.
 | --- | --- | --- | --- |
 | Wayland | Required | Required | Surface already is premultiplied `ARGB8888`; complete the alpha raster path and commit. |
 | X11 | Required when a compositing manager is present | Capability-gated | `_NET_WM_WINDOW_OPACITY` for `window`; 32-bit ARGB visual plus XRender alpha fills for `background`. Without either, downgrade. |
-| Win32 | Required with DWM composition | Capability-gated | `WS_EX_LAYERED` + `LWA_ALPHA` for `window`; `background` needs DWM composition and an unpainted terminal surface. If the GDI child-window path cannot keep per-pixel alpha, advertise `window` only. |
+| Win32 | Required with DWM composition | Capability-gated | `WS_EX_LAYERED` + `LWA_ALPHA` for `window`; `background` needs DWM composition plus per-pixel alpha presentation (a layered surface with `UpdateLayeredWindow`, or DirectComposition). GDI+ is only a drawing helper into an HDC/DIB; it does not composite an HWND against the desktop. If the per-widget HWND path cannot keep per-pixel alpha, advertise `window` only. |
 | macOS/X11 | Same as X11 | Same as X11 | There is no native Cocoa backend. |
 
 Whole-window opacity does not claim to be per-pixel. On X11, the property is
@@ -808,13 +808,21 @@ must pass a narrow capability gate:
   the root visual or breaking existing widgets, `background` stays disabled and
   `window` is the supported mode.
 - Win32: DWM composition is enabled and a test window can show a translucent
-  client background with opaque child text. The candidate path is
-  `DwmEnableBlurBehindWindow()` or `SetWindowCompositionAttribute()` with a
-  transparent client area and an unpainted terminal background; both are
-  resolved dynamically so an older system can refuse them. If the GDI
-  child-window path cannot preserve that, `background` stays disabled.
-  Color-key transparency and screenshot-based pseudo-transparency are not
-  acceptable substitutes.
+  client background with opaque child text. GDI+ alone is not a compositing
+  backend: it can draw antialiased geometry into an HDC or a 32-bit DIB, but an
+  ordinary child HWND painted with GDI/GDI+ still goes to the desktop opaque.
+  The candidate paths are a layered surface presented with
+  `UpdateLayeredWindow()` as premultiplied ARGB (the same mechanism
+  `fxshadow_win32.cpp` already uses for shadows; layered child HWNDs are
+  available on Windows 8 and later, and the minimum here is Windows 10 1809),
+  or DirectComposition; `DwmEnableBlurBehindWindow()`/
+  `SetWindowCompositionAttribute()` may provide the extended glass background
+  but do not replace per-pixel alpha. Test that opaque chrome and glyphs stay
+  alpha 255 over a checkerboard while only the terminal grid is translucent.
+  If the per-widget HWND path cannot preserve per-pixel alpha, `background`
+  stays disabled and the backend advertises `window` only. Color-key
+  transparency and screenshot-based pseudo-transparency are not acceptable
+  substitutes.
 
 #### Interaction and performance
 
@@ -1598,9 +1606,16 @@ Autotools build.
 
 ```
 foxterm [--profile NAME] [--term vt100|xterm] [--working-directory DIR]
-        [--execute COMMAND [ARG...]]
+        [--opacity PERCENT] [--transparency off|window|background]
+        [--background-opacity PERCENT] [--execute COMMAND [ARG...]]
 ```
 
+- `--opacity` sets the whole-window opacity percentage (implies `window` mode
+  unless `--transparency` explicitly selects another mode),
+  `--transparency` selects `off`, `window` or `background`, and
+  `--background-opacity` sets the terminal background alpha in `background`
+  mode. A background opacity of 0 makes only the terminal background fully
+  transparent while text stays opaque.
 - `--execute` starts the given command directly, without a shell, and each
   remaining argument is one argument. It is intended for tests and for desktop
   launchers.
@@ -1924,6 +1939,46 @@ changes, and the formal pixel gates from section 14.5.
 Implement the alpha-aware raster path and the backend capability gates. Do the
 work in this order: shared raster correctness, Wayland, X11, Win32.
 
+Wayland backend (implement and verify first):
+
+- The requested behavior is background-only transparency: at
+  `backgroundOpacity=0` the terminal cell backgrounds and margins have alpha 0
+  so the desktop shows through, while text, cursor, selection foregrounds,
+  underline/strike decoration, scrollbar, tab strip, status line and menus stay
+  opaque. The current whole-window Opacity menu is not this mode.
+- Add the public API and registry keys from sections 4.2, 8.4 and 11.2:
+  `FXTerminalTransparency`, `setTransparencyMode()`,
+  `getTransparencyMode()`, `setBackgroundOpacity()`,
+  `getBackgroundOpacity()`, `getSupportedTransparencyModes()`,
+  `[APPEARANCE] transparencyMode` and `backgroundOpacity`. When an old
+  registry has only `[APPEARANCE] opacity`, read it as
+  `transparencyMode=window` and `backgroundOpacity=opacity` so existing
+  settings keep working.
+- Split the foxterm `Opacity` cascade into `Transparency` (Off, Window,
+  Background) and `Background opacity` (100, 85, 70, 50, 25, 0). Write both
+  keys, update every open tab/window and detached window live, and show the
+  effective mode and percentage in the status line. Keep `--opacity` as the
+  whole-window option and add `--transparency`/`--background-opacity` for the
+  new settings.
+- Wayland capability returns `OFF | WINDOW | BACKGROUND`. The shell surface
+  stays premultiplied `ARGB8888` and sets no opaque region over the terminal
+  grid. In `background` mode bypass `fxwaylandSetOpacity()`/`scaleOpacity()`
+  for the shell; that full-surface pass is only for `window` mode.
+- In `FXTerminal::onPaint()`, clear the viewport and per-cell backgrounds with
+  the effective alpha (`backgroundOpacity * scheme background alpha`) through
+  the shared alpha raster path, then draw glyphs, cursor, selection text and
+  search foregrounds opaque with source-over blending so antialiased glyph
+  edges show no halos. Selection and search-match backgrounds use the same
+  alpha; the tab strip, status line, scrollbar and menus stay opaque.
+- Verify with a headless-sway gate
+  (`scripts/gate-wayland-foxterm-transparency.sh`, same harness as the other
+  foxterm gates): dump frames with `FOX_WAYLAND_DUMP_ALPHA` over a known
+  checkerboard background, assert cell background alpha near 128 at 50% and 0
+  at 0% while glyph body and tab strip are 255, assert `window` mode still has
+  whole-surface alpha near 128, switch modes live without restarting the shell
+  PID, detach a tab, and restart to check persistence. Store the screenshot as
+  `screenshots/tests/fox2/wayland/foxterm-transparent-bg.png`.
+
 Acceptance:
 
 - Wayland `background` at 50% shows desktop pixels through the cell background;
@@ -1944,9 +1999,23 @@ Acceptance:
 - The platform support matrix in section 8.4 is updated with the measured
   result, including any backend that only reaches `window`.
 
-Phase 11 is not started. `FXTerminalTransparency`, `backgroundOpacity`, the
-alpha-aware raster fill/blend path and the per-pixel background capability gates
-remain unimplemented. `window` opacity is the only transparency mode available.
+Phase 11 Wayland result (partial): `FXTerminalTransparency` and the
+`setTransparencyMode()`, `getTransparencyMode()`, `setBackgroundOpacity()`,
+`getBackgroundOpacity()` and `getSupportedTransparencyModes()` API are in
+`FXTerminal`. `FXRaster::clearRectangleAlpha()` and the source-over alpha path
+in `blend()`/`blendPixel()` preserve premultiplied pixels; `FXDCWindow` exposes
+the alpha clear on Wayland with opaque fallbacks elsewhere. The Wayland
+platform seam reports background alpha support, and `FXTerminal::onPaint()`
+alpha-clears the viewport and cell backgrounds in `background` mode while
+drawing glyphs, cursor and decoration opaque. `foxterm` has the `Transparency`
+and `Background opacity` menus, the `[APPEARANCE] transparencyMode` /
+`backgroundOpacity` registry keys (with legacy `opacity` migration), detach
+handling and `--transparency` / `--background-opacity` command line options.
+Verified with `FOX_WAYLAND_DUMP_ALPHA`: at 50% the cell background has alpha
+128 with opaque glyphs and tab strip, at 0% the cell background has alpha 0
+with opaque glyphs, and `window` mode still scales the whole surface to about
+128. `scripts/gate-wayland-foxterm-transparency.sh` covers this. X11 and Win32
+still advertise window/off only; their per-pixel paths remain open.
 
 ### Phase 12: hardening, verification and documentation
 
