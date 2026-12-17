@@ -2329,9 +2329,18 @@ const FXchar* fxplatformDefaultScale(){
   }
 
 
-// Win32 background alpha is capability-gated and not enabled yet
+// Win32 background alpha needs DWM composition plus the layered shell path
 FXbool fxplatformSupportsBackgroundAlpha(){
-  return false;
+  typedef HRESULT (WINAPI *DWMISCOMPOSITIONENABLEDPROC)(BOOL*);
+  static FXint cached=-1;
+  if(cached<0){
+    HMODULE dwm=LoadLibraryA("dwmapi.dll");
+    DWMISCOMPOSITIONENABLEDPROC proc=dwm?(DWMISCOMPOSITIONENABLEDPROC)GetProcAddress(dwm,"DwmIsCompositionEnabled"):nullptr;
+    BOOL enabled=FALSE;
+    cached=(proc && SUCCEEDED(proc(&enabled)) && enabled)?1:0;
+    if(dwm) FreeLibrary(dwm);
+    }
+  return cached==1;
   }
 
 

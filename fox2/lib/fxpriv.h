@@ -91,6 +91,14 @@ extern FXbool fxgdiplus();
 extern void fxshadowSet(FXID window,FXint radius,FXint margin);
 extern void fxshadowSync(FXID window);
 extern void fxshadowDestroy(FXID window);
+
+// Win32 per-pixel background alpha state
+extern void fxwin32AlphaSetWidget(FXID window,FXbool on);
+extern FXbool fxwin32AlphaActive(FXID window);
+extern FXID fxwin32AlphaGetDC(FXID window);
+extern int fxwin32AlphaReleaseDC(FXID window,FXID hdc);
+extern FXbool fxwin32AlphaGetTarget(FXID window,FXColor*& pixels,FXint& width,FXint& height,FXint& stride,FXint& ox,FXint& oy);
+extern void fxwin32AlphaDestroyWindow(FXID window);
 extern HANDLE fxsendrequest(HWND window,HWND requestor,WPARAM type);
 extern HANDLE fxsenddata(HWND window,FXuchar* data,FXuint size);
 extern HANDLE fxrecvdata(HANDLE hMap,FXuchar*& data,FXuint& size);

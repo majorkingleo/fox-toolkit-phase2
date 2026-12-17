@@ -789,7 +789,7 @@ background alpha.
 | --- | --- | --- | --- |
 | Wayland | Required | Required | Surface already is premultiplied `ARGB8888`; complete the alpha raster path and commit. |
 | X11 | Required when a compositing manager is present | Capability-gated | `_NET_WM_WINDOW_OPACITY` for `window`; 32-bit ARGB visual plus XRender alpha fills for `background`. Without either, downgrade. |
-| Win32 | Required with DWM composition | Capability-gated | `WS_EX_LAYERED` + `LWA_ALPHA` for `window`; `background` needs DWM composition plus per-pixel alpha presentation (a layered surface with `UpdateLayeredWindow`, or DirectComposition). GDI+ is only a drawing helper into an HDC/DIB; it does not composite an HWND against the desktop. If the per-widget HWND path cannot keep per-pixel alpha, advertise `window` only. |
+| Win32 | Required with DWM composition | Implemented, DWM-gated | `WS_EX_LAYERED` + `LWA_ALPHA` for `window`; `background` paints all widgets of the shell into one shared top-level premultiplied ARGB DIB with redirected window DCs and presents the shell through `UpdateLayeredWindow`. The terminal text/lines use an alpha-aware Win32 DC path (GDI glyph masks composite source-over), while other widgets are forced opaque. GDI+ is only a drawing helper; it does not composite an HWND against the desktop. |
 | macOS/X11 | Same as X11 | Same as X11 | There is no native Cocoa backend. |
 
 Whole-window opacity does not claim to be per-pixel. On X11, the property is
@@ -807,22 +807,20 @@ must pass a narrow capability gate:
   present. If the visual cannot be used for a top-level shell without changing
   the root visual or breaking existing widgets, `background` stays disabled and
   `window` is the supported mode.
-- Win32: DWM composition is enabled and a test window can show a translucent
-  client background with opaque child text. GDI+ alone is not a compositing
-  backend: it can draw antialiased geometry into an HDC or a 32-bit DIB, but an
-  ordinary child HWND painted with GDI/GDI+ still goes to the desktop opaque.
-  The candidate paths are a layered surface presented with
-  `UpdateLayeredWindow()` as premultiplied ARGB (the same mechanism
-  `fxshadow_win32.cpp` already uses for shadows; layered child HWNDs are
-  available on Windows 8 and later, and the minimum here is Windows 10 1809),
-  or DirectComposition; `DwmEnableBlurBehindWindow()`/
-  `SetWindowCompositionAttribute()` may provide the extended glass background
-  but do not replace per-pixel alpha. Test that opaque chrome and glyphs stay
-  alpha 255 over a checkerboard while only the terminal grid is translucent.
-  If the per-widget HWND path cannot preserve per-pixel alpha, `background`
-  stays disabled and the backend advertises `window` only. Color-key
-  transparency and screenshot-based pseudo-transparency are not acceptable
-  substitutes.
+- Win32: DWM composition is enabled and the shared shell DIB can be presented
+  through `WS_EX_LAYERED` + `UpdateLayeredWindow()`. All widgets of the shell
+  paint into that DIB (the window DC is redirected to the shared shell memory
+  DC with the window's viewport origin and child clip); non-alpha widgets have
+  their pixels forced to alpha 255, and the terminal window uses the alpha DC
+  path (`clearRectangleAlpha`, GDI-mask glyph compositing with source-over
+  blending, alpha lines and fills). Child HWNDs remain for input, focus and
+  layout only. A fully transparent pixel is lifted to alpha 1 at present time
+  because layered windows are hit-tested per pixel and alpha 0 would let clicks
+  in an empty terminal background fall through to the desktop. GDI+ alone is
+  not a compositing backend, and color-key transparency or screenshot-based
+  pseudo-transparency are not acceptable substitutes. The capability query
+  requires `DwmIsCompositionEnabled()`; when DWM is off the backend advertises
+  `window`/`off` only.
 
 #### Interaction and performance
 
@@ -2014,8 +2012,18 @@ handling and `--transparency` / `--background-opacity` command line options.
 Verified with `FOX_WAYLAND_DUMP_ALPHA`: at 50% the cell background has alpha
 128 with opaque glyphs and tab strip, at 0% the cell background has alpha 0
 with opaque glyphs, and `window` mode still scales the whole surface to about
-128. `scripts/gate-wayland-foxterm-transparency.sh` covers this. X11 and Win32
-still advertise window/off only; their per-pixel paths remain open.
+128. `scripts/gate-wayland-foxterm-transparency.sh` covers this. X11 still
+advertises window/off only and remains open.
+
+Phase 11 Win32 result (partial, cross-compiled): added `fxalpha_win32.cpp` with
+the shared shell DIB, redirected window DCs, per-window opaque alpha fixup and
+`UpdateLayeredWindow` presentation. `FXDCWindow_win32` now implements the alpha
+path used by `FXTerminal` (`clearRectangleAlpha`, opaque fills/lines and
+source-over glyph compositing via a GDI coverage mask), and
+`fxplatformSupportsBackgroundAlpha()` reports DWM composition availability.
+The Win32 target cross-compiles with MinGW-w64; runtime verification on a real
+Windows 10/11 DWM desktop is still required, especially the standard-frame
+position and layered-shell hit testing.
 
 ### Phase 12: hardening, verification and documentation
 

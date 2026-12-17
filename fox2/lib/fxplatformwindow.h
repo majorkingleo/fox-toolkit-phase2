@@ -39,6 +39,7 @@
 namespace FX {
 
 class FXVisual;
+class FXWindow;
 
 
 /// Parameters for creating or attaching a native window.  Handles are opaque
@@ -131,6 +132,11 @@ extern void fxplatformReleaseMouseGrab(void* display,FXID cursor);
 
 /// Release the keyboard grab.
 extern void fxplatformReleaseKeyboardGrab(void* display,FXTime time);
+
+
+/// Mark a widget as the per-pixel-alpha content of its shell (Win32 layered
+/// background path); other platforms ignore this.
+extern void fxplatformSetWindowBackgroundAlpha(FXWindow* window,FXbool on);
 
 
 }

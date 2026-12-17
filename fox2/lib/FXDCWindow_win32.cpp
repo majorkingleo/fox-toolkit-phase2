@@ -123,6 +123,190 @@ static FXbool drawAntialiasedLines(HDC hdc,const FXPointF* points,FXuint npoints
 
 }
 
+namespace {
+
+#define FXWIN32_ALPHA_BIT 0x80000000u
+
+struct FXAlphaDib {
+  FXColor* pixels;
+  FXint    width;
+  FXint    height;
+  FXint    stride;
+  FXint    ox;
+  FXint    oy;
+  };
+
+
+FXbool alphaTarget(FXID window,FXAlphaDib& t){
+  return fxwin32AlphaGetTarget(window,t.pixels,t.width,t.height,t.stride,t.ox,t.oy);
+  }
+
+
+FXColor alphaPremultColor(FXColor color,FXuint alpha){
+  if(alpha==0) return 0;
+  if(alpha>=255) return 0xff000000u|(color&0x00ffffffu);
+  return (alpha<<24)|
+         (((FXREDVAL(color)*alpha+127)/255)<<16)|
+         (((FXGREENVAL(color)*alpha+127)/255)<<8)|
+         ((FXBLUEVAL(color)*alpha+127)/255);
+  }
+
+
+void alphaFill(FXAlphaDib& t,const FXRectangle& clip,FXint x,FXint y,FXint w,FXint h,FXColor color,FXuint alpha){
+  FXint x1,x2,y1,y2;
+  FXColor c;
+  if(w<=0 || h<=0) return;
+  x1=FXMAX(x,clip.x);
+  x2=FXMIN(x+w,clip.x+clip.w);
+  y1=FXMAX(y,clip.y);
+  y2=FXMIN(y+h,clip.y+clip.h);
+  if(x2<=x1 || y2<=y1) return;
+  c=alphaPremultColor(color,alpha);
+  for(FXint yy=y1; yy<y2; yy++){
+    FXint py=yy+t.oy;
+    if(py<0 || py>=t.height) continue;
+    FXColor* row=t.pixels+(FXuval)py*t.stride;
+    for(FXint xx=x1; xx<x2; xx++){
+      FXint px=xx+t.ox;
+      if(0<=px && px<t.width) row[px]=c;
+      }
+    }
+  }
+
+
+void alphaBlend(FXAlphaDib& t,const FXRectangle& clip,FXint x,FXint y,FXColor color,FXuint cov){
+  FXColor* p;
+  FXColor d;
+  FXuint dr,dg,db,da,sa,inv,outa,outr,outg,outb;
+  FXint px,py;
+  if(cov==0 || x<clip.x || y<clip.y || x>=clip.x+clip.w || y>=clip.y+clip.h) return;
+  px=x+t.ox;
+  py=y+t.oy;
+  if(px<0 || py<0 || px>=t.width || py>=t.height) return;
+  p=t.pixels+(FXuval)py*t.stride+px;
+  if(cov>=255){
+    *p=0xff000000u|(color&0x00ffffffu);
+    return;
+    }
+  d=*p;
+  da=FXALPHAVAL(d);
+  inv=255-cov;
+  dr=FXREDVAL(d); dg=FXGREENVAL(d); db=FXBLUEVAL(d);
+  if(da>=255){
+    *p=0xff000000u|FXRGB((FXREDVAL(color)*cov+dr*inv+127)/255,
+                         (FXGREENVAL(color)*cov+dg*inv+127)/255,
+                         (FXBLUEVAL(color)*cov+db*inv+127)/255);
+    return;
+    }
+  sa=cov;
+  outa=sa+(da*inv+127)/255;
+  outr=(FXREDVAL(color)*sa+dr*inv+127)/255;
+  outg=(FXGREENVAL(color)*sa+dg*inv+127)/255;
+  outb=(FXBLUEVAL(color)*sa+db*inv+127)/255;
+  if(outr>outa) outr=outa;
+  if(outg>outa) outg=outa;
+  if(outb>outa) outb=outa;
+  *p=(outa<<24)|(outr<<16)|(outg<<8)|outb;
+  }
+
+
+void alphaLine(FXAlphaDib& t,const FXRectangle& clip,FXint x1,FXint y1,FXint x2,FXint y2,FXColor color){
+  FXint dx=FXABS(x2-x1);
+  FXint dy=-FXABS(y2-y1);
+  FXint sx=x1<x2?1:-1;
+  FXint sy=y1<y2?1:-1;
+  FXint err=dx+dy;
+  FXint e2;
+  for(;;){
+    alphaBlend(t,clip,x1,y1,color,255);
+    if(x1==x2 && y1==y2) break;
+    e2=err+err;
+    if(e2>=dy){ err+=dy; x1+=sx; }
+    if(e2<=dx){ err+=dx; y1+=sy; }
+    }
+  }
+
+
+struct FXWin32Mask {
+  HDC      dc;
+  HBITMAP  bitmap;
+  HBITMAP  oldbitmap;
+  FXColor* pixels;
+  FXint    width;
+  FXint    height;
+  };
+
+static FXWin32Mask winmasks={nullptr,nullptr,nullptr,nullptr,0,0};
+
+
+FXbool ensureMask(FXint width,FXint height){
+  BITMAPINFO info;
+  if(width<1) width=1;
+  if(height<1) height=1;
+  if(winmasks.bitmap && winmasks.width>=width && winmasks.height>=height) return true;
+  if(winmasks.dc==nullptr){
+    winmasks.dc=CreateCompatibleDC(nullptr);
+    if(!winmasks.dc) return false;
+    }
+  if(winmasks.bitmap){
+    SelectObject(winmasks.dc,winmasks.oldbitmap);
+    DeleteObject(winmasks.bitmap);
+    winmasks.bitmap=nullptr;
+    winmasks.pixels=nullptr;
+    }
+  clearElms(&info,1);
+  info.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);
+  info.bmiHeader.biWidth=width;
+  info.bmiHeader.biHeight=-height;
+  info.bmiHeader.biPlanes=1;
+  info.bmiHeader.biBitCount=32;
+  info.bmiHeader.biCompression=BI_RGB;
+  winmasks.bitmap=CreateDIBSection(winmasks.dc,&info,DIB_RGB_COLORS,(void**)&winmasks.pixels,nullptr,0);
+  if(!winmasks.bitmap) return false;
+  winmasks.oldbitmap=(HBITMAP)SelectObject(winmasks.dc,winmasks.bitmap);
+  winmasks.width=width;
+  winmasks.height=height;
+  return true;
+  }
+
+
+void alphaDrawText(FXAlphaDib& t,const FXRectangle& clip,FXFont* font,FXColor color,FXint x,FXint baseline,const FXnchar* text,FXint count){
+  HFONT hfont;
+  FXint ascent,descent,width,height;
+  RECT rect;
+  HBRUSH brush;
+  if(!font || count<=0) return;
+  hfont=(HFONT)font->id();
+  if(!hfont) return;
+  ascent=font->getFontAscent();
+  descent=font->getFontDescent();
+  height=FXMAX(1,ascent+descent);
+  SelectObject(winmasks.dc,hfont);
+  SetTextAlign(winmasks.dc,TA_BASELINE|TA_LEFT);
+  width=FXMAX(1,fxWin32Text(winmasks.dc,hfont,0,0,text,count,false)+4);
+  if(!ensureMask(width,height)) return;
+  SelectObject(winmasks.dc,hfont);
+  SetTextAlign(winmasks.dc,TA_BASELINE|TA_LEFT);
+  SetBkMode(winmasks.dc,OPAQUE);
+  SetBkColor(winmasks.dc,RGB(0,0,0));
+  SetTextColor(winmasks.dc,RGB(255,255,255));
+  rect.left=0; rect.top=0; rect.right=width; rect.bottom=height;
+  brush=CreateSolidBrush(RGB(0,0,0));
+  FillRect(winmasks.dc,&rect,brush);
+  DeleteObject(brush);
+  fxWin32Text(winmasks.dc,hfont,0,ascent,text,count,true);
+  GdiFlush();
+  for(FXint my=0; my<height; my++){
+    FXColor* row=winmasks.pixels+(FXuval)my*winmasks.width;
+    for(FXint mx=0; mx<width; mx++){
+      FXuint cov=FXREDVAL(row[mx]);
+      if(cov) alphaBlend(t,clip,x+mx,baseline-ascent+my,color,cov);
+      }
+    }
+  }
+
+}
+
 /********************************************************************************
 *                                   MS-Windows                                  *
 ********************************************************************************/
@@ -240,6 +424,10 @@ FXColor FXDCWindow::readPixel(FXint x,FXint y){
 // Draw pixel in current foreground color
 void FXDCWindow::drawPoint(FXint x,FXint y){
   if(!surface){ fxerror("FXDCWindow::drawPoint: DC not connected to drawable.\n"); }
+  if(flags&FXWIN32_ALPHA_BIT){
+    FXAlphaDib t;
+    if(alphaTarget((FXID)surface->id(),t)){ alphaBlend(t,clip,x,y,fg,255); return; }
+    }
   ::SetPixel((HDC)ctx,x,y,devfg);
   }
 
@@ -268,6 +456,10 @@ void FXDCWindow::drawPointsRel(const FXPoint* points,FXuint npoints){
 // Draw line
 void FXDCWindow::drawLine(FXint x1,FXint y1,FXint x2,FXint y2){
   if(!surface){ fxerror("FXDCWindow::drawLine: DC not connected to drawable.\n"); }
+  if(flags&FXWIN32_ALPHA_BIT){
+    FXAlphaDib t;
+    if(alphaTarget((FXID)surface->id(),t)){ alphaLine(t,clip,x1,y1,x2,y2,fg); return; }
+    }
   if(antialias && style==LINE_SOLID && !needsPath){
     FXPoint points[2]={FXPoint((FXshort)x1,(FXshort)y1),FXPoint((FXshort)x2,(FXshort)y2)};
     if(drawAntialiasedLines((HDC)ctx,points,2,fg,width,join)) return;
@@ -291,6 +483,13 @@ void FXDCWindow::drawLine(FXint x1,FXint y1,FXint x2,FXint y2){
 void FXDCWindow::drawLines(const FXPoint* points,FXuint npoints){
   POINT pts[1360];      // Worst case limit according to MSDN
   if(!surface){ fxerror("FXDCWindow::drawLines: DC not connected to drawable.\n"); }
+  if(flags&FXWIN32_ALPHA_BIT){
+    FXAlphaDib t;
+    if(alphaTarget((FXID)surface->id(),t)){
+      for(FXuint i=0; i+1<npoints; i++) alphaLine(t,clip,points[i].x,points[i].y,points[i+1].x,points[i+1].y,fg);
+      return;
+      }
+    }
   if(antialias && style==LINE_SOLID && !needsPath){
     if(drawAntialiasedLines((HDC)ctx,points,npoints,fg,width,join)) return;
     }
@@ -366,6 +565,13 @@ void FXDCWindow::drawLinesRel(const FXPoint* points,FXuint npoints){
 void FXDCWindow::drawLineSegments(const FXSegment* segments,FXuint nsegments){
   POINT pts[2];
   if(!surface){ fxerror("FXDCWindow::drawLineSegments: DC not connected to drawable.\n"); }
+  if(flags&FXWIN32_ALPHA_BIT){
+    FXAlphaDib t;
+    if(alphaTarget((FXID)surface->id(),t)){
+      for(FXuint i=0; i<nsegments; i++) alphaLine(t,clip,segments[i].x1,segments[i].y1,segments[i].x2,segments[i].y2,fg);
+      return;
+      }
+    }
   if(needsNewPen) updatePen();
   if(needsPath){
     ::BeginPath((HDC)ctx);
@@ -476,6 +682,10 @@ void FXDCWindow::drawEllipse(FXint x,FXint y,FXint w,FXint h){
 // Fill using currently selected ROP code
 void FXDCWindow::fillRectangle(FXint x,FXint y,FXint w,FXint h){
   if(!surface){ fxerror("FXDCWindow::fillRectangle: DC not connected to drawable.\n"); }
+  if(flags&FXWIN32_ALPHA_BIT){
+    FXAlphaDib t;
+    if(alphaTarget((FXID)surface->id(),t)){ alphaFill(t,clip,x,y,w,h,fg,255); return; }
+    }
   if(needsNewBrush) updateBrush();
   HPEN hpen=(HPEN)::SelectObject((HDC)ctx,GetStockObject(NULL_PEN));
   ::Rectangle((HDC)ctx,x,y,x+w+1,y+h+1);
@@ -486,6 +696,13 @@ void FXDCWindow::fillRectangle(FXint x,FXint y,FXint w,FXint h){
 // Fill using currently selected ROP code
 void FXDCWindow::fillRectangles(const FXRectangle* rectangles,FXuint nrectangles){
   if(!surface){ fxerror("FXDCWindow::fillRectangles: DC not connected to drawable.\n"); }
+  if(flags&FXWIN32_ALPHA_BIT){
+    FXAlphaDib t;
+    if(alphaTarget((FXID)surface->id(),t)){
+      for(FXuint i=0; i<nrectangles; i++) alphaFill(t,clip,rectangles[i].x,rectangles[i].y,rectangles[i].w,rectangles[i].h,fg,255);
+      return;
+      }
+    }
   if(needsNewBrush) updateBrush();
   HPEN hpen=(HPEN)::SelectObject((HDC)ctx,GetStockObject(NULL_PEN));
   for(FXuint i=0; i<nrectangles; i++){
@@ -495,8 +712,16 @@ void FXDCWindow::fillRectangles(const FXRectangle* rectangles,FXuint nrectangles
   }
 
 
-// Per-pixel background alpha is not enabled on Win32 yet; keep the opaque fill
-void FXDCWindow::clearRectangleAlpha(FXint x,FXint y,FXint w,FXint h,FXuint){
+// Replace a rectangle with the foreground at an explicit alpha in the shared
+// shell DIB; alpha 255 remains an opaque fill
+void FXDCWindow::clearRectangleAlpha(FXint x,FXint y,FXint w,FXint h,FXuint alpha){
+  FXAlphaDib t;
+  if(!surface){ fxerror("FXDCWindow::clearRectangleAlpha: DC not connected to drawable.\n"); }
+  if(alphaTarget((FXID)surface->id(),t)){
+    flags|=FXWIN32_ALPHA_BIT;
+    alphaFill(t,clip,x,y,w,h,fg,alpha);
+    return;
+    }
   fillRectangle(x,y,w,h);
   }
 
@@ -752,21 +977,38 @@ void FXDCWindow::drawText(FXint x,FXint y,const FXchar* string,FXuint length){
   if(!surface){ fxerror("FXDCWindow::drawText: DC not connected to drawable.\n"); }
   if(!font){ fxerror("FXDCWindow::drawText: no font selected.\n"); }
   if(0<length){
-    FXint bkmode=::SetBkMode((HDC)ctx,TRANSPARENT);
     FXint count;
     if(length<4096){
       FXnchar sbuffer[4096];
       count=utf2ncs(sbuffer,string,4096,length);
+      if(flags&FXWIN32_ALPHA_BIT){
+        FXAlphaDib t;
+        if(alphaTarget((FXID)surface->id(),t)){
+          alphaDrawText(t,clip,font,fg,x,y,sbuffer,count);
+          return;
+          }
+        }
+      FXint bkmode=::SetBkMode((HDC)ctx,TRANSPARENT);
       fxWin32Text((HDC)ctx,(HFONT)font->id(),x,y,sbuffer,count,true);
+      ::SetBkMode((HDC)ctx,bkmode);
       }
     else{
       FXnchar* dbuffer=nullptr;
       if(!allocElms(dbuffer,length)){ throw FXResourceException("unable allocate memory in FXDCWindow."); }
       count=utf2ncs(dbuffer,string,length,length);
+      if(flags&FXWIN32_ALPHA_BIT){
+        FXAlphaDib t;
+        if(alphaTarget((FXID)surface->id(),t)){
+          alphaDrawText(t,clip,font,fg,x,y,dbuffer,count);
+          freeElms(dbuffer);
+          return;
+          }
+        }
+      FXint bkmode=::SetBkMode((HDC)ctx,TRANSPARENT);
       fxWin32Text((HDC)ctx,(HFONT)font->id(),x,y,dbuffer,count,true);
+      ::SetBkMode((HDC)ctx,bkmode);
       freeElms(dbuffer);
       }
-    ::SetBkMode((HDC)ctx,bkmode);
     }
   }
 

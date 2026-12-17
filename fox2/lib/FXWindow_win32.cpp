@@ -102,6 +102,9 @@ void fxplatformAttachWindow(const FXWindowCreateInfo& info,FXID window){
 
 // Destroy a native window we own
 void fxplatformDestroyWindow(void*,FXID window,FXID shell,FXID,FXID xdndaware){
+  // Drop the per-pixel background alpha state first
+  fxwin32AlphaDestroyWindow(window);
+
   // A popup carries its drop shadow in a second window
   fxshadowDestroy(window);
 
@@ -117,12 +120,14 @@ void fxplatformDestroyWindow(void*,FXID window,FXID shell,FXID,FXID xdndaware){
 
 // Get this window's device context
 FXID FXWindow::GetDC() const {
-  return ::GetDC((HWND)xid);
+  FXID hdc=fxwin32AlphaGetDC(xid);
+  return hdc ? hdc : ::GetDC((HWND)xid);
   }
 
 
 // Release it
 int FXWindow::ReleaseDC(FXID hdc) const {
+  if(fxwin32AlphaReleaseDC(xid,hdc)) return 1;
   return ::ReleaseDC((HWND)xid,(HDC)hdc);
   }
 
@@ -892,6 +897,9 @@ void FXWindow::setOpacity(FXint percent){
   LONG_PTR style;
   opacity=FXCLAMP(0,percent,100);
   if(!xid || !isShell()) return;
+  // In background-alpha mode the shell owns WS_EX_LAYERED and presents a
+  // per-pixel bitmap; whole-window opacity is not mixed into that surface
+  if(fxwin32AlphaActive(xid)) return;
   hwnd=(HWND)xid;
   style=GetWindowLongPtr(hwnd,GWL_EXSTYLE);
   if(opacity>=100){
@@ -909,6 +917,12 @@ void FXWindow::setOpacity(FXint percent){
 // Layered windows are available on all supported Win32 versions
 FXbool FXWindow::isOpacitySupported() const {
   return true;
+  }
+
+
+// Enable or disable per-pixel background alpha for the shell of this widget
+void fxplatformSetWindowBackgroundAlpha(FXWindow* window,FXbool on){
+  if(window) fxwin32AlphaSetWidget(window->id(),on);
   }
 
 

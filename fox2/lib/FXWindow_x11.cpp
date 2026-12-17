@@ -1231,6 +1231,11 @@ FXbool FXWindow::isOpacitySupported() const {
   }
 
 
+
+// X11 per-pixel background alpha is capability-gated and not enabled yet
+void fxplatformSetWindowBackgroundAlpha(FXWindow*,FXbool){
+  }
+
 }
 
 #endif

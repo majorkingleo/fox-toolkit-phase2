@@ -270,6 +270,11 @@ void fxplatformReleaseMouseGrab(void* display,FXID cursor){
 void fxplatformReleaseKeyboardGrab(void* display,FXTime time){
   }
 
+
+// Wayland surfaces are already premultiplied ARGB; nothing extra to enable
+void fxplatformSetWindowBackgroundAlpha(FXWindow*,FXbool){
+  }
+
 }
 
 #endif

@@ -52,6 +52,7 @@
 #include "fxterminalparser.h"
 #include "fxpty.h"
 #include "fxplatform.h"
+#include "fxplatformwindow.h"
 
 #include <vector>
 #include <algorithm>
@@ -472,6 +473,7 @@ static void applyTerminalTransparency(FXTerminal *term,FXTerminalPrivate *p){
   FXWindow *shell;
   FXint want;
   p->transparency=mode;
+  fxplatformSetWindowBackgroundAlpha(term,mode==TRANSPARENCY_BACKGROUND);
   if((shell=term->getShell())!=nullptr){
     want=(mode==TRANSPARENCY_WINDOW) ? p->backgroundopacity : 100;
     if(shell->isOpacitySupported()){
@@ -635,6 +637,7 @@ FXTerminal::~FXTerminal(){
   if(priv){
     removeWatches();
     getApp()->removeTimeout(this,ID_BLINK);
+    fxplatformSetWindowBackgroundAlpha(this,false);
     priv->pty.close();
     if(priv->customfont){
       priv->customfont->destroy();
