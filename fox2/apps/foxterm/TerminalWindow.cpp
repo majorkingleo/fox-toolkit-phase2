@@ -285,6 +285,7 @@ FXbool TerminalWindow::addTab(FXTerminalLaunch l,FXString profileid,const FXStri
   // encoding of the session it was made from
   found=profiles.find(tab.profileid);
   view->setEncoding(encoding.empty() ? (found>=0 ? profiles.at(found).encoding : FXString("UTF-8")) : encoding);
+  if(found>=0) view->setFontFace(profiles.at(found).fontFace);
   tabs.push_back(tab);
   tabbar->addTitle(tab.title);
   selectTab((FXint)tabs.size()-1);
@@ -937,6 +938,7 @@ long TerminalWindow::onCmdSettings(FXObject*,FXSelector,void*){
   FXSpinner *scrollback;
   FXComboBox *kindcombo;
   FXComboBox *encodingcombo;
+  FXComboBox *fontcombo;
   if(index<0) index=0;
   profile=&profiles.at(index);
   body=new FXVerticalFrame(&dialog,FXuint(LAYOUT_FILL_X)|FXuint(LAYOUT_FILL_Y),0,0,0,0,8,8,8,8,6,6);
@@ -963,12 +965,25 @@ long TerminalWindow::onCmdSettings(FXObject*,FXSelector,void*){
   kindcombo=new FXComboBox(row,10,nullptr,0,FXuint(COMBOBOX_NORMAL)|FXuint(LAYOUT_CENTER_Y));
   kindcombo->appendItem("xterm");
   kindcombo->appendItem("vt100");
+  kindcombo->setNumVisible(2);
   kindcombo->setCurrentItem(profile->kind==TERMINAL_VT100 ? 1 : 0);
   row=new FXHorizontalFrame(body,LAYOUT_FILL_X);
   new FXLabel(row,"Encoding:",nullptr,FXuint(LAYOUT_CENTER_Y)|FXuint(JUSTIFY_RIGHT),0,0,110,0);
   encodingcombo=new FXComboBox(row,14,nullptr,0,FXuint(COMBOBOX_NORMAL)|FXuint(LAYOUT_CENTER_Y));
   for(FXint i=0; i<FXTerminal::getSupportedEncodingCount(); i++) encodingcombo->appendItem(FXTerminal::getSupportedEncodingName(i));
+  encodingcombo->setNumVisible(FXMIN(FXMAX(1,encodingcombo->getNumItems()),12));
   encodingcombo->setCurrentItem(FXMAX(0,FXTerminal::findEncoding(profile->encoding)));
+  row=new FXHorizontalFrame(body,LAYOUT_FILL_X);
+  new FXLabel(row,"Font:",nullptr,FXuint(LAYOUT_CENTER_Y)|FXuint(JUSTIFY_RIGHT),0,0,110,0);
+  fontcombo=new FXComboBox(row,26,nullptr,0,FXuint(COMBOBOX_NORMAL)|FXuint(LAYOUT_FILL_X)|FXuint(LAYOUT_CENTER_Y));
+  fontcombo->appendItem("Default (Automatic)");
+  for(FXint i=0; i<FXTerminal::getTerminalFontCount(); i++) fontcombo->appendItem(FXTerminal::getTerminalFontName(i));
+  fontcombo->setNumVisible(FXMIN(FXMAX(1,fontcombo->getNumItems()),12));
+  fontcombo->setCurrentItem(0);
+  if(!profile->fontFace.empty()){
+    FXint fontindex=FXTerminal::findTerminalFont(profile->fontFace);
+    if(fontindex>=0) fontcombo->setCurrentItem(fontindex+1);
+    }
   row=new FXHorizontalFrame(body,LAYOUT_FILL_X);
   new FXLabel(row,"Scrollback:",nullptr,FXuint(LAYOUT_CENTER_Y)|FXuint(JUSTIFY_RIGHT),0,0,110,0);
   scrollback=new FXSpinner(row,7,nullptr,0,FXuint(SPIN_NORMAL)|FXuint(LAYOUT_CENTER_Y));
@@ -987,6 +1002,13 @@ long TerminalWindow::onCmdSettings(FXObject*,FXSelector,void*){
     if(profile->kind==TERMINAL_VT100) profile->term="vt100";
     else if(profile->term.empty()) profile->term="xterm-256color";
     profile->encoding=FXTerminal::getSupportedEncodingName(FXMAX(0,encodingcombo->getCurrentItem()));
+    {
+      FXint fontindex=fontcombo->getCurrentItem();
+      profile->fontFace=fontindex>0 ? fontcombo->getItem(fontindex) : FXString::null;
+      for(size_t i=0; i<tabs.size(); i++){
+        if(tabs[i].profileid==profile->id) tabs[i].view->setFontFace(profile->fontFace);
+        }
+      }
     profile->scrollback=scrollback->getValue();
     profiles.save(getApp()->reg());
     getApp()->reg().write();

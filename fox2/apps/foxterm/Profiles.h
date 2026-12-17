@@ -35,6 +35,7 @@ struct TerminalProfile {
   FXString directory;
   FXString term;
   FXString encoding;            // character encoding of a new session
+  FXString fontFace;            // empty means the automatic fixed-pitch face
   FXint    kind;
   FXint    scrollback;
   FXint    cursor;

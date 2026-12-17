@@ -54,6 +54,7 @@
 #include "fxplatform.h"
 
 #include <vector>
+#include <algorithm>
 
 using namespace FX;
 
@@ -120,10 +121,12 @@ struct FXTerminalPrivate {
   FXColor               cursorcolor;
   FXColor               selbackcolor;
   FXColor               seltextcolor;
+  FXFont               *customfont;
+  FXString              fontface;
   FXint                 requestedtransparency;
   FXint                 transparency;
   FXint                 backgroundopacity;
-  FXTerminalPrivate():parser(screen,&charset),font(nullptr),notify(nullptr),notifyselector(0),cellw(1),cellh(1),ascent(1),padding(-1),marginleft(0),marginright(0),margintop(0),marginbottom(0),contentwidth(1),contentheight(1),selstartrow(-1),selstartcol(-1),selendrow(-1),selendcol(-1),anchorrow(-1),anchorcol(-1),mousemode(0),mousereport(false),rightreport(false),follow(true),blinkon(true),fixedpitch(false),readwatch(false),writewatch(false),exitnotified(false),kind(TERMINAL_XTERM),findflags(0),findindex(-1),lastbell(0),defaultfg(FXRGB(204,204,204)),defaultbg(FXRGB(12,12,12)),cursorcolor(FXRGB(255,255,255)),selbackcolor(FXRGB(38,79,120)),seltextcolor(FXRGB(255,255,255)),requestedtransparency(TRANSPARENCY_OFF),transparency(TRANSPARENCY_OFF),backgroundopacity(100){ }
+  FXTerminalPrivate():parser(screen,&charset),font(nullptr),notify(nullptr),notifyselector(0),cellw(1),cellh(1),ascent(1),padding(-1),marginleft(0),marginright(0),margintop(0),marginbottom(0),contentwidth(1),contentheight(1),selstartrow(-1),selstartcol(-1),selendrow(-1),selendcol(-1),anchorrow(-1),anchorcol(-1),mousemode(0),mousereport(false),rightreport(false),follow(true),blinkon(true),fixedpitch(false),readwatch(false),writewatch(false),exitnotified(false),kind(TERMINAL_XTERM),findflags(0),findindex(-1),lastbell(0),defaultfg(FXRGB(204,204,204)),defaultbg(FXRGB(12,12,12)),cursorcolor(FXRGB(255,255,255)),selbackcolor(FXRGB(38,79,120)),seltextcolor(FXRGB(255,255,255)),customfont(nullptr),fontface(FXString::null),requestedtransparency(TRANSPARENCY_OFF),transparency(TRANSPARENCY_OFF),backgroundopacity(100){ }
   };
 
 
@@ -480,6 +483,81 @@ static void applyTerminalTransparency(FXTerminal *term,FXTerminalPrivate *p){
   }
 
 
+// Well-known terminal faces across Linux, Windows and macOS, alphabetically
+// sorted. Only the ones that are installed and really resolve to that family
+// are listed by the chooser.
+static const FXchar* const terminalfaces[]={
+  "Adwaita Mono","Andale Mono","Anonymous Pro","Bitstream Vera Sans Mono",
+  "Cascadia Code","Cascadia Mono","Consolas","Courier New","Cousine",
+  "DejaVu Sans Mono","Droid Sans Mono","Fira Code","Fira Mono","Hack",
+  "IBM Plex Mono","Inconsolata","JetBrains Mono","Liberation Mono",
+  "Lucida Console","Menlo","Meslo LG L","Meslo LG M","Meslo LG S","Monaco",
+  "Noto Sans Mono","PT Mono","Roboto Mono","SF Mono","Source Code Pro",
+  "Terminus","Ubuntu Mono","Victor Mono"
+  };
+
+
+// Return the installed subset of the well-known terminal faces
+static const std::vector<FXString>& installedTerminalFonts(){
+  static FXApp* cachedapp=nullptr;
+  static std::vector<FXString> cached;
+  FXApp *app=FXApp::instance();
+  FXFont *font;
+  FXFontDesc desc;
+  FXFontDesc actual;
+  FXString matched;
+  if(cachedapp!=app){
+    cached.clear();
+    cachedapp=app;
+    if(app && app->isInitialized() && app->getNormalFont()){
+      desc=app->getNormalFont()->getFontDesc();
+      for(FXuint i=0; i<ARRAYNUMBER(terminalfaces); i++){
+        fxstrlcpy(desc.face,terminalfaces[i],sizeof(desc.face));
+        font=new FXFont(app,desc);
+        font->create();
+        actual=font->getActualFontDesc();
+        matched=FXString(actual.face).before('[').trimEnd();
+        if(font->isFontMono() && FXString::comparecase(matched.text(),terminalfaces[i])==0){
+          cached.push_back(terminalfaces[i]);
+          }
+        font->destroy();
+        delete font;
+        }
+      std::sort(cached.begin(),cached.end(),[](const FXString& a,const FXString& b){
+        return FXString::comparecase(a.text(),b.text())<0;
+        });
+      }
+    }
+  return cached;
+  }
+
+
+// Create a font for the terminal face, keeping the size and metrics of the
+// theme fixed pitch role; return null when the face is not that installed face
+static FXFont* createTerminalFont(FXApp* app,const FXString& face,FXint dpivalue){
+  FXFont *base;
+  FXFont *font;
+  FXFontDesc desc;
+  FXFontDesc actual;
+  FXString wanted;
+  FXString matched;
+  if(!app || !app->isInitialized() || face.empty()) return nullptr;
+  base=app->getRoleFont(FONT_MONO,dpivalue);
+  desc=base->getFontDesc();
+  wanted=face.before('[').trimEnd();
+  fxstrlcpy(desc.face,wanted.text(),sizeof(desc.face));
+  font=new FXFont(app,desc);
+  font->setResolution(base->getResolution());
+  font->create();
+  actual=font->getActualFontDesc();
+  matched=FXString(actual.face).before('[').trimEnd();
+  if(font->isFontMono() && FXString::comparecase(matched.text(),wanted.text())==0) return font;
+  font->destroy();
+  delete font;
+  return nullptr;
+  }
+
+
 // Return the text of a selected cell range
 static FXString selectedText(FXTerminalPrivate *p){
   FXint r1,c1,r2,c2;
@@ -558,6 +636,11 @@ FXTerminal::~FXTerminal(){
     removeWatches();
     getApp()->removeTimeout(this,ID_BLINK);
     priv->pty.close();
+    if(priv->customfont){
+      priv->customfont->destroy();
+      delete priv->customfont;
+      priv->customfont=nullptr;
+      }
     delete priv;
     priv=nullptr;
     }
@@ -952,6 +1035,65 @@ FXint FXTerminal::getTerminalKind() const {
   }
 
 
+// Change the terminal font face; empty restores the theme fixed-pitch font
+void FXTerminal::setFontFace(const FXString& face){
+  FXString wanted;
+  FXFont *custom;
+  if(!priv) return;
+  wanted=face.before('[').trimEnd();
+  if(priv->customfont){
+    priv->customfont->destroy();
+    delete priv->customfont;
+    priv->customfont=nullptr;
+    }
+  priv->fontface=FXString::null;
+  priv->font=getApp()->getRoleFont(FONT_MONO,getWindowDPI());
+  if(!wanted.empty()){
+    if((custom=createTerminalFont(getApp(),wanted,getWindowDPI()))!=nullptr){
+      priv->customfont=custom;
+      priv->font=custom;
+      priv->fontface=wanted;
+      }
+    }
+  if(getComposeContext()) getComposeContext()->setFont(priv->font);
+  updateMetrics(priv);
+  recalc();
+  layout();
+  update();
+  }
+
+
+// Return the selected font face, or empty for the theme fixed-pitch font
+FXString FXTerminal::getFontFace() const {
+  return priv ? priv->fontface : FXString::null;
+  }
+
+
+// Return the number of installed well-known terminal fonts
+FXint FXTerminal::getTerminalFontCount(){
+  return (FXint)installedTerminalFonts().size();
+  }
+
+
+// Return the sorted name of an installed well-known terminal font
+FXString FXTerminal::getTerminalFontName(FXint index){
+  const std::vector<FXString>& fonts=installedTerminalFonts();
+  if(index<0 || index>=(FXint)fonts.size()) return FXString::null;
+  return fonts[index];
+  }
+
+
+// Return the index of an installed well-known terminal font, or -1
+FXint FXTerminal::findTerminalFont(const FXString& name){
+  const std::vector<FXString>& fonts=installedTerminalFonts();
+  FXString wanted=name.before('[').trimEnd();
+  for(FXint i=0; i<(FXint)fonts.size(); i++){
+    if(FXString::comparecase(fonts[i].text(),wanted.text())==0) return i;
+    }
+  return -1;
+  }
+
+
 // Return columns
 FXint FXTerminal::getColumns() const {
   return priv ? priv->screen.getColumns() : 0;
@@ -1302,7 +1444,7 @@ FXint FXTerminal::getFindCount() const {
 void FXTerminal::applyTheme(FXTheme* theme){
   FXScrollArea::applyTheme(theme);
   if(!priv) return;
-  priv->font=getApp()->retargetRoleFont(priv->font,FONT_MONO,getWindowDPI());
+  if(!priv->customfont) priv->font=getApp()->retargetRoleFont(priv->font,FONT_MONO,getWindowDPI());
   updateMetrics(priv);
   if(0<=priv->padding){
     priv->padding=defaultPadding(getApp());

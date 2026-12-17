@@ -2335,6 +2335,12 @@ from `M`: 11 px cells for an 8 px grid, which is the letter spacing of V1.
   fixed pitch face is now `Hack` on POSIX when installed (the Konsole face) and
   `Cascadia Mono`/`Consolas` on Windows; a substituted family no longer hides
   the next candidate.
+- The profile dialog has a Font chooser: Default (Automatic) plus the installed
+  subset of a cross-platform list of well-known terminal faces sorted by name.
+  A selection is stored as `[PROFILE.id] font`, is applied to the open tabs of
+  that profile when OK is chosen, and is used by new tabs from that profile.
+  `FXTerminal::getTerminalFontCount()/getTerminalFontName()/findTerminalFont()`
+  provide the sorted installed list.
 - `FXTerminal::onPaint()` draws a run of cells that share foreground,
   background and attributes with one `drawText()`, plus one underline,
   overline or strike line per run. Runs are only joined for a fixed pitch face

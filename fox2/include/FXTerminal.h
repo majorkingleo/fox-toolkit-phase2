@@ -220,6 +220,22 @@ public:
   /// Return the terminal kind
   FXint getTerminalKind() const;
 
+  /// Change the terminal font face; an empty face restores the theme fixed
+  /// pitch font. A face that is not an installed fixed-pitch font is ignored.
+  void setFontFace(const FXString& face);
+
+  /// Return the selected font face, or empty for the theme fixed-pitch font
+  FXString getFontFace() const;
+
+  /// Return the number of installed well-known terminal fonts
+  static FXint getTerminalFontCount();
+
+  /// Return the sorted name of an installed well-known terminal font
+  static FXString getTerminalFontName(FXint index);
+
+  /// Return the index of an installed well-known terminal font, or -1
+  static FXint findTerminalFont(const FXString& name);
+
   /// Return the number of columns
   FXint getColumns() const;
 
