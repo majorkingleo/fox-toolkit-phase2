@@ -82,6 +82,24 @@ static FXColor blendColor(FXColor a,FXColor b,FXint percent){
   }
 
 
+// Shorten a label to fit the given width, optionally ending in an ellipsis
+static FXString fitLabel(const FXString& text,FXFont* font,FXint width,FXbool ellipsis){
+  if(text.empty() || width<=0) return FXString::null;
+  if(font->getTextWidth(text)<=width) return text;
+  FXString tail=ellipsis ? FXString("...") : FXString::null;
+  FXint maxw=width-font->getTextWidth(tail);
+  if(maxw<0) return FXString::null;
+  FXint best=0;
+  for(FXint p=0; p<text.length(); ){
+    FXint next=text.inc(p);
+    if(font->getTextWidth(text.text(),next)>maxw) break;
+    best=next;
+    p=next;
+    }
+  return text.left(best)+tail;
+  }
+
+
 // Map
 FXDEFMAP(FXTabItem) FXTabItemMap[]={
   FXMAPFUNC(SEL_PAINT,0,FXTabItem::onPaint),
@@ -111,6 +129,16 @@ FXTabItem::FXTabItem(FXTabBar* p,const FXString& text,FXIcon* ic,FXuint opts,FXi
 
 // If window can have focus
 FXbool FXTabItem::canFocus() const { return true; }
+
+
+// Minimum width when tabs are compressed before scrolling
+FXint FXTabItem::getMinWidth(){
+  FXint iw=icon?getScaledIcon(icon)->getWidth():0;
+  FXint ew=font->getTextWidth("...");
+  FXint w=padleft+padright+(border<<1)+iw+ew;
+  if(iw && !label.empty()) w+=spacing;
+  return FXMAX(w,scale(48));
+  }
 
 
 // Cursor entered the tab; repaint with the hover face.  The app does not
@@ -360,13 +388,26 @@ void FXTabItem::paintTab(FXDCWindow& dc,FXEvent* ev){
       break;
       }
     }
-  if(!label.empty()){
-    tw=labelWidth(label);
-    th=labelHeight(label);
+  FXString text=label;
+  FXint hot=hotoff;
+  if(!text.empty()){
+    tw=labelWidth(text);
+    th=labelHeight(text);
     }
   if(icon){
     iw=getScaledIcon(icon)->getWidth();
     ih=getScaledIcon(icon)->getHeight();
+    }
+  // When a tab is compressed its label is elided instead of clipped
+  if(!text.empty()){
+    FXint s=(iw&&tw)?spacing:0;
+    FXint room=width-padleft-padright-(border<<1)-iw-s;
+    if(tw>room){
+      FXint ew=font->getTextWidth("...");
+      text=fitLabel(text,font,room,room>ew);
+      tw=text.empty()?0:font->getTextWidth(text);
+      if(hot>=text.length()) hot=-1;
+      }
     }
   just_x(tx,ix,tw,iw);
   just_y(ty,iy,th,ih);
@@ -376,11 +417,11 @@ void FXTabItem::paintTab(FXDCWindow& dc,FXEvent* ev){
     else
       dc.drawIconSunken(getScaledIcon(icon),ix,iy);
     }
-  if(!label.empty()){
+  if(!text.empty()){
     dc.setFont(font);
     if(isEnabled()){
       dc.setForeground(textColor);
-      drawLabel(dc,label,hotoff,tx,ty,tw,th);
+      drawLabel(dc,text,hot,tx,ty,tw,th);
       if(hasFocus() && !themed){
         dc.drawFocusRectangle(border+1,border+1,width-2*border-2,height-2*border-2);
         }
@@ -388,13 +429,13 @@ void FXTabItem::paintTab(FXDCWindow& dc,FXEvent* ev){
     else{
       if(themed){
         dc.setForeground(theme->color(ROLE_TEXT_DISABLED));
-        drawLabel(dc,label,hotoff,tx,ty,tw,th);
+        drawLabel(dc,text,hot,tx,ty,tw,th);
         }
       else{
         dc.setForeground(hiliteColor);
-        drawLabel(dc,label,hotoff,tx+1,ty+1,tw,th);
+        drawLabel(dc,text,hot,tx+1,ty+1,tw,th);
         dc.setForeground(shadowColor);
-        drawLabel(dc,label,hotoff,tx,ty,tw,th);
+        drawLabel(dc,text,hot,tx,ty,tw,th);
         }
       }
     }

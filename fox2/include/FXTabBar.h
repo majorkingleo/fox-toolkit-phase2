@@ -28,6 +28,9 @@
 namespace FX {
 
 
+class FXMenuPane;
+
+
 /// Tab Book options
 enum {
   TABBOOK_TOPTABS    = 0,                                   /// Tabs on top (default)
@@ -53,10 +56,31 @@ enum {
 class FXAPI FXTabBar : public FXPacker {
   FXDECLARE(FXTabBar)
 protected:
-  FXint current;        // Current tab index
-  FXint shift;          // Shift amount
+  FXint        current;        // Current tab index
+  FXint        shift;          // Shift amount
+  FXint        buttonSize;     // Overflow button size
+  FXint        stripX;         // Tab strip x position
+  FXint        stripY;         // Tab strip y position
+  FXint        stripW;         // Tab strip width
+  FXint        stripH;         // Tab strip height
+  FXint        hotButton;      // Overflow button under the cursor
+  FXint        scrollStep;     // Pending scroll step in tabs
+  FXint        lastStripLen;   // Last strip length along the scroll axis
+  FXbool       overflow;       // Tabs overflow the strip
+  FXbool       reveal;         // Current tab must be revealed
+  FXbool       scrollBack;     // Previous tab is reachable
+  FXbool       scrollForward;  // Next tab is reachable
+  FXMenuPane  *overflowMenu;   // Popup menu of all tabs
 protected:
-  FXTabBar(){}
+  FXTabBar():current(0),shift(0),buttonSize(0),stripX(0),stripY(0),stripW(0),stripH(0),hotButton(0),scrollStep(0),lastStripLen(0),overflow(false),reveal(true),scrollBack(false),scrollForward(false),overflowMenu(nullptr){}
+  FXbool fitTabs(FXint* len,const FXint* nat,const FXint* mins,FXint ntabs,FXint avail,FXbool sideways) const;
+  FXbool getButtonBounds(FXint which,FXint& x,FXint& y,FXint& w,FXint& h) const;
+  FXint getButtonAt(FXint x,FXint y) const;
+  void scrollTabs(FXint steps);
+  void showOverflowMenu();
+  void paintOverflowButtons(FXDCWindow& dc);
+  virtual FXint getNumTabs() const;
+  virtual FXWindow* getTabItem(FXint index) const;
 private:
   FXTabBar(const FXTabBar&);
   FXTabBar& operator=(const FXTabBar&);
@@ -69,6 +93,11 @@ public:
   long onFocusLeft(FXObject*,FXSelector,void*);
   long onFocusRight(FXObject*,FXSelector,void*);
   long onCmdOpenItem(FXObject*,FXSelector,void*);
+  long onLeftBtnPress(FXObject*,FXSelector,void*);
+  long onLeftBtnRelease(FXObject*,FXSelector,void*);
+  long onMotion(FXObject*,FXSelector,void*);
+  long onLeave(FXObject*,FXSelector,void*);
+  long onMouseWheel(FXObject*,FXSelector,void*);
   long onCmdSetValue(FXObject*,FXSelector,void*);
   long onCmdSetIntValue(FXObject*,FXSelector,void*);
   long onCmdGetIntValue(FXObject*,FXSelector,void*);
@@ -115,6 +144,12 @@ public:
   /// Return the currently active tab item
   FXint getCurrent() const { return current; }
 
+  /// Return true if the tabs do not all fit and can be scrolled
+  FXbool isOverflow() const { return overflow; }
+
+  /// Return the current scroll offset of the tab strip
+  FXint getShift() const { return shift; }
+
   /// Return tab bar style
   FXuint getTabStyle() const;
 
@@ -126,6 +161,9 @@ public:
 
   /// Load from stream
   virtual void load(FXStream& store) override;
+
+  /// Destructor
+  virtual ~FXTabBar();
   };
 
 }

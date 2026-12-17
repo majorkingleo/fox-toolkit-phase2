@@ -89,6 +89,9 @@ public:
   /// Returns true because a tab item can receive focus
   virtual FXbool canFocus() const override;
 
+  /// Return the minimum width used when tabs have to be compressed
+  virtual FXint getMinWidth();
+
   /// Return current tab item orientation
   FXuint getTabOrientation() const;
 

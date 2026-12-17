@@ -40,6 +40,7 @@ public:
   long onLeftBtnPress(FXObject*,FXSelector,void*);
   long onLeftBtnRelease(FXObject*,FXSelector,void*);
   virtual FXint getDefaultWidth() override;
+  virtual FXint getMinWidth() override;
   ChartTabItem(FXTabBar* p,const FXString& text,FXIcon* normal,FXIcon* hover,FXIcon* pressed,FXIcon* close,FXIcon* closeHover,FXIcon* closeDown,FXObject* target,FXSelector selector,FXSelector closeSel);
     void setDetachIcons(FXIcon* normal,FXIcon* hover,FXIcon* pressed);
     void setCloseIcons(FXIcon* normal,FXIcon* hover,FXIcon* pressed);

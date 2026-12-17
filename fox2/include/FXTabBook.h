@@ -61,6 +61,9 @@ public:
   long onFocusLeft(FXObject*,FXSelector,void*);
   long onFocusRight(FXObject*,FXSelector,void*);
   long onCmdOpenItem(FXObject*,FXSelector,void*);
+protected:
+  virtual FXint getNumTabs() const override;
+  virtual FXWindow* getTabItem(FXint index) const override;
 public:
 
   /// Construct tab book

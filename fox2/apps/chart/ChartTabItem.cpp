@@ -56,6 +56,11 @@ FXint ChartTabItem::getDefaultWidth(){
   }
 
 
+FXint ChartTabItem::getMinWidth(){
+  return FXTabItem::getMinWidth()+scale(28);
+  }
+
+
 void ChartTabItem::paintTab(FXDCWindow& dc,FXEvent* ev){
   FXTabItem::paintTab(dc,ev);
   if(closeIcon){

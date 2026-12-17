@@ -43,6 +43,7 @@
 #include "FXDCWindow.h"
 #include "FXApp.h"
 #include "FXIcon.h"
+#include "FXTabItem.h"
 #include "FXTabBook.h"
 
 /*
@@ -86,6 +87,23 @@ FXIMPLEMENT(FXTabBook,FXTabBar,FXTabBookMap,ARRAYNUMBER(FXTabBookMap))
 
 // Make a tab book
 FXTabBook::FXTabBook(FXComposite* p,FXObject* tgt,FXSelector sel,FXuint opts,FXint x,FXint y,FXint w,FXint h,FXint pl,FXint pr,FXint pt,FXint pb):FXTabBar(p,tgt,sel,opts,x,y,w,h,pl,pr,pt,pb){
+  }
+
+
+// Number of tab/page pairs
+FXint FXTabBook::getNumTabs() const {
+  return numChildren()>>1;
+  }
+
+
+// Return tab item at the given tab index
+FXWindow* FXTabBook::getTabItem(FXint index) const {
+  FXWindow *tab;
+  if(index<0) return nullptr;
+  for(tab=getFirst(); tab && tab->getNext(); tab=tab->getNext()->getNext()){
+    if(index--==0) return tab;
+    }
+  return nullptr;
   }
 
 
@@ -181,13 +199,26 @@ FXint FXTabBook::getDefaultHeight(){
 
 // Recalculate layout
 void FXTabBook::layout(){
-  FXint i,xx,yy,x,y,w,h,px,py,pw,ph,maxtabw,maxtabh,cumw,cumh,newcurrent;
+  FXint i,n,firsttab,lasttab,curfirst,w,h,maxtabw,maxtabh,total,avail,viewstart,viewlen,pos;
+  FXint px,py,pw,ph,innerx,innery,innerw,innerh,stripstart,striplen;
   FXWindow *raisepane=nullptr;
   FXWindow *raisetab=nullptr;
   FXWindow *pane,*tab;
   FXuint hints;
+  FXbool sideways=(options&TABBOOK_SIDEWAYS)!=0;
+  FXint newcurrent=-1;
 
-  newcurrent=-1;
+  innerx=border+padleft;
+  innery=border+padtop;
+  innerw=width-padleft-padright-(border<<1);
+  innerh=height-padtop-padbottom-(border<<1);
+  if(innerw<0) innerw=0;
+  if(innerh<0) innerh=0;
+
+  n=numChildren()>>1;
+  FXArray<FXint> nat(n),mins(n),len(n),cum(n+1);
+  FXArray<FXbool> vis(n);
+  for(i=0; i<n; i++){ nat[i]=mins[i]=len[i]=0; vis[i]=false; }
 
   // Measure tabs again
   maxtabw=maxtabh=0;
@@ -199,205 +230,247 @@ void FXTabBook::layout(){
       if(hints&LAYOUT_FIX_HEIGHT) h=tab->getHeight(); else h=tab->getDefaultHeight();
       if(w>maxtabw) maxtabw=w;
       if(h>maxtabh) maxtabh=h;
+      if(0<=i && i<n) vis[i]=true;
       }
     }
 
   // Changes current only if old current no longer visible
+  if(newcurrent!=current) reveal=true;
   current=newcurrent;
+  if(current<0){
+    overflow=false;
+    buttonSize=0;
+    shift=0;
+    stripX=innerx; stripY=innery; stripW=innerw; stripH=innerh;
+    flags&=~FLAG_DIRTY;
+    return;
+    }
 
-  // Left or right tabs
-  if(options&TABBOOK_SIDEWAYS){
+  // Natural and minimum tab lengths along the strip axis
+  for(tab=getFirst(),i=0; tab && tab->getNext(); tab=tab->getNext()->getNext(),i++){
+    if(vis[i]){
+      hints=tab->getLayoutHints();
+      if(sideways){
+        if(hints&LAYOUT_FIX_HEIGHT) nat[i]=tab->getHeight();
+        else if(options&PACK_UNIFORM_HEIGHT) nat[i]=maxtabh;
+        else nat[i]=tab->getDefaultHeight();
+        mins[i]=nat[i];
+        }
+      else{
+        if(hints&LAYOUT_FIX_WIDTH) nat[i]=tab->getWidth();
+        else if(options&PACK_UNIFORM_WIDTH) nat[i]=maxtabw;
+        else nat[i]=tab->getDefaultWidth();
+        if(hints&LAYOUT_FIX_WIDTH) mins[i]=nat[i];
+        else if(tab->isMemberOf(FXMETACLASS(FXTabItem))) mins[i]=FXMIN(nat[i],static_cast<FXTabItem*>(tab)->getMinWidth());
+        else mins[i]=FXMIN(nat[i],scale(48));
+        }
+      }
+    }
 
-    // Place panel
+  // Panel and strip band geometry
+  if(sideways){
     px=(options&TABBOOK_BOTTOMTABS) ? border+padleft : border+padleft+maxtabw-2;
     py=border+padtop;
-    pw=width-padleft-padright-(border<<1)-maxtabw+2;
-    ph=height-padtop-padbottom-(border<<1);
-
-    // Scroll as appropriate
-    for(tab=getFirst(),cumh=i=0; tab && tab->getNext(); tab=tab->getNext()->getNext(),i++){
-      if(tab->shown()){
-        hints=tab->getLayoutHints();
-        if(hints&LAYOUT_FIX_HEIGHT) h=tab->getHeight();
-        else if(options&PACK_UNIFORM_HEIGHT) h=maxtabh;
-        else h=tab->getDefaultHeight();
-        if(i==current){
-          if(tab->getNext()->getNext()){
-            if(cumh+shift+h>ph-REVEAL_PIXELS-2) shift=ph-cumh-h-REVEAL_PIXELS-2;
-            }
-          else{
-            if(cumh+shift+h>ph-2) shift=ph-cumh-h-2;
-            }
-          if(tab->getPrev()){
-            if(cumh+shift<REVEAL_PIXELS+2) shift=REVEAL_PIXELS+2-cumh;
-            }
-          else{
-            if(cumh+shift<2) shift=2-cumh;
-            }
-          }
-        cumh+=h;
-        }
-      }
-
-    // Adjust shift based on space
-    if(shift<ph-cumh-2) shift=ph-cumh-2;
-    if(shift>0) shift=0;
-
-    // Place all of the children
-    for(tab=getFirst(),yy=py+shift,i=0; tab && tab->getNext(); tab=tab->getNext()->getNext(),i++){
-      pane=tab->getNext();
-      if(tab->shown()){
-        hints=tab->getLayoutHints();
-        if(hints&LAYOUT_FIX_WIDTH) w=tab->getWidth();
-        else if(options&PACK_UNIFORM_WIDTH) w=maxtabw;
-        else w=tab->getDefaultWidth();
-        if(hints&LAYOUT_FIX_HEIGHT) h=tab->getHeight();
-        else if(options&PACK_UNIFORM_HEIGHT) h=maxtabh;
-        else h=tab->getDefaultHeight();
-        if(i<current){
-          y=yy+2;
-          if(y+h>py+ph-2) y=py+ph-2-h;
-          if(y<py+2) y=py+2;
-          if(options&TABBOOK_BOTTOMTABS)
-            tab->position(px+pw-4,y+2,w,h);
-          else
-            tab->position(px-w+4,y+2,w,h);
-          tab->raise();
-          pane->hide();
-          yy+=h;
-          }
-        else if(i>current){
-          y=yy+2;
-          if(y+h>py+ph-2) y=py+ph-h-2;
-          if(y<py+2) y=py+2;
-          if(options&TABBOOK_BOTTOMTABS)
-            tab->position(px+pw-4,y+2,w,h);
-          else
-            tab->position(px-w+4,y+2,w,h);
-          tab->lower();
-          pane->hide();
-          yy+=h;
-          }
-        else{
-          y=yy;
-          if(y+h>py+ph-2) y=py+ph-h-2;
-          if(y<py) y=py;
-          if(options&TABBOOK_BOTTOMTABS)
-            tab->position(px+pw-2,y,w,h);
-          else
-            tab->position(px-w+2,y,w,h);
-          pane->position(px,py,pw,ph);
-          pane->show();
-          raisepane=pane;
-          raisetab=tab;
-          yy+=h-3;
-          }
-        }
-      else{
-        pane->hide();
-        }
-      }
-
-    // Hide spurious last tab
-    if(tab) tab->resize(0,0);
+    pw=innerw-maxtabw+2;
+    ph=innerh;
+    stripstart=py;
+    striplen=ph;
+    stripX=(options&TABBOOK_BOTTOMTABS) ? width-padright-border-maxtabw : innerx;
+    stripY=innery;
+    stripW=maxtabw;
+    stripH=innerh;
     }
-
-  // Top or bottom tabs
   else{
-
-    // Place panel
     px=border+padleft;
     py=(options&TABBOOK_BOTTOMTABS) ? border+padtop : border+padtop+maxtabh-2;
-    pw=width-padleft-padright-(border<<1);
-    ph=height-padtop-padbottom-(border<<1)-maxtabh+2;
+    pw=innerw;
+    ph=innerh-maxtabh+2;
+    stripstart=px;
+    striplen=pw;
+    stripX=innerx;
+    stripY=(options&TABBOOK_BOTTOMTABS) ? height-padbottom-border-maxtabh : border+padtop;
+    stripW=innerw;
+    stripH=maxtabh;
+    }
 
-    // Scroll as appropriate
-    for(tab=getFirst(),cumw=i=0; tab && tab->getNext(); tab=tab->getNext()->getNext(),i++){
-      if(tab->shown()){
-        hints=tab->getLayoutHints();
-        if(hints&LAYOUT_FIX_WIDTH) w=tab->getWidth();
-        else if(options&PACK_UNIFORM_WIDTH) w=maxtabw;
-        else w=tab->getDefaultWidth();
-        if(i==current){
-          if(tab->getNext()->getNext()){
-            if(cumw+shift+w>pw-REVEAL_PIXELS-2) shift=pw-cumw-w-REVEAL_PIXELS-2;
-            }
-          else{
-            if(cumw+shift+w>pw-2) shift=pw-cumw-w-2;
-            }
-          if(tab->getPrev()){
-            if(cumw+shift<REVEAL_PIXELS+2) shift=REVEAL_PIXELS+2-cumw;
-            }
-          else{
-            if(cumw+shift<2) shift=2-cumw;
-            }
-          }
-        cumw+=w;
+  if(lastStripLen!=striplen) reveal=true;
+  lastStripLen=striplen;
+
+  avail=FXMAX(0,striplen-6);
+  overflow=fitTabs(len.data(),nat.data(),mins.data(),n,avail,sideways);
+  buttonSize=0;
+  if(overflow){
+    FXint bs=FXMAX(metric(METRIC_ROW_HEIGHT),scale(20));
+    if(striplen>3*bs+6){
+      buttonSize=bs;
+      FXint u2=FXMAX(0,striplen-3*buttonSize-6);
+      fitTabs(len.data(),nat.data(),mins.data(),n,u2,sideways);
+      viewstart=stripstart+buttonSize+2;
+      viewlen=FXMAX(0,striplen-3*buttonSize-4);
+      if(!sideways){
+        for(i=0; i<n; i++) if(vis[i] && len[i]>u2) len[i]=FXMAX(1,u2);
+        }
+      }
+    else{
+      FXint u2=FXMAX(0,striplen-6);
+      fitTabs(len.data(),nat.data(),mins.data(),n,u2,sideways);
+      viewstart=stripstart+2;
+      viewlen=FXMAX(0,striplen-4);
+      if(!sideways){
+        for(i=0; i<n; i++) if(vis[i] && len[i]>u2) len[i]=FXMAX(1,u2);
+        }
+      }
+    }
+  else{
+    viewstart=stripstart+2;
+    viewlen=FXMAX(0,striplen-4);
+    }
+
+  // Cumulative offsets of all visible tabs
+  cum[0]=0;
+  for(i=0; i<n; i++) cum[i+1]=cum[i]+(vis[i]?len[i]:0);
+  total=cum[n];
+
+  firsttab=lasttab=-1;
+  for(i=0; i<n; i++){
+    if(vis[i]){
+      if(firsttab<0) firsttab=i;
+      lasttab=i;
+      }
+    }
+
+  curfirst=firsttab;
+  if(total<=viewlen){
+    if(overflow){
+      overflow=false;
+      buttonSize=0;
+      viewstart=stripstart+2;
+      viewlen=FXMAX(0,striplen-4);
+      }
+    shift=0;
+    scrollStep=0;
+    reveal=false;
+    }
+  else{
+    // Find the first tab at the current viewport start
+    FXint startpos=-shift;
+    if(startpos<0) startpos=0;
+    if(startpos>total) startpos=total;
+    curfirst=-1;
+    for(i=0; i<n; i++){
+      if(vis[i] && cum[i]+len[i]>startpos){ curfirst=i; break; }
+      }
+    if(curfirst<0) curfirst=lasttab;
+
+    // Apply pending arrow/wheel scroll steps to whole tabs
+    if(scrollStep!=0){
+      FXint steps=scrollStep;
+      scrollStep=0;
+      while(0<steps){
+        FXint t=curfirst;
+        do{ t++; }while(t<n && !vis[t]);
+        if(t>=n) break;
+        curfirst=t;
+        steps--;
+        }
+      while(steps<0){
+        FXint t=curfirst;
+        do{ t--; }while(0<=t && !vis[t]);
+        if(t<0) break;
+        curfirst=t;
+        steps++;
         }
       }
 
-    // Adjust shift based on space
-    if(shift<pw-cumw-2) shift=pw-cumw-2;
-    if(shift>0) shift=0;
+    // Snap the viewport to a tab boundary
+    shift=-cum[curfirst];
 
-    // Place all of the children
-    for(tab=getFirst(),xx=px+shift,i=0; tab && tab->getNext(); tab=tab->getNext()->getNext(),i++){
-      pane=tab->getNext();
-      if(tab->shown()){
-        hints=tab->getLayoutHints();
+    // Bring the current tab fully into view when needed
+    if(reveal){
+      FXint cstart=cum[current];
+      FXint cend=cstart+len[current];
+      if(cstart+shift<0 || cend+shift>viewlen){
+        if(cstart+shift<0 || cend-cstart>=viewlen){
+          curfirst=current;
+          }
+        else{
+          FXint f=current;
+          for(;;){
+            FXint t=f;
+            do{ t--; }while(0<=t && !vis[t]);
+            if(t<0) break;
+            if(cend-cum[t]<=viewlen) f=t; else break;
+            }
+          curfirst=f;
+          }
+        shift=-cum[curfirst];
+        }
+      reveal=false;
+      }
+    }
+
+  // Scroll availability for button state
+  scrollBack=(firsttab<curfirst);
+  scrollForward=(cum[lasttab]+len[lasttab]>cum[curfirst]+viewlen);
+
+  // Place all of the children
+  for(tab=getFirst(),i=0; tab && tab->getNext(); tab=tab->getNext()->getNext(),i++){
+    pane=tab->getNext();
+    if(vis[i]){
+      hints=tab->getLayoutHints();
+      pos=cum[i]-cum[curfirst];
+      FXbool onscreen=(0<=pos && pos+len[i]<=viewlen);
+      if(sideways){
         if(hints&LAYOUT_FIX_WIDTH) w=tab->getWidth();
         else if(options&PACK_UNIFORM_WIDTH) w=maxtabw;
         else w=tab->getDefaultWidth();
+        h=len[i];
+        if(onscreen){
+          FXint y=viewstart+pos+(i==current?0:2);
+          if(options&TABBOOK_BOTTOMTABS)
+            tab->position(i==current ? px+pw-2 : px+pw-4,y,w,h);
+          else
+            tab->position(i==current ? px-w+2 : px-w+4,y,w,h);
+          }
+        else{
+          tab->position((options&TABBOOK_BOTTOMTABS) ? width+8 : -w-8,viewstart,w,h);
+          }
+        }
+      else{
         if(hints&LAYOUT_FIX_HEIGHT) h=tab->getHeight();
         else if(options&PACK_UNIFORM_HEIGHT) h=maxtabh;
         else h=tab->getDefaultHeight();
-        if(i<current){
-          x=xx+2;
-          if(x+w>px+pw-2) x=px+pw-2-w;
-          if(x<px+2) x=px+2;
+        w=len[i];
+        if(onscreen){
+          FXint x=viewstart+pos+(i==current?0:2);
           if(options&TABBOOK_BOTTOMTABS)
-            tab->position(x,py+ph-4,w,h);
+            tab->position(x,i==current ? py+ph-2 : py+ph-4,w,h);
           else
-            tab->position(x,py-h+4,w,h);
-          tab->raise();
-          pane->hide();
-          xx+=w;
-          }
-        else if(i>current){
-          x=xx+2;
-          if(x+w>px+pw-2) x=px+pw-w-2;
-          if(x<px+2) x=px+2;
-          if(options&TABBOOK_BOTTOMTABS)
-            tab->position(x,py+ph-4,w,h);
-          else
-            tab->position(x,py-h+4,w,h);
-          tab->lower();
-          pane->hide();
-          xx+=w;
+            tab->position(x,i==current ? py-h+2 : py-h+4,w,h);
           }
         else{
-          x=xx;
-          if(x+w>px+pw-2) x=px+pw-w-2;
-          if(x<px) x=px;
-          if(options&TABBOOK_BOTTOMTABS)
-            tab->position(x,py+ph-2,w,h);
-          else
-            tab->position(x,py-h+2,w,h);
-          pane->position(px,py,pw,ph);
-          pane->show();
-          raisepane=pane;
-          raisetab=tab;
-          xx+=w-3;
+          tab->position(viewstart,(options&TABBOOK_BOTTOMTABS) ? height+8 : -h-8,w,h);
           }
+        }
+      if(i==current){
+        pane->position(px,py,pw,ph);
+        pane->show();
+        raisepane=pane;
+        raisetab=tab;
         }
       else{
         pane->hide();
         }
+      if(i<current) tab->raise();
+      else if(i>current) tab->lower();
       }
-
-    // Hide spurious last tab
-    if(tab) tab->resize(0,0);
+    else{
+      pane->hide();
+      }
     }
+
+  // Hide spurious last tab
+  if(tab) tab->resize(0,0);
 
   // Raise tab over panel and panel over all other tabs
   if(raisepane) raisepane->raise();
@@ -418,7 +491,9 @@ long FXTabBook::onCmdOpenItem(FXObject* sender,FXSelector,void*){
 void FXTabBook::setCurrent(FXint index,FXbool notify){
   if(index!=current && 0<=index && index<(numChildren()>>1)){
     current=index;
+    reveal=true;
     recalc();
+    update();
     if(notify && target){ target->tryHandle(this,FXSEL(SEL_COMMAND,message),(void*)(FXival)current); }
     }
   }
@@ -434,8 +509,8 @@ long FXTabBook::onPaint(FXObject*,FXSelector,void* ptr){
     // the strip keeps running behind the empty space right of the last tab
     dc.setForeground(theme->color(ROLE_SURFACE));
     dc.fillRectangle(ev->rect.x,ev->rect.y,ev->rect.w,ev->rect.h);
-    FXWindow *first=getFirst();
-    FXWindow *pane=first?first->getNext():nullptr;
+    FXWindow *firstchild=getFirst();
+    FXWindow *pane=firstchild?firstchild->getNext():nullptr;
     if(pane){
       FXint bx,by,bw,bh;
       if(options&TABBOOK_SIDEWAYS){
@@ -464,6 +539,7 @@ long FXTabBook::onPaint(FXObject*,FXSelector,void* ptr){
     dc.fillRectangle(ev->rect.x,ev->rect.y,ev->rect.w,ev->rect.h);
     drawFrame(dc,0,0,width,height);
     }
+  paintOverflowButtons(dc);
   return 1;
   }
 
