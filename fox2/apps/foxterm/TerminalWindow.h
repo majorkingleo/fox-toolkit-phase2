@@ -141,6 +141,9 @@ public:
   /// Quit without the close confirmation, for a termination signal
   long onSignalQuit(FXObject*,FXSelector,void*);
 
+  /// Resize of this window; a resize forwarded by a child widget is not ours
+  long onConfigure(FXObject*,FXSelector,void*);
+
   /// Paint the hairline between the tab strip and the grid
   long onPaintRule(FXObject*,FXSelector,void*);
 

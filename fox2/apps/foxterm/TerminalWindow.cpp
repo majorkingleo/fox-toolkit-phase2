@@ -100,6 +100,7 @@ FXDEFMAP(TerminalWindow) TerminalWindowMap[]={
   FXMAPFUNC(SEL_COMMAND,TerminalWindow::ID_ABOUT,TerminalWindow::onCmdAbout),
   FXMAPFUNC(SEL_COMMAND,TerminalWindow::ID_QUIT,TerminalWindow::onCmdQuit),
   FXMAPFUNC(SEL_SIGNAL,TerminalWindow::ID_QUIT,TerminalWindow::onSignalQuit),
+  FXMAPFUNC(SEL_CONFIGURE,0,TerminalWindow::onConfigure),
   FXMAPFUNC(SEL_CLOSE,0,TerminalWindow::onCmdQuit),
   FXMAPFUNC(SEL_COMMAND,FXTopWindow::ID_CLOSE,TerminalWindow::onCmdQuit),
   FXMAPFUNC(SEL_COMMAND,TerminalTabBar::ID_TAB,TerminalWindow::onCmdTab),
@@ -811,6 +812,17 @@ long TerminalWindow::onSignalQuit(FXObject*,FXSelector,void*){
     }
   getApp()->exit(0);
   return 1;
+  }
+
+
+// The tab bar and the terminal views have this window as target and message 0,
+// so FXWindow::onConfigure forwards their own resize to us as SEL_CONFIGURE.
+// FXShell::onConfigure would take that rectangle for the size of this window
+// and shrink it to the size of a child; only the resize of the window itself,
+// which comes from the application, counts
+long TerminalWindow::onConfigure(FXObject* sender,FXSelector sel,void* ptr){
+  if(sender!=getApp()) return 0;
+  return FXMainWindow::onConfigure(sender,sel,ptr);
   }
 
 
