@@ -309,6 +309,10 @@ void fxwin32AlphaSetWidget(FXID window,FXbool on){
     if(!s->dc){ delete s; return; }
     if(!resizeAlphaShell(s)){ destroyAlphaShell(s); return; }
     SetProp(shell,FXALPHASHELLPROP,(HANDLE)s);
+
+    // Whole-window opacity (SetLayeredWindowAttributes) and UpdateLayeredWindow exclude each other:
+    // drop the layered state of the window opacity mode before the shell presents its own bitmap
+    SetWindowLongPtr(shell,GWL_EXSTYLE,GetWindowLongPtr(shell,GWL_EXSTYLE)&~WS_EX_LAYERED);
     SetWindowLongPtr(shell,GWL_EXSTYLE,GetWindowLongPtr(shell,GWL_EXSTYLE)|WS_EX_LAYERED);
     RedrawWindow(shell,nullptr,nullptr,RDW_INVALIDATE|RDW_ALLCHILDREN);
     }
