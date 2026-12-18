@@ -822,6 +822,18 @@ must pass a narrow capability gate:
   requires `DwmIsCompositionEnabled()`; when DWM is off the backend advertises
   `window`/`off` only.
 
+TODO (Win32 `background` frame): `UpdateLayeredWindow()` replaces the whole
+window surface, so the non-client frame is rendered into the shell DIB with
+`WM_PRINT`/`PRF_NONCLIENT`. That uses the legacy GDI frame renderer (thick
+border, classic caption buttons, Windows 8 look) instead of the DWM frame the
+`off` and `window` modes show. Replace it with a self-drawn flat frame in
+`presentAlphaShell()` (`fox2/lib/fxalpha_win32.cpp`): caption with title and
+icon, minimize/maximize/close glyphs from Segoe MDL2/Fluent Icons, a thin
+border in the DWM accent colour, active/inactive colours, and hover/pressed
+caption button states. Keep the system `WM_NCHITTEST` so move, resize and
+snapping stay native. The fallback is a borderless window with a foxterm-drawn
+title bar.
+
 #### Interaction and performance
 
 - The tab strip and menus are opaque in `background` mode. They remain readable
