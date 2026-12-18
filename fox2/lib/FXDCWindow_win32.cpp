@@ -312,6 +312,12 @@ void alphaDrawText(FXAlphaDib& t,const FXRectangle& clip,FXFont* font,FXColor co
 ********************************************************************************/
 
 
+// Select a clip region; in a shared alpha shell DIB the region follows the window origin and keeps its children clipped out
+static void selectClip(FXDrawable* surface,HDC dc,HRGN hrgn){
+  fxwin32AlphaClipRegion(surface->id(),(FXID)dc,(FXID)hrgn);
+  SelectClipRgn(dc,hrgn);
+  }
+
 // This one is not defined in the Cygwin header files
 #ifndef PS_JOIN_MASK
 #define PS_JOIN_MASK 0x0000F000
@@ -325,7 +331,7 @@ FXDCWindow::FXDCWindow(FXDrawable* draw,FXEvent* event):FXDC(draw->getApp()),sur
   rect.w=clip.w=event->rect.w;
   rect.h=clip.h=event->rect.h;
   HRGN hrgn=CreateRectRgn(clip.x,clip.y,clip.x+clip.w,clip.y+clip.h);
-  SelectClipRgn((HDC)ctx,hrgn);
+  selectClip(surface,(HDC)ctx,hrgn);
   DeleteObject(hrgn);
   }
 
@@ -1860,7 +1866,7 @@ void FXDCWindow::setClipRegion(const FXRegion& region){
   if(clip.h<=0) clip.h=0;
   HRGN hrgn=::CreateRectRgn(clip.x,clip.y,clip.x+clip.w,clip.y+clip.h);
   ::CombineRgn(hrgn,hrgn,(HRGN)region.region,RGN_AND);
-  ::SelectClipRgn((HDC)ctx,hrgn);
+  selectClip(surface,(HDC)ctx,hrgn);
   ::DeleteObject(hrgn);
   }
 
@@ -1875,7 +1881,7 @@ void FXDCWindow::setClipRectangle(FXint x,FXint y,FXint w,FXint h){
   if(clip.w<=0) clip.w=0;
   if(clip.h<=0) clip.h=0;
   HRGN hrgn=::CreateRectRgn(clip.x,clip.y,clip.x+clip.w,clip.y+clip.h);
-  ::SelectClipRgn((HDC)ctx,hrgn);
+  selectClip(surface,(HDC)ctx,hrgn);
   ::DeleteObject(hrgn);
   }
 
@@ -1890,7 +1896,7 @@ void FXDCWindow::setClipRectangle(const FXRectangle& rectangle){
   if(clip.w<=0) clip.w=0;
   if(clip.h<=0) clip.h=0;
   HRGN hrgn=::CreateRectRgn(clip.x,clip.y,clip.x+clip.w,clip.y+clip.h);
-  ::SelectClipRgn((HDC)ctx,hrgn);
+  selectClip(surface,(HDC)ctx,hrgn);
   ::DeleteObject(hrgn);
   }
 
@@ -1900,7 +1906,7 @@ void FXDCWindow::clearClipRectangle(){
   if(!surface){ fxerror("FXDCWindow::clearClipRectangle: DC not connected to drawable.\n"); }
   clip=rect;
   HRGN hrgn=::CreateRectRgn(clip.x,clip.y,clip.x+clip.w,clip.y+clip.h);
-  ::SelectClipRgn((HDC)ctx,hrgn);
+  selectClip(surface,(HDC)ctx,hrgn);
   ::DeleteObject(hrgn);
   }
 

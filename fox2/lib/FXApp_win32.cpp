@@ -879,6 +879,18 @@ FXival FXApp::dispatchEvent(FXID hwnd,FXuint iMsg,FXuval wParam,FXival lParam){
       event.rect.y=(FXshort)ps.rcPaint.top;
       event.rect.w=(FXshort)(ps.rcPaint.right-ps.rcPaint.left);
       event.rect.h=(FXshort)(ps.rcPaint.bottom-ps.rcPaint.top);
+
+      // Presenting a layered shell validates the whole window, children included,
+      // so a window painting into the shared alpha DIB can see an empty update
+      // region: repaint its whole client area instead
+      if((event.rect.w<=0 || event.rect.h<=0) && fxwin32AlphaActive((FXID)hwnd)){
+        RECT cr;
+        GetClientRect((HWND)hwnd,&cr);
+        event.rect.x=0;
+        event.rect.y=0;
+        event.rect.w=(FXshort)cr.right;
+        event.rect.h=(FXshort)cr.bottom;
+        }
       window->handle(this,FXSEL(SEL_PAINT,0),&event);
       EndPaint((HWND)hwnd,&ps);
       return 0;

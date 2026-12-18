@@ -85,9 +85,12 @@ struct FXAlphaShell {
   HBITMAP      bitmap;
   HBITMAP      oldbitmap;
   FXColor*     pixels;
-  FXint        width;
+  FXint        width;           // Size of the whole window, frame included
   FXint        height;
+  FXint        offx;            // Client origin inside the window rectangle
+  FXint        offy;
   FXint        depth;
+  FXbool       presenting;
   FXAlphaFrame frames[64];
   };
 
@@ -120,12 +123,21 @@ FXbool shellHasContent(HWND shell){
 
 FXbool resizeAlphaShell(FXAlphaShell* s){
   RECT rect;
+  POINT origin;
   FXint width,height;
   BITMAPINFO info;
   if(!s || !IsWindow(s->shell)) return false;
-  GetClientRect(s->shell,&rect);
+
+  // UpdateLayeredWindow() replaces the whole window surface, frame included: the
+  // bitmap has to be the window rectangle
+  GetWindowRect(s->shell,&rect);
   width=FXMAX(1,rect.right-rect.left);
   height=FXMAX(1,rect.bottom-rect.top);
+  origin.x=0;
+  origin.y=0;
+  ClientToScreen(s->shell,&origin);
+  s->offx=origin.x-rect.left;
+  s->offy=origin.y-rect.top;
   if(s->bitmap && s->width==width && s->height==height) return true;
   if(s->bitmap){
     SelectObject(s->dc,s->oldbitmap);
@@ -186,26 +198,52 @@ void opaqueWindow(FXAlphaShell* s,FXint ox,FXint oy,FXint width,FXint height,con
 
 void presentAlphaShell(FXAlphaShell* s){
   POINT src;
+  POINT dst;
   SIZE size;
+  RECT wr;
+  RECT cr;
   BLENDFUNCTION blend;
   FXColor c;
   FXuval count;
-  if(!s || !s->bitmap || !IsWindow(s->shell)) return;
+  if(!s || !s->bitmap || !IsWindow(s->shell) || s->presenting) return;
+
+  // Presenting validates the whole window: let the windows that are still waiting
+  // for a paint draw into the DIB first
+  s->presenting=true;
+  RedrawWindow(s->shell,nullptr,nullptr,RDW_UPDATENOW|RDW_ALLCHILDREN);
+  s->presenting=false;
   GdiFlush();
+
+  // The layered surface replaces the frame too: have the system draw the
+  // non-client area into the DIB and make it opaque
+  GetClientRect(s->shell,&cr);
+  SetViewportOrgEx(s->dc,0,0,nullptr);
+  SendMessage(s->shell,WM_PRINT,(WPARAM)s->dc,PRF_NONCLIENT);
+  GdiFlush();
+  for(FXint y=0; y<s->height; y++){
+    FXbool rowclient=(s->offy<=y && y<s->offy+cr.bottom);
+    for(FXint x=0; x<s->width; x++){
+      if(rowclient && s->offx<=x && x<s->offx+cr.right) continue;
+      s->pixels[(FXuval)y*s->width+x]|=0xff000000u;
+      }
+    }
   count=(FXuval)s->width*s->height;
   for(FXuval i=0; i<count; i++){
     c=s->pixels[i];
     if((c&0xff000000u)==0) s->pixels[i]=0x01000000u;
     }
-  src.x=0;
-  src.y=0;
+  GetWindowRect(s->shell,&wr);
+  dst.x=wr.left;
+  dst.y=wr.top;
   size.cx=s->width;
   size.cy=s->height;
+  src.x=0;
+  src.y=0;
   blend.BlendOp=AC_SRC_OVER;
   blend.BlendFlags=0;
   blend.SourceConstantAlpha=255;
   blend.AlphaFormat=AC_SRC_ALPHA;
-  UpdateLayeredWindow(s->shell,nullptr,nullptr,&size,s->dc,&src,0,&blend,ULW_ALPHA);
+  UpdateLayeredWindow(s->shell,nullptr,&dst,&size,s->dc,&src,0,&blend,ULW_ALPHA);
   }
 
 
@@ -307,6 +345,8 @@ FXID fxwin32AlphaGetDC(FXID window){
   if(s->depth>=64) return 0;
   if(!resizeAlphaShell(s)) return 0;
   if(!windowOffset(hwnd,shell,ox,oy,width,height)) return 0;
+  ox+=s->offx;
+  oy+=s->offy;
   saved=SaveDC(s->dc);
   SetViewportOrgEx(s->dc,ox,oy,nullptr);
   IntersectClipRect(s->dc,0,0,width,height);
@@ -361,11 +401,38 @@ FXbool fxwin32AlphaGetTarget(FXID window,FXColor*& pixels,FXint& width,FXint& he
   if(!shell || (s=getAlphaShell(shell))==nullptr) return false;
   if(!resizeAlphaShell(s)) return false;
   if(!windowOffset(hwnd,shell,ox,oy,w,h)) return false;
+  ox+=s->offx;
+  oy+=s->offy;
   pixels=s->pixels;
   width=s->width;
   height=s->height;
   stride=s->width;
   return true;
+  }
+
+
+// Move a clip region of a window DC to the window's place in the shared shell
+// DIB (clip regions are in device units) and keep visible child windows out
+void fxwin32AlphaClipRegion(FXID window,FXID hdc,FXID rgn){
+  HWND hwnd=(HWND)window;
+  HWND shell;
+  FXAlphaShell *s;
+  POINT org;
+  RECT cr;
+  if(!hwnd || !IsWindow(hwnd)) return;
+  shell=GetAncestor(hwnd,GA_ROOT);
+  if(!shell || (s=getAlphaShell(shell))==nullptr || (FXID)s->dc!=hdc) return;
+  GetViewportOrgEx(s->dc,&org);
+  OffsetRgn((HRGN)rgn,org.x,org.y);
+  for(HWND child=GetWindow(hwnd,GW_CHILD); child; child=GetWindow(child,GW_HWNDNEXT)){
+    HRGN hole;
+    if(!IsWindowVisible(child)) continue;
+    GetWindowRect(child,&cr);
+    MapWindowPoints(HWND_DESKTOP,hwnd,(POINT*)&cr,2);
+    hole=CreateRectRgn(cr.left+org.x,cr.top+org.y,cr.right+org.x,cr.bottom+org.y);
+    CombineRgn((HRGN)rgn,(HRGN)rgn,hole,RGN_DIFF);
+    DeleteObject(hole);
+    }
   }
 
 

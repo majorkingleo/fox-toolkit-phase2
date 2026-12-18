@@ -99,6 +99,7 @@ extern FXID fxwin32AlphaGetDC(FXID window);
 extern int fxwin32AlphaReleaseDC(FXID window,FXID hdc);
 extern FXbool fxwin32AlphaGetTarget(FXID window,FXColor*& pixels,FXint& width,FXint& height,FXint& stride,FXint& ox,FXint& oy);
 extern void fxwin32AlphaDestroyWindow(FXID window);
+extern void fxwin32AlphaClipRegion(FXID window,FXID hdc,FXID rgn);
 extern HANDLE fxsendrequest(HWND window,HWND requestor,WPARAM type);
 extern HANDLE fxsenddata(HWND window,FXuchar* data,FXuint size);
 extern HANDLE fxrecvdata(HANDLE hMap,FXuchar*& data,FXuint& size);
