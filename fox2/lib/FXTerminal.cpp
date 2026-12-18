@@ -34,6 +34,7 @@
 #include "FXFont.h"
 #include "FXEvent.h"
 #include "FXDCWindow.h"
+#include "FXImage.h"
 #include "FXHash.h"
 #include "FXStream.h"
 #include "FXStringDictionary.h"
@@ -56,6 +57,7 @@
 
 #include <vector>
 #include <algorithm>
+#include <memory>
 
 using namespace FX;
 
@@ -123,11 +125,12 @@ struct FXTerminalPrivate {
   FXColor               selbackcolor;
   FXColor               seltextcolor;
   FXFont               *customfont;
+  FXImage              *backbuffer;
   FXString              fontface;
   FXint                 requestedtransparency;
   FXint                 transparency;
   FXint                 backgroundopacity;
-  FXTerminalPrivate():parser(screen,&charset),font(nullptr),notify(nullptr),notifyselector(0),cellw(1),cellh(1),ascent(1),padding(-1),marginleft(0),marginright(0),margintop(0),marginbottom(0),contentwidth(1),contentheight(1),selstartrow(-1),selstartcol(-1),selendrow(-1),selendcol(-1),anchorrow(-1),anchorcol(-1),mousemode(0),mousereport(false),rightreport(false),follow(true),blinkon(true),fixedpitch(false),readwatch(false),writewatch(false),exitnotified(false),kind(TERMINAL_XTERM),findflags(0),findindex(-1),lastbell(0),defaultfg(FXRGB(204,204,204)),defaultbg(FXRGB(12,12,12)),cursorcolor(FXRGB(255,255,255)),selbackcolor(FXRGB(38,79,120)),seltextcolor(FXRGB(255,255,255)),customfont(nullptr),fontface(FXString::null),requestedtransparency(TRANSPARENCY_OFF),transparency(TRANSPARENCY_OFF),backgroundopacity(100){ }
+  FXTerminalPrivate():parser(screen,&charset),font(nullptr),notify(nullptr),notifyselector(0),cellw(1),cellh(1),ascent(1),padding(-1),marginleft(0),marginright(0),margintop(0),marginbottom(0),contentwidth(1),contentheight(1),selstartrow(-1),selstartcol(-1),selendrow(-1),selendcol(-1),anchorrow(-1),anchorcol(-1),mousemode(0),mousereport(false),rightreport(false),follow(true),blinkon(true),fixedpitch(false),readwatch(false),writewatch(false),exitnotified(false),kind(TERMINAL_XTERM),findflags(0),findindex(-1),lastbell(0),defaultfg(FXRGB(204,204,204)),defaultbg(FXRGB(12,12,12)),cursorcolor(FXRGB(255,255,255)),selbackcolor(FXRGB(38,79,120)),seltextcolor(FXRGB(255,255,255)),customfont(nullptr),backbuffer(nullptr),fontface(FXString::null),requestedtransparency(TRANSPARENCY_OFF),transparency(TRANSPARENCY_OFF),backgroundopacity(100){ }
   };
 
 
@@ -644,6 +647,7 @@ FXTerminal::~FXTerminal(){
       delete priv->customfont;
       priv->customfont=nullptr;
       }
+    delete priv->backbuffer;
     delete priv;
     priv=nullptr;
     }
@@ -670,6 +674,7 @@ void FXTerminal::detach(){
   getApp()->removeTimeout(this,ID_BLINK);
   destroyComposeContext();
   if(priv && priv->font) priv->font->detach();
+  if(priv && priv->backbuffer) priv->backbuffer->detach();
   FXScrollArea::detach();
   }
 
@@ -1497,7 +1502,8 @@ struct FXTerminalDeferred {
 // Paint the terminal
 long FXTerminal::onPaint(FXObject*,FXSelector,void* ptr){
   FXEvent* event=(FXEvent*)ptr;
-  FXDCWindow dc(this,event);
+  std::unique_ptr<FXDCWindow> windowdc;
+  std::unique_ptr<FXDCWindow> bufferdc;
   FXint hist;
   FXint total;
   FXint firstrow;
@@ -1518,6 +1524,24 @@ long FXTerminal::onPaint(FXObject*,FXSelector,void* ptr){
     bgalpha=(FXuint)((priv->backgroundopacity*FXALPHAVAL(priv->defaultbg)+50)/100);
     bgalpha=FXMIN(bgalpha,255u);
     }
+
+  // An opaque terminal is composed off-screen and copied in one step, so the
+  // window never shows the cleared background or half drawn rows.  The
+  // translucent path already paints into the shared shell bitmap.
+  if(!translucent && getWidth()>0 && getHeight()>0){
+    if(!priv->backbuffer){
+      priv->backbuffer=new FXImage(getApp(),nullptr,IMAGE_OPAQUE,getWidth(),getHeight());
+      priv->backbuffer->create();
+      }
+    else if(priv->backbuffer->getWidth()!=getWidth() || priv->backbuffer->getHeight()!=getHeight()){
+      priv->backbuffer->resize(getWidth(),getHeight());
+      }
+    bufferdc.reset(new FXDCWindow(priv->backbuffer));
+    }
+  else{
+    windowdc.reset(new FXDCWindow(this,event));
+    }
+  FXDCWindow& dc=bufferdc ? *bufferdc : *windowdc;
   dc.setFont(priv->font);
   dc.setForeground(priv->defaultbg);
   if(translucent) dc.clearRectangleAlpha(event->rect.x,event->rect.y,event->rect.w,event->rect.h,bgalpha);
@@ -1651,6 +1675,12 @@ long FXTerminal::onPaint(FXObject*,FXSelector,void* ptr){
           }
         }
       }
+    }
+  if(bufferdc){
+    bufferdc.reset();
+    windowdc.reset(new FXDCWindow(this,event));
+    getApp()->syncPresent();
+    windowdc->drawArea(priv->backbuffer,event->rect.x,event->rect.y,event->rect.w,event->rect.h,event->rect.x,event->rect.y);
     }
   return 1;
   }
