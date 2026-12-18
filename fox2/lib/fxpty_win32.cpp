@@ -360,6 +360,14 @@ FXbool FXPty::start(const FXTerminalLaunch& launch,FXString& error){
   outputwrite=nullptr;
   ZeroMemory(&si,sizeof(si));
   si.StartupInfo.cb=sizeof(si);
+
+  // Without this the child may take our own standard handles instead of the
+  // pseudo console, so a terminal started from a redirected shell (an MSYS2
+  // pty or a pipe) would run its shell in the parent's terminal
+  si.StartupInfo.dwFlags=STARTF_USESTDHANDLES;
+  si.StartupInfo.hStdInput=INVALID_HANDLE_VALUE;
+  si.StartupInfo.hStdOutput=INVALID_HANDLE_VALUE;
+  si.StartupInfo.hStdError=INVALID_HANDLE_VALUE;
   InitializeProcThreadAttributeList(nullptr,1,0,&attributesize);
   attributes=(LPPROC_THREAD_ATTRIBUTE_LIST)HeapAlloc(GetProcessHeap(),0,attributesize);
   if(!attributes) goto fail;
