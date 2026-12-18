@@ -786,9 +786,11 @@ void FXTerminal::layout(){
     vh=nvh;
     }
   if(follow) moveContents(0,-FXMAX(0,priv->contentheight-getVisibleHeight()));
-  // A wheel notch moves wheelLines*line: three rows is what a terminal user
-  // expects, and the grid snaps to whole rows
-  vertical->setLine(FXMAX(1,priv->cellh/3));
+  // The grid snaps to whole rows, so a line is exactly one row and a wheel
+  // notch moves exactly one line; a fraction of a row per step made some notches
+  // skip a row and others do nothing
+  vertical->setLine(FXMAX(1,priv->cellh));
+  vertical->setWheelLines(1);
   }
 
 
