@@ -218,6 +218,7 @@ static DWORD WINAPI writerThread(LPVOID data){
       LeaveCriticalSection(&priv->lock);
       break;
       }
+    chunk.clear();
     chunk.swap(priv->input);
     LeaveCriticalSection(&priv->lock);
     if(!chunk.empty()){
