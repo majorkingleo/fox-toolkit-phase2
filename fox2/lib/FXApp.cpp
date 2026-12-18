@@ -1733,10 +1733,16 @@ void FXApp::prefillFonts(){
 // Retarget a widget font for the DPI of its monitor, following a theme font
 // role while the widget still uses the font the theme gave it
 FXFont* FXApp::retargetRoleFont(FXFont* font,FXint role,FXint dpivalue){
+  FXFontSet *set;
   FXint i;
   if(font==normalFont || font==getRoleFont(role)) return getRoleFont(role,dpivalue);
   for(i=0; i<releasedFontCount; i++){
     if(font==releasedFonts[i]) return getRoleFont(role,dpivalue);
+    }
+
+  // The font of the role (or the normal font) realized for another monitor DPI
+  for(set=fontsets; set; set=set->next){
+    if(font==set->normal || (0<=role && role<FONT_LAST && font==set->roles[role])) return getRoleFont(role,dpivalue);
     }
   return retargetNormalFont(font,dpivalue);
   }
