@@ -190,7 +190,10 @@ void FXApp::selectionGetTypes(const FXWindow*,FXDragType*& types,FXuint& numtype
 
 // Change CLIPBOARD selection data
 void FXApp::clipboardSetData(const FXWindow*,FXDragType type,FXuchar* data,FXuint size){
-  HGLOBAL hGlobalMemory=GlobalAlloc(GMEM_MOVEABLE,size);
+  // CF_TEXT and CF_UNICODETEXT must be NUL terminated; many readers derive the
+  // length from the block size and would otherwise drop the last character.
+  const FXuint terminator=(type==CF_TEXT || type==CF_UNICODETEXT) ? 2 : 0;
+  HGLOBAL hGlobalMemory=GlobalAlloc(GMEM_MOVEABLE|GMEM_ZEROINIT,size+terminator);
   if(hGlobalMemory){
     void *pGlobalMemory=GlobalLock(hGlobalMemory);
     FXASSERT(pGlobalMemory);
