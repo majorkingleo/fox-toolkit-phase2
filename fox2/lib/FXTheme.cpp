@@ -61,11 +61,13 @@ static FXColor mixColor(FXColor col1,FXColor col2,FXint percent){
 
 // Construct classic theme
 FXTheme::FXTheme(){
+  scale=1.0;
   setClassic();
   }
 
 
-// Reset to the classic theme
+// Reset to the classic theme; the display scale is not part of a preset and
+// stays, or switching presets on a scaled display shrinks the fonts
 void FXTheme::setClassic(){
   FXint i;
   colors[ROLE_WINDOW_BG]=FXRGB(255,255,255);
@@ -100,7 +102,6 @@ void FXTheme::setClassic(){
   metrics[METRIC_CONTROL_HEIGHT]=0;
   metrics[METRIC_MENUBAR_HEIGHT]=0;
   metrics[METRIC_MENUROW_HEIGHT]=0;
-  scale=1.0;
 
   // Font roles start out as the application font; an empty description
   // inherits it, and a theme file may name a font per role
