@@ -29,6 +29,12 @@ namespace FX {
 
 #define TAB_MIN_WIDTH 96
 
+// Logical pixels to device pixels of the monitor the window is on
+static FXint px(const FXWindow* window,FXint value){
+  return FXint(FXdouble(value)*window->getDisplayScale()+0.5);
+  }
+
+
 static FXString elideTitle(const FXString& text,FXFont* font,FXint width){
   if(text.empty() || width<=0 || !font) return FXString::null;
   if(font->getTextWidth(text)<=width) return text;
@@ -105,6 +111,10 @@ void TerminalTabBar::detach(){
 void TerminalTabBar::applyTheme(FXTheme* theme){
   FXPacker::applyTheme(theme);
   font=getApp()->retargetRoleFont(font,FONT_UI,getWindowDPI());
+  setPadLeft(px(this,2));
+  setPadRight(px(this,2));
+  setPadTop(px(this,2));
+  setPadBottom(px(this,2));
   recalc();
   layout();
   update();
@@ -121,8 +131,8 @@ FXint TerminalTabBar::getDefaultHeight(){
 FXint TerminalTabBar::tabWidth(FXint index) const {
   FXint w;
   if(index<0 || index>=(FXint)titles.size() || !font) return 80;
-  w=font->getTextWidth(titles[index])+32;
-  return FXCLAMP(70,w,220);
+  w=font->getTextWidth(titles[index])+px(this,32);
+  return FXCLAMP(px(this,70),w,px(this,220));
   }
 
 
@@ -154,7 +164,7 @@ void TerminalTabBar::layout(){
   std::vector<FXint> nat(n),mins(n),len(n),cum(n+1);
   for(i=0; i<n; i++){
     nat[i]=tabWidth(i);
-    mins[i]=FXMIN(nat[i],TAB_MIN_WIDTH);
+    mins[i]=FXMIN(nat[i],px(this,TAB_MIN_WIDTH));
     total+=nat[i];
     floorTotal+=mins[i];
     excess+=nat[i]-mins[i];
@@ -189,9 +199,9 @@ void TerminalTabBar::layout(){
     reveal=false;
     }
   else{
-    FXint bs=FXMAX(20,getDefaultHeight());
+    FXint bs=FXMAX(px(this,20),getDefaultHeight());
     overflow=true;
-    buttonSize=(width>3*bs+TAB_MIN_WIDTH) ? bs : 0;
+    buttonSize=(width>3*bs+px(this,TAB_MIN_WIDTH)) ? bs : 0;
     viewX=buttonSize;
     viewW=FXMAX(0,width-3*buttonSize);
     len=mins;
@@ -295,7 +305,7 @@ FXbool TerminalTabBar::closeAt(FXint index,FXint x) const {
   FXint left=viewX+shift;
   for(FXint i=0; i<index; i++) left+=widths[i];
   FXint right=left+widths[index];
-  return right-18<=x && x<right-4;
+  return right-px(this,18)<=x && x<right-px(this,4);
   }
 
 
@@ -388,7 +398,7 @@ void TerminalTabBar::paintButtons(FXDCWindow& dc){
     dc.setForeground(color);
     cx=x+w/2;
     cy=height/2;
-    a=FXMAX(3,buttonSize/5);
+    a=FXMAX(px(this,3),buttonSize/5);
     if(a>(height-4)/2) a=FXMAX(2,(height-4)/2);
     if(which==1){
       points[0].x=(FXshort)(cx+a); points[0].y=(FXshort)(cy-a);
@@ -437,13 +447,14 @@ long TerminalTabBar::onPaint(FXObject*,FXSelector,void* ptr){
           dc.setForeground(theme->color(ROLE_ACCENT));
           dc.fillRectangle(left,0,w,2);
           }
-        FXString caption=elideTitle(titles[i],font,FXMAX(0,w-28));
+        FXint cross=px(this,3);
+        FXString caption=elideTitle(titles[i],font,FXMAX(0,w-px(this,28)));
         dc.setForeground(theme->color(i==current ? ROLE_TEXT : ROLE_TEXT_DISABLED));
         if(!caption.empty()){
-          dc.drawText(left+8,(tabheight+font->getFontAscent())/2,caption);
+          dc.drawText(left+px(this,8),(tabheight+font->getFontAscent())/2,caption);
           }
-        dc.drawLine(right-14,tabheight/2-3,right-8,tabheight/2+3);
-        dc.drawLine(right-14,tabheight/2+3,right-8,tabheight/2-3);
+        dc.drawLine(right-px(this,11)-cross,tabheight/2-cross,right-px(this,11)+cross,tabheight/2+cross);
+        dc.drawLine(right-px(this,11)-cross,tabheight/2+cross,right-px(this,11)+cross,tabheight/2-cross);
         }
       left=right;
       }

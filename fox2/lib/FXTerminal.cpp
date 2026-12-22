@@ -1453,8 +1453,18 @@ FXint FXTerminal::getFindCount() const {
 // Re-apply theme
 void FXTerminal::applyTheme(FXTheme* theme){
   FXScrollArea::applyTheme(theme);
+  FXFont *custom;
   if(!priv) return;
   if(!priv->customfont) priv->font=getApp()->retargetRoleFont(priv->font,FONT_MONO,getWindowDPI());
+  else if((custom=createTerminalFont(getApp(),priv->fontface,getWindowDPI()))!=nullptr){
+
+    // The chosen face is a private font of one DPI; make it again for this monitor
+    priv->font=custom;
+    priv->customfont->destroy();
+    delete priv->customfont;
+    priv->customfont=custom;
+    }
+  if(getComposeContext()) getComposeContext()->setFont(priv->font);
   updateMetrics(priv);
   if(0<=priv->padding){
     priv->padding=defaultPadding(getApp());
