@@ -665,7 +665,9 @@ master fd is used directly and the normal fd limit applies.
 - Draw text in runs that share foreground, background and attributes. Draw
   underline, overline, strike-through and cursor with `FXDC::drawLine()` or
   `fillRectangle()`.
-- The default palette is Windows Terminal's Campbell scheme: background
+- The default palette is Windows Terminal's Campbell scheme with blue and
+  magenta lightened, because Campbell's `#0037DA` blue is barely readable on
+  the `#0C0C0C` background: background
   `#0C0C0C`, foreground `#CCCCCC`, cursor `#FFFFFF`, selection background
   `#264F78`, selection foreground `#FFFFFF`. The 16 ANSI colors are:
 
@@ -674,8 +676,8 @@ master fd is used directly and the normal fd limit applies.
   red            #C50F1F    bright red     #E74856
   green          #13A10E    bright green   #16C60C
   yellow         #C19C00    bright yellow  #F9F1A5
-  blue           #0037DA    bright blue    #3B78FF
-  magenta        #881798    bright magenta #B4009E
+  blue           #3B78FF    bright blue    #7AA6FF
+  magenta        #B84FC9    bright magenta #D670D6
   cyan           #3A96DD    bright cyan    #61D6D6
   white          #CCCCCC    bright white   #F2F2F2
   ```
