@@ -1338,6 +1338,9 @@ Alt key seems to repeat.
           if(window->handle(this,FXSEL(SEL_CONFIGURE,0),&event)) refresh();
           break;
         }
+      // The top window class has no CS_HREDRAW|CS_VREDRAW because these also invalidate every child
+      // window; invalidate only the top window itself (children are laid out and repainted as needed)
+      if(!(GetWindowLong((HWND)hwnd,GWL_STYLE)&WS_CHILD)) InvalidateRect((HWND)hwnd,nullptr,FALSE);
       return 0;
 
     // Configure (move)
@@ -2101,8 +2104,7 @@ FXbool FXApp::openDisplay(const FXchar* dpy){
 
     // Child window
     wndclass.cbSize=sizeof(WNDCLASSEX);
-    wndclass.style=CS_HREDRAW|CS_VREDRAW;     // Set to 0 for bit_gravity
-    //wndclass.style=0;
+    wndclass.style=0;                         // Resized children are invalidated by fxplatformPlaceWindow()
     wndclass.lpfnWndProc=(WNDPROC) FXApp::wndproc;
     wndclass.cbClsExtra=0;
     wndclass.cbWndExtra=sizeof(FXWindow*);
@@ -2117,8 +2119,7 @@ FXbool FXApp::openDisplay(const FXchar* dpy){
 
     // Top window class
     wndclass.cbSize=sizeof(WNDCLASSEX);
-    wndclass.style=CS_HREDRAW|CS_VREDRAW;
-    //wndclass.style=0;
+    wndclass.style=0;                         // No CS_HREDRAW|CS_VREDRAW, see WM_SIZE
     wndclass.lpfnWndProc=(WNDPROC) FXApp::wndproc;
     wndclass.cbClsExtra=0;
     wndclass.cbWndExtra=sizeof(FXWindow*);

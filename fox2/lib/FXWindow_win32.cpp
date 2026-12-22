@@ -137,11 +137,14 @@ const void* FXWindow::GetClass() const { return TEXT("FXWindow"); }
 
 
 // Move, resize or both
-void fxplatformPlaceWindow(void*,FXID window,FXint x,FXint y,FXint w,FXint h,FXint,FXint,FXbool,FXuint placement){
+void fxplatformPlaceWindow(void*,FXID window,FXint x,FXint y,FXint w,FXint h,FXint ow,FXint oh,FXbool,FXuint placement){
   UINT flags=SWP_NOZORDER|SWP_NOACTIVATE|SWP_NOOWNERZORDER;
   if(!(placement&PLACEMENT_X)) flags|=SWP_NOMOVE;
   if(!(placement&(PLACEMENT_W|PLACEMENT_H))) flags|=SWP_NOSIZE;
   SetWindowPos((HWND)window,nullptr,x,y,w,h,flags);
+  // The window class has no CS_HREDRAW|CS_VREDRAW: those styles also repaint every child of a
+  // resized window, so only a window that really changed size is invalidated here
+  if((placement&(PLACEMENT_W|PLACEMENT_H)) && (w!=ow || h!=oh)) InvalidateRect((HWND)window,nullptr,FALSE);
   fxshadowSync(window);
   }
 
