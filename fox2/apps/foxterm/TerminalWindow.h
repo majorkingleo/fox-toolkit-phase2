@@ -93,6 +93,7 @@ protected:
   FXbool            autostart;
   FXint             transparencyMode;  // requested transparency mode
   FXint             backgroundOpacity; // 0..100
+  FXint             fontZoom;          // font size steps, remembered between runs
 protected:
   TerminalWindow(){}
   void saveGeometry();

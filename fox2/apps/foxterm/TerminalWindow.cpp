@@ -111,7 +111,7 @@ FXIMPLEMENT(TerminalWindow,FXMainWindow,TerminalWindowMap,ARRAYNUMBER(TerminalWi
 
 
 // Construct
-TerminalWindow::TerminalWindow(FXApp* a,const FXTerminalLaunch& l,const FXString& active,FXbool withtab):FXMainWindow(a,"FoxTerm",nullptr,nullptr,DECOR_ALL,settingInt(a,"x",80),settingInt(a,"y",80),settingInt(a,"w",900),settingInt(a,"h",620)),launch(l),activeprofile(active),current(-1),contexttab(-1),themePreset(0),autostart(withtab),transparencyMode(TRANSPARENCY_OFF),backgroundOpacity(100){
+TerminalWindow::TerminalWindow(FXApp* a,const FXTerminalLaunch& l,const FXString& active,FXbool withtab):FXMainWindow(a,"FoxTerm",nullptr,nullptr,DECOR_ALL,settingInt(a,"x",80),settingInt(a,"y",80),settingInt(a,"w",900),settingInt(a,"h",620)),launch(l),activeprofile(active),current(-1),contexttab(-1),themePreset(0),autostart(withtab),transparencyMode(TRANSPARENCY_OFF),backgroundOpacity(100),fontZoom(0){
   contents=new FXVerticalFrame(this,FXuint(LAYOUT_FILL_X)|FXuint(LAYOUT_FILL_Y)|FXuint(FRAME_NONE),0,0,0,0,0,0,0,0,0,0);
   tabrow=new FXHorizontalFrame(contents,FXuint(LAYOUT_FILL_X)|FXuint(FRAME_NONE),0,0,0,0,0,0,0,0,0,0);
   tabbar=new TerminalTabBar(tabrow,this,0,LAYOUT_FILL_X|LAYOUT_CENTER_Y,0,0,0,0,2,2,2,2);
@@ -228,6 +228,7 @@ TerminalWindow::TerminalWindow(FXApp* a,const FXTerminalLaunch& l,const FXString
       transparencyMode=TRANSPARENCY_WINDOW;
       backgroundOpacity=FXCLAMP(0,reg.readIntEntry("APPEARANCE","opacity",100),100);
       }
+    fontZoom=reg.readIntEntry("APPEARANCE","fontZoom",0);
     }
   terminalwindows.push_back(this);
   }
@@ -287,6 +288,8 @@ FXbool TerminalWindow::addTab(FXTerminalLaunch l,FXString profileid,const FXStri
   found=profiles.find(tab.profileid);
   view->setEncoding(encoding.empty() ? (found>=0 ? profiles.at(found).encoding : FXString("UTF-8")) : encoding);
   if(found>=0) view->setFontFace(profiles.at(found).fontFace);
+  if(0<=current && current<(FXint)tabs.size()) fontZoom=tabs[current].view->getFontZoom();
+  view->setFontZoom(fontZoom);
   tabs.push_back(tab);
   tabbar->addTitle(tab.title);
   selectTab((FXint)tabs.size()-1);
@@ -710,17 +713,19 @@ long TerminalWindow::onCmdEncodingLoss(FXObject*,FXSelector,void*){
 // Save geometry
 void TerminalWindow::saveGeometry(){
   FXRegistry& reg=getApp()->reg();
+  if(0<=current && current<(FXint)tabs.size()) fontZoom=tabs[current].view->getFontZoom();
   if(!isMaximized() && !isMinimized()){
     reg.writeIntEntry("WINDOW","x",getX());
     reg.writeIntEntry("WINDOW","y",getY());
     reg.writeIntEntry("WINDOW","w",getWidth());
     reg.writeIntEntry("WINDOW","h",getHeight());
-    reg.writeIntEntry("APPEARANCE","transparencyMode",transparencyMode);
-    reg.writeIntEntry("APPEARANCE","backgroundOpacity",backgroundOpacity);
-    profiles.setActive(activeprofile);
-    profiles.save(reg);
-    reg.write();
     }
+  reg.writeIntEntry("APPEARANCE","transparencyMode",transparencyMode);
+  reg.writeIntEntry("APPEARANCE","backgroundOpacity",backgroundOpacity);
+  reg.writeIntEntry("APPEARANCE","fontZoom",fontZoom);
+  profiles.setActive(activeprofile);
+  profiles.save(reg);
+  reg.write();
   }
 
 
