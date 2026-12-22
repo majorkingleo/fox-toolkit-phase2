@@ -355,7 +355,7 @@ void FXMenuTitle::setMenu(FXPopup *pup){
 // Handle repaint
 long FXMenuTitle::onPaint(FXObject*,FXSelector,void* ptr){
   FXEvent *ev=(FXEvent*)ptr;
-  FXStylePaint paint(this,ev);
+  FXStylePaint paint(this,ev,0<getApp()->getTheme()->metric(METRIC_CORNER_RADIUS,getDisplayScale()));
   FXDCWindow& dc=paint.dc();
   FXint xx,yy;
   dc.setFont(font);

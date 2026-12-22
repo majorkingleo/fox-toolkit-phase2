@@ -228,7 +228,7 @@ static FXStylePaint* currentpaint=nullptr;
 
 
 // Begin painting the exposed area of the window
-FXStylePaint::FXStylePaint(FXWindow* win,FXEvent* ev):window(win),context(nullptr),image(nullptr),area(ev->rect),outer(nullptr){
+FXStylePaint::FXStylePaint(FXWindow* win,FXEvent* ev,FXbool opaque):window(win),context(nullptr),image(nullptr),area(ev->rect),outer(nullptr){
   if(currentpaint && currentpaint->window==win){       // Nested: share the outer context
     outer=currentpaint;
     context=outer->context;
@@ -236,7 +236,7 @@ FXStylePaint::FXStylePaint(FXWindow* win,FXEvent* ev):window(win),context(nullpt
   else{
     image=win->getApp()->getStyle()->paintBuffer(win->getApp(),win->getWidth(),win->getHeight());
     context=image?new FXDCWindow(image,ev):new FXDCWindow(win,ev);
-    if(image) context->drawArea(win,area.x,area.y,area.w,area.h,area.x,area.y);   // Start from what is on screen
+    if(image && !opaque) context->drawArea(win,area.x,area.y,area.w,area.h,area.x,area.y);   // Start from what is on screen; reading the window back is slow
     }
   currentpaint=this;
   }

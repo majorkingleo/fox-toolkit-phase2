@@ -517,12 +517,15 @@ FXival CALLBACK FXApp::wndproc(FXID hwnd,FXuint iMsg,FXuval wParam,FXival lParam
   depth=1;
   const FXWindow* target=app->findWindowWithId(hwnd);
   const FXchar* classname=target ? target->getClassName() : "?";
+  RECT updrect={0,0,0,0},clirect={0,0,0,0};
+  if(iMsg==WM_PAINT){ GetUpdateRect((HWND)hwnd,&updrect,FALSE); GetClientRect((HWND)hwnd,&clirect); }
   const FXTime start=FXThread::steadytime();
   const FXival result=app->dispatchEvent(hwnd,iMsg,wParam,lParam);
   const FXTime elapsed=FXThread::steadytime()-start;
   depth=0;
   if(elapsed>=1000000 || iMsg==WM_SIZE || iMsg==WM_MOVE || iMsg==WM_PAINT || iMsg==WM_ENTERSIZEMOVE || iMsg==WM_EXITSIZEMOVE){
     FXTRACE(TOPIC_TIMING,"wndproc msg=0x%04x hwnd=%p wParam=%lx lParam=%lx nested=%lu took %.3f ms class=%s\n",iMsg,(void*)hwnd,(unsigned long)wParam,(unsigned long)lParam,nested,(double)elapsed/1000000.0,classname);
+    if(iMsg==WM_PAINT) FXTRACE(TOPIC_TIMING,"  paint rect=%ld,%ld,%ldx%ld client=%ldx%ld\n",(long)updrect.left,(long)updrect.top,(long)(updrect.right-updrect.left),(long)(updrect.bottom-updrect.top),(long)clirect.right,(long)clirect.bottom);
     }
   return result;
 #else

@@ -874,7 +874,7 @@ long FXScrollBar::onPaint(FXObject*,FXSelector,void* ptr){
     // Background and thumb are composed off-screen: painting them straight
     // into the window shows the bare track between the two fills while the
     // wheel animation repaints the bar every frame.
-    FXStylePaint paint(this,ev);
+    FXStylePaint paint(this,ev,true);                  // Fills the exposed area with the background first
     FXDCWindow& dc=paint.dc();
     FXColor thumb=theme->color(ROLE_SCROLLBAR_THUMB);
     FXColor thumbedge=blendColor(thumb,theme->color(ROLE_TEXT),20);

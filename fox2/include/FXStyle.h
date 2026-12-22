@@ -193,8 +193,10 @@ private:
   FXStylePaint &operator=(const FXStylePaint&);
 public:
 
-  /// Begin painting the exposed area of the window
-  FXStylePaint(FXWindow* win,FXEvent* ev);
+  /// Begin painting the exposed area of the window.  Pass opaque=true when the
+  /// paint handler overpaints the whole exposed area, so the buffer does not have
+  /// to be initialized from the (slow to read back) window contents.
+  FXStylePaint(FXWindow* win,FXEvent* ev,FXbool opaque=false);
 
   /// Device context to paint with
   FXDCWindow& dc(){ return *context; }

@@ -421,7 +421,9 @@ long FXToggleButton::onQueryTip(FXObject* sender,FXSelector sel,void* ptr){
 long FXToggleButton::onPaint(FXObject*,FXSelector,void* ptr){
   FXint tw=0,th=0,iw=0,ih=0,tx,ty,ix,iy;
   FXEvent *ev=(FXEvent*)ptr;
-  FXStylePaint paint(this,ev);
+  // A rounded toggle button takes its chrome from the style, which clears the whole area
+  const FXint radius=getApp()->getTheme()->metric(METRIC_CORNER_RADIUS,getDisplayScale());
+  FXStylePaint paint(this,ev,0<radius && (options&(TOGGLEBUTTON_TOOLBAR|FRAME_RAISED|FRAME_SUNKEN))!=0);
   FXDCWindow& dc=paint.dc();
 
   // A rounded theme takes the chrome from the style, so a themed toggle
