@@ -517,12 +517,15 @@ FXival CALLBACK FXApp::wndproc(FXID hwnd,FXuint iMsg,FXuval wParam,FXival lParam
   depth=1;
   const FXWindow* target=app->findWindowWithId(hwnd);
   const FXchar* classname=target ? target->getClassName() : "?";
+  RECT updrect={0,0,0,0},clirect={0,0,0,0};
+  if(iMsg==WM_PAINT){ GetUpdateRect((HWND)hwnd,&updrect,FALSE); GetClientRect((HWND)hwnd,&clirect); }
   const FXTime start=FXThread::steadytime();
   const FXival result=app->dispatchEvent(hwnd,iMsg,wParam,lParam);
   const FXTime elapsed=FXThread::steadytime()-start;
   depth=0;
   if(elapsed>=1000000 || iMsg==WM_SIZE || iMsg==WM_MOVE || iMsg==WM_PAINT || iMsg==WM_ENTERSIZEMOVE || iMsg==WM_EXITSIZEMOVE){
     FXTRACE(TOPIC_TIMING,"wndproc msg=0x%04x hwnd=%p wParam=%lx lParam=%lx nested=%lu took %.3f ms class=%s\n",iMsg,(void*)hwnd,(unsigned long)wParam,(unsigned long)lParam,nested,(double)elapsed/1000000.0,classname);
+    if(iMsg==WM_PAINT) FXTRACE(TOPIC_TIMING,"  paint rect=%ld,%ld,%ldx%ld client=%ldx%ld\n",(long)updrect.left,(long)updrect.top,(long)(updrect.right-updrect.left),(long)(updrect.bottom-updrect.top),(long)clirect.right,(long)clirect.bottom);
     }
   return result;
 #else
@@ -1350,6 +1353,9 @@ Alt key seems to repeat.
           if(window->handle(this,FXSEL(SEL_CONFIGURE,0),&event)) refresh();
           break;
         }
+      // The top window class has no CS_HREDRAW|CS_VREDRAW because these also invalidate every child
+      // window; invalidate only the top window itself (children are laid out and repainted as needed)
+      if(!(GetWindowLong((HWND)hwnd,GWL_STYLE)&WS_CHILD)) InvalidateRect((HWND)hwnd,nullptr,FALSE);
       return 0;
 
     // Configure (move)
@@ -2113,8 +2119,7 @@ FXbool FXApp::openDisplay(const FXchar* dpy){
 
     // Child window
     wndclass.cbSize=sizeof(WNDCLASSEX);
-    wndclass.style=CS_HREDRAW|CS_VREDRAW;     // Set to 0 for bit_gravity
-    //wndclass.style=0;
+    wndclass.style=0;                         // Resized children are invalidated by fxplatformPlaceWindow()
     wndclass.lpfnWndProc=(WNDPROC) FXApp::wndproc;
     wndclass.cbClsExtra=0;
     wndclass.cbWndExtra=sizeof(FXWindow*);
@@ -2129,8 +2134,7 @@ FXbool FXApp::openDisplay(const FXchar* dpy){
 
     // Top window class
     wndclass.cbSize=sizeof(WNDCLASSEX);
-    wndclass.style=CS_HREDRAW|CS_VREDRAW;
-    //wndclass.style=0;
+    wndclass.style=0;                         // No CS_HREDRAW|CS_VREDRAW, see WM_SIZE
     wndclass.lpfnWndProc=(WNDPROC) FXApp::wndproc;
     wndclass.cbClsExtra=0;
     wndclass.cbWndExtra=sizeof(FXWindow*);

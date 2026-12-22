@@ -388,7 +388,9 @@ long FXButton::onPaint(FXObject*,FXSelector,void* ptr){
   FXEvent *ev=(FXEvent*)ptr;
 
   // Start drawing
-  FXStylePaint paint(this,ev);
+  // A rounded button clears its whole area; flat buttons inside combo boxes do not
+  const FXint radius=getApp()->getTheme()->metric(METRIC_CORNER_RADIUS,getDisplayScale());
+  FXStylePaint paint(this,ev,0<radius && (options&(BUTTON_TOOLBAR|FRAME_RAISED|FRAME_SUNKEN))!=0);
   FXDCWindow& dc=paint.dc();
 
   // Collect the state the style needs

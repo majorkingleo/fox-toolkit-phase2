@@ -1125,7 +1125,8 @@ void FXTextField::drawTextRange(FXDCWindow& dc,FXint fm,FXint to) const {
 
 // Handle repaint
 long FXTextField::onPaint(FXObject*,FXSelector,void* ptr){
-  FXStylePaint paint(this,(FXEvent*)ptr);
+  // A rounded field clears its whole area first
+  FXStylePaint paint(this,(FXEvent*)ptr,0<getApp()->getTheme()->metric(METRIC_CORNER_RADIUS,getDisplayScale()));
   FXDCWindow& dc=paint.dc();
 
   // Set font

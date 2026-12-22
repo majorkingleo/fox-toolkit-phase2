@@ -368,7 +368,7 @@ long FXRadioButton::onPaint(FXObject*,FXSelector,void* ptr){
   FXEvent *ev=(FXEvent*)ptr;
   FXint tw=0,th=0,tx,ty,ix,iy;
   FXRectangle recs[6];
-  FXStylePaint paint(this,ev);
+  FXStylePaint paint(this,ev,true);                  // Fills the exposed area with the background first
   FXDCWindow& dc=paint.dc();
 
   dc.setForeground(backColor);
