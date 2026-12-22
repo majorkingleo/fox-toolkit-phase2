@@ -127,6 +127,7 @@ struct FXTerminalPrivate {
   FXFont               *customfont;
   FXImage              *backbuffer;
   FXString              fontface;
+  FXint                 fontzoom=0;
   FXint                 requestedtransparency;
   FXint                 transparency;
   FXint                 backgroundopacity;
@@ -538,28 +539,51 @@ static const std::vector<FXString>& installedTerminalFonts(){
 
 
 // Create a font for the terminal face, keeping the size and metrics of the
-// theme fixed pitch role; return null when the face is not that installed face
-static FXFont* createTerminalFont(FXApp* app,const FXString& face,FXint dpivalue){
+// theme fixed pitch role, grown or shrunk by zoom steps of ten percent; an
+// empty face keeps the theme face.  Return null when a named face is not that
+// installed face.
+static FXFont* createTerminalFont(FXApp* app,const FXString& face,FXint dpivalue,FXint zoom=0){
   FXFont *base;
   FXFont *font;
   FXFontDesc desc;
   FXFontDesc actual;
   FXString wanted;
   FXString matched;
-  if(!app || !app->isInitialized() || face.empty()) return nullptr;
+  if(!app || !app->isInitialized()) return nullptr;
   base=app->getRoleFont(FONT_MONO,dpivalue);
   desc=base->getFontDesc();
+  if(desc.size) desc.size=(FXushort)FXCLAMP(40,desc.size+zoom*FXMAX(5,desc.size/10),720);
   wanted=face.before('[').trimEnd();
-  fxstrlcpy(desc.face,wanted.text(),sizeof(desc.face));
+  if(!wanted.empty()) fxstrlcpy(desc.face,wanted.text(),sizeof(desc.face));
   font=new FXFont(app,desc);
   font->setResolution(base->getResolution());
   font->create();
+  if(wanted.empty()) return font;
   actual=font->getActualFontDesc();
   matched=FXString(actual.face).before('[').trimEnd();
   if(font->isFontMono() && FXString::comparecase(matched.text(),wanted.text())==0) return font;
   font->destroy();
   delete font;
   return nullptr;
+  }
+
+
+// Take the font of the view from the chosen face and zoom, for the DPI of the
+// monitor the view is on; a face that is not installed is dropped
+static void rebuildTerminalFont(FXTerminal* term,FXTerminalPrivate* p){
+  FXApp *app=term->getApp();
+  FXFont *font=nullptr;
+  if(!p->fontface.empty()){
+    font=createTerminalFont(app,p->fontface,term->getWindowDPI(),p->fontzoom);
+    if(!font) p->fontface=FXString::null;
+    }
+  if(!font && p->fontzoom!=0) font=createTerminalFont(app,FXString::null,term->getWindowDPI(),p->fontzoom);
+  p->font=font ? font : app->getRoleFont(FONT_MONO,term->getWindowDPI());
+  if(p->customfont){
+    p->customfont->destroy();
+    delete p->customfont;
+    }
+  p->customfont=font;
   }
 
 
@@ -1047,29 +1071,35 @@ FXint FXTerminal::getTerminalKind() const {
 
 // Change the terminal font face; empty restores the theme fixed-pitch font
 void FXTerminal::setFontFace(const FXString& face){
-  FXString wanted;
-  FXFont *custom;
   if(!priv) return;
-  wanted=face.before('[').trimEnd();
-  if(priv->customfont){
-    priv->customfont->destroy();
-    delete priv->customfont;
-    priv->customfont=nullptr;
-    }
-  priv->fontface=FXString::null;
-  priv->font=getApp()->getRoleFont(FONT_MONO,getWindowDPI());
-  if(!wanted.empty()){
-    if((custom=createTerminalFont(getApp(),wanted,getWindowDPI()))!=nullptr){
-      priv->customfont=custom;
-      priv->font=custom;
-      priv->fontface=wanted;
-      }
-    }
+  priv->fontface=face.before('[').trimEnd();
+  rebuildTerminalFont(this,priv);
   if(getComposeContext()) getComposeContext()->setFont(priv->font);
   updateMetrics(priv);
   recalc();
   layout();
   update();
+  }
+
+
+// Change the font size by steps of ten percent of the theme size; 0 is the theme size
+void FXTerminal::setFontZoom(FXint steps){
+  if(!priv) return;
+  steps=FXCLAMP(-6,steps,20);
+  if(steps==priv->fontzoom) return;
+  priv->fontzoom=steps;
+  rebuildTerminalFont(this,priv);
+  if(getComposeContext()) getComposeContext()->setFont(priv->font);
+  updateMetrics(priv);
+  recalc();
+  layout();
+  update();
+  }
+
+
+// Return the font size steps
+FXint FXTerminal::getFontZoom() const {
+  return priv ? priv->fontzoom : 0;
   }
 
 
@@ -1453,17 +1483,11 @@ FXint FXTerminal::getFindCount() const {
 // Re-apply theme
 void FXTerminal::applyTheme(FXTheme* theme){
   FXScrollArea::applyTheme(theme);
-  FXFont *custom;
   if(!priv) return;
-  if(!priv->customfont) priv->font=getApp()->retargetRoleFont(priv->font,FONT_MONO,getWindowDPI());
-  else if((custom=createTerminalFont(getApp(),priv->fontface,getWindowDPI()))!=nullptr){
 
-    // The chosen face is a private font of one DPI; make it again for this monitor
-    priv->font=custom;
-    priv->customfont->destroy();
-    delete priv->customfont;
-    priv->customfont=custom;
-    }
+  // A chosen face or zoom is a private font of one DPI; make it again for this monitor
+  if(priv->customfont) rebuildTerminalFont(this,priv);
+  else priv->font=getApp()->retargetRoleFont(priv->font,FONT_MONO,getWindowDPI());
   if(getComposeContext()) getComposeContext()->setFont(priv->font);
   updateMetrics(priv);
   if(0<=priv->padding){
@@ -1884,6 +1908,10 @@ long FXTerminal::onMouseWheel(FXObject* sender,FXSelector sel,void* ptr){
   FXEvent* event=(FXEvent*)ptr;
   FXint row;
   FXint col;
+  if(priv && (event->state&CONTROLMASK) && event->code!=0){
+    setFontZoom(priv->fontzoom+(event->code>0 ? 1 : -1));
+    return 1;
+    }
   if(priv && priv->screen.getMouseMode() && !(event->state&SHIFTMASK)){
     cellAtPoint(this,priv,event->win_x,event->win_y,row,col);
     sendMouseReport(priv,this,event->code>0 ? 64 : 65,row,col,false);

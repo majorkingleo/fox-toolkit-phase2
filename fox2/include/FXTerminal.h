@@ -227,6 +227,13 @@ public:
   /// Return the selected font face, or empty for the theme fixed-pitch font
   FXString getFontFace() const;
 
+  /// Change the font size in steps of ten percent of the theme size
+  /// (Ctrl+mouse wheel); 0 is the theme size
+  void setFontZoom(FXint steps);
+
+  /// Return the font size steps
+  FXint getFontZoom() const;
+
   /// Return the number of installed well-known terminal fonts
   static FXint getTerminalFontCount();
 
