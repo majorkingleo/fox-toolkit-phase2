@@ -41,6 +41,7 @@
 #include "FXWindow.h"
 #include "FXDCWindow.h"
 #include "FXApp.h"
+#include "FXStyle.h"
 #include "FXScrollBar.h"
 
 /*
@@ -867,10 +868,14 @@ void FXScrollBar::drawDownArrow(FXDCWindow& dc,FXint x,FXint y,FXint w,FXint h,F
 long FXScrollBar::onPaint(FXObject*,FXSelector,void* ptr){
   FXEvent *ev=(FXEvent*)ptr;
   int total;
-  FXDCWindow dc(this,ev);
   FXTheme *theme=getApp()->getTheme();
   FXint radius=theme->metric(METRIC_CORNER_RADIUS,getDisplayScale());
   if(0<radius){
+    // Background and thumb are composed off-screen: painting them straight
+    // into the window shows the bare track between the two fills while the
+    // wheel animation repaints the bar every frame.
+    FXStylePaint paint(this,ev);
+    FXDCWindow& dc=paint.dc();
     FXColor thumb=theme->color(ROLE_SCROLLBAR_THUMB);
     FXColor thumbedge=blendColor(thumb,theme->color(ROLE_TEXT),20);
     if((mode==MODE_DRAG) || (mode==MODE_FINE_DRAG) || underCursor()){
@@ -895,6 +900,7 @@ long FXScrollBar::onPaint(FXObject*,FXSelector,void* ptr){
       }
     return 1;
     }
+  FXDCWindow dc(this,ev);
   if(options&SCROLLBAR_HORIZONTAL){
     total=width-height-height;
     if(thumbsize<total){                                    // Scrollable
