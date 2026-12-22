@@ -1578,6 +1578,12 @@ long FXTerminal::onPaint(FXObject*,FXSelector,void* ptr){
     windowdc.reset(new FXDCWindow(this,event));
     }
   FXDCWindow& dc=bufferdc ? *bufferdc : *windowdc;
+  FXRectangle area(0,0,getVisibleWidth(),getVisibleHeight());
+
+  // The translucent path writes pixels straight into the shell bitmap, which
+  // knows nothing of the scroll bars on top of it: keep it off their area, or
+  // a repaint of the view wipes the bars until they are invalidated
+  if(translucent) dc.setClipRectangle(area);
   dc.setFont(priv->font);
   dc.setForeground(priv->defaultbg);
   if(translucent) dc.clearRectangleAlpha(event->rect.x,event->rect.y,event->rect.w,event->rect.h,bgalpha);
@@ -1677,7 +1683,8 @@ long FXTerminal::onPaint(FXObject*,FXSelector,void* ptr){
       dc.setClipRectangle(deferred[i].x,y,deferred[i].width,priv->cellh);
       dc.setForeground(deferred[i].color);
       dc.drawText(deferred[i].x,y+priv->ascent,deferred[i].text);
-      dc.clearClipRectangle();
+      if(translucent) dc.setClipRectangle(area);
+      else dc.clearClipRectangle();
       }
     }
   if(hasFocus() && priv->screen.getPrivateMode(25)){
