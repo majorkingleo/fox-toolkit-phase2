@@ -125,6 +125,7 @@ FXbool resizeAlphaShell(FXAlphaShell* s){
   RECT rect;
   POINT origin;
   FXint width,height;
+  FXbool resized;
   BITMAPINFO info;
   if(!s || !IsWindow(s->shell)) return false;
 
@@ -139,6 +140,7 @@ FXbool resizeAlphaShell(FXAlphaShell* s){
   s->offx=origin.x-rect.left;
   s->offy=origin.y-rect.top;
   if(s->bitmap && s->width==width && s->height==height) return true;
+  resized=(s->bitmap!=nullptr);
   if(s->bitmap){
     SelectObject(s->dc,s->oldbitmap);
     DeleteObject(s->bitmap);
@@ -158,6 +160,11 @@ FXbool resizeAlphaShell(FXAlphaShell* s){
   s->width=width;
   s->height=height;
   clearElms(s->pixels,(FXuval)width*height);
+
+  // The new surface is empty.  A child window that was only moved keeps its
+  // old pixels as far as the system knows and gets no WM_PAINT, which left a
+  // transparent hole where it should be: have every window paint again
+  if(resized) RedrawWindow(s->shell,nullptr,nullptr,RDW_INVALIDATE|RDW_ALLCHILDREN);
   return true;
   }
 
