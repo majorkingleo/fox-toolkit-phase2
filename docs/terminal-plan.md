@@ -2039,6 +2039,35 @@ The Win32 target cross-compiles with MinGW-w64; runtime verification on a real
 Windows 10/11 DWM desktop is still required, especially the standard-frame
 position and layered-shell hit testing.
 
+Phase 11 X11 TODO (background transparency): X11 currently advertises only
+`off` and `window`; `TRANSPARENCY_BACKGROUND` downgrades to `window` or `off`.
+To enable it:
+
+- Capability gate: require a compositing manager (`_NET_WM_CM_Sn` selection
+  owner), XRender, and a 32-bit TrueColor visual with an alpha mask. Return
+  `false` from `fxplatformSupportsBackgroundAlpha()` otherwise; keep normal
+  windows on the default visual.
+- Select/create the ARGB visual and matching colormap for a shell that requests
+  background transparency, recreating the shell window tree before mapping if
+  needed. Preserve geometry, stacking, focus, PTY and child widgets.
+- Implement `fxplatformSetWindowBackgroundAlpha()` instead of the current no-op,
+  toggling the shell's ARGB mode on and off cleanly.
+- Implement `FXDCWindow_x11::clearRectangleAlpha()` with XRender or a
+  premultiplied ARGB off-screen image/pixmap, preserving alpha on fills.
+- Make `FXTerminal`'s translucent paint path work on X11: alpha-clear viewport
+  and cell backgrounds/margins, composite glyphs/cursor/selection text opaque
+  without halos, and keep scroll bars, tab strip, status line, menus and border
+  decoration opaque. Verify resize, scroll, expose and the off-screen back
+  buffer path.
+- Add an X11 gate under a composited X11/XWayland session: assert background
+  alpha at 50% and 0% with opaque glyphs/chrome, verify live mode switching
+  keeps the PTY and PID, and assert explicit downgrade when compositing,
+  ARGB visual or XRender is unavailable. Existing opaque pixel gates must stay
+  at 0 differing pixels.
+- Packaging: AppImage does not affect this. The feature needs the host X server
+  compositor, ARGB visual and XRender; use host X11 libraries and record a
+  downgrade when the host lacks them.
+
 ### Phase 12: hardening, verification and documentation
 
 Finish the security limits, fuzzing, performance checks, screenshots, user
@@ -2097,6 +2126,142 @@ Acceptance:
 - Without zlib the build passes, blocks are stored and the limit still holds.
 - No new warnings in the new files; the application keeps no platform
   conditionals.
+
+### Phase 14: LCARS skin for foxterm (foxterm-only)
+
+Goal: add an optional LCARS-style appearance to `foxterm`, matching the
+reference concept: thick rounded outer frame, coloured top header and bottom
+rail, left/right button rails with LCARS pill blocks and labels, a dark central
+terminal cutout, LCARS-styled tab strip, `+`/profile/Menu pills, and an
+LCARS-tuned terminal palette.
+
+This is an application skin, not a toolkit theme preset. All LCARS layout,
+names, labels, colours and painting live under `fox2/apps/foxterm/`. The FOX
+library must not contain LCARS identifiers or layout code; a check that
+`grep -ri lcars fox2/include fox2/lib` is empty is part of acceptance.
+
+Design boundaries:
+
+- `foxterm` owns the skin: `LcarsPalette.h/.cpp` (colour tokens and metrics),
+  `LcarsFrame.h/.cpp` (outer frame, rails, header, footer, pills and rounded
+  cutout), and an LCARS paint mode in `TerminalTabBar`.
+- `FXTerminal` may gain generic colour-scheme APIs only: public palette entry
+  setter, default foreground/background/cursor/selection colours and a method
+  to apply a scheme. No LCARS names in `FXTerminal` or `FXTerminalScreen`.
+- Standard widgets, menus and dialogs follow the active `FXTheme`. Foxterm
+  builds that `FXTheme` from `LcarsPalette` through the existing public
+  `setColor()`, `setMetric()` and `setFont()` calls, then calls
+  `FXApp::setTheme()`. Do not add `THEME_PRESET_LCARS` or `setLcars()` to
+  `FXTheme`.
+- If the existing theme roles cannot express a needed token, add a generic
+  named extra-colour/metric mechanism to `FXTheme` (for example
+  `setExtraColor(name, colour)` / `getExtraColor(name)` and optional
+  `[custom]` `.foxtheme` entries), with generic tests. Never hardcode LCARS
+  keys in the library.
+- Do not replace `FXStyle` or add global widget style hooks unless the skin
+  needs standard controls everywhere restyled; the first version paints LCARS
+  pills in `LcarsFrame` and `TerminalTabBar` and uses normal `FXTheme` roles
+  for menus and dialogs.
+- LCARS is orthogonal to background transparency. The frame and rails stay
+  opaque; transparency remains the Phase 10/11 setting and follows its
+  platform capability rules.
+
+Skin setting and mode:
+
+- Add `[APPEARANCE] skin` with values `normal` (default) and `lcars`; add
+  command-line `--skin lcars|normal` and a hamburger-menu entry. Keep the
+  existing theme presets independent from the skin unless the user selects an
+  LCARS palette preset.
+- Apply the skin live to every open and detached foxterm window without
+  restarting PTYs. Restore the previous `FXTheme` when switching back to
+  `normal`.
+- If the skin is per-window rather than global, store it per profile or window;
+  default to global for all foxterm windows so detached windows match.
+
+UI work:
+
+1. **Palette and metrics.** Define LCARS colours (black, amber/orange, peach,
+   pale yellow, blue, purple, pink, red, reading foreground), pill radius,
+   rail width, header/footer height, gap and line thickness. Scale all metrics
+   with `scale()`; expose tokens only inside foxterm.
+2. **Terminal colour scheme.** Add generic `FXTerminal` palette/default-colour
+   API and an LCARS terminal scheme: black default background, pale amber/white
+   default foreground, LCARS-tuned 16 ANSI and bright colours, orange/blue
+   cursor and selection colours. Selection text and cursor stay readable.
+3. **LCARS frame widget.** `LcarsFrame` lays out a top header, left and right
+   rails, bottom rail and central content cutout. Paint rounded outer corners,
+   black cutout, coloured elbow/bar segments and pills using
+   `FXStyle::drawRoundedRectangle()` or `FXDCWindow` rounded fills. Use shell
+   `setCornerRadius()`/shape where available and paint inner corner masks so
+   the rectangular terminal/tab child cannot cover the rounded cutout.
+   Handle narrow windows by hiding or shortening decorative labels; terminal
+   keeps remaining space.
+4. **Rail content.** Render the header (`LCARS FOXTERM // TERMINAL //
+   SUB-SYSTEM 47`), side blocks (`SYS STAT`, `VT100`, `FILE SYS`, `BASH LOG`,
+   `LOGS 01-05`, `PROCESS`, `NET/COM`, numeric codes), right blocks
+   (`SUBSYSTEM`, system codes, `ACCESS 04`) and bottom elapsed/block figures.
+   Prefer real data where cheap (active profile, tab count, elapsed session
+   time, process ID, working directory); clearly decorative blocks must not
+   take clicks. Wire useful blocks to existing actions (profile, logs, menu)
+   with tooltips and keyboard access. Use a timeout only for animated figures
+   and remove it on destroy.
+5. **Tab strip skin.** Add an LCARS paint mode to `TerminalTabBar`: dark strip,
+   active tab black inset with LCARS accent edge, inactive tab pills, LCARS
+   close box, overflow arrows and tab-list dropdown, hover/focus states, and
+   LCARS-styled `+`, profile and Menu buttons. Preserve compression, title
+   elision, overflow scrolling, dropdown selection and hit testing.
+6. **Menus, dialogs and scrollbars.** Under LCARS mode apply the LCARS
+   `FXTheme` so menus, popups, scroll bars and dialogs use the matching dark
+   palette and readable text. Context menu and hamburger menu entries keep
+   their required actions; do not remove normal settings or theme choices.
+7. **Fonts.** Keep the terminal monospace font chooser. For chrome, use the
+   theme UI font with uppercase labels and LCARS-like width/weight; if a
+   dedicated LCARS-style face is wanted, make it optional and do not bundle a
+   non-free font.
+8. **Live switching and layout.** Rebuild/reparent the content inside
+   `LcarsFrame` or switch the frame's paint/layout mode; keep the terminal
+   views and PTYs alive across `normal`/`lcars` toggles. Preserve splitter
+   geometry, focus, selection and scrollback; relayout on DPI/theme change.
+
+Implementation order:
+
+1. Generic `FXTerminal` colour-scheme API + tests; no LCARS names in library.
+2. `LcarsPalette` and foxterm-built `FXTheme`; verify standard menus/dialogs.
+3. `TerminalTabBar` LCARS mode and pill buttons.
+4. `LcarsFrame` static rails/header/footer/cutout; integrate terminal and
+   switcher inside; resize/DPI handling.
+5. Skin setting, menu/CLI, persistence, live switching, detached windows.
+6. Real rail data/actions and optional timer-driven figures.
+7. Tests, screenshots and documentation.
+
+Acceptance:
+
+- Setting `skin=lcars` gives the LCARS frame, rails, tab strip, buttons and
+  terminal palette on X11, Wayland and Win32; `skin=normal` keeps the existing
+  UI unchanged (opaque pixel gate unchanged).
+- The library tree contains no LCARS code or identifiers.
+- Live switching preserves PTYs, tab list, selection, focus, geometry and
+  transparency mode.
+- Multi-tab overflow with arrows and the tab-list dropdown works in LCARS
+  mode; active tab remains visible.
+- Menus, settings, shortcuts, mouse, keyboard and IME still work; decorative
+  rail blocks do not steal clicks.
+- Text remains readable at 100% and 150% DPI; narrow windows do not clip
+  essential controls.
+- Settings survive restart; detached windows use the same skin setting.
+- Screenshots stored for X11, Wayland and Win32 LCARS mode, plus one live
+  toggle result. `foxterm.1` and `docs/terminal.md` document the skin and its
+  limits.
+
+Open decisions before implementation:
+
+- Whether `skin` is global appearance or per profile. Recommendation: global
+  `[APPEARANCE] skin`, with a profile-level override only if needed.
+- Whether LCARS replaces the six built-in theme radios or adds a separate
+  `Appearance` entry. Recommendation: separate `Skin` entry so normal theme
+  presets remain usable.
+- Whether rail labels are purely decorative or interactive. Recommendation:
+  keep required actions on real controls and mark remaining blocks decorative.
 
 ### Status review (Wayland build)
 
