@@ -205,7 +205,7 @@ long FXMenuButton::onUpdate(FXObject* sender,FXSelector sel,void* ptr){
 // Gained focus
 long FXMenuButton::onFocusIn(FXObject* sender,FXSelector sel,void* ptr){
   FXLabel::onFocusIn(sender,sel,ptr);
-  update(border,border,width-(border<<1),height-(border<<1));
+  update();
   return 1;
   }
 
@@ -213,7 +213,7 @@ long FXMenuButton::onFocusIn(FXObject* sender,FXSelector sel,void* ptr){
 // Lost focus
 long FXMenuButton::onFocusOut(FXObject* sender,FXSelector sel,void* ptr){
   FXLabel::onFocusOut(sender,sel,ptr);
-  update(border,border,width-(border<<1),height-(border<<1));
+  update();
   return 1;
   }
 
@@ -222,7 +222,7 @@ long FXMenuButton::onFocusOut(FXObject* sender,FXSelector sel,void* ptr){
 long FXMenuButton::onEnter(FXObject* sender,FXSelector sel,void* ptr){
   FXLabel::onEnter(sender,sel,ptr);
   if(isEnabled()){
-    if(options&MENUBUTTON_TOOLBAR) update();
+    if((options&MENUBUTTON_TOOLBAR) || 0<getApp()->getTheme()->metric(METRIC_CORNER_RADIUS,getDisplayScale())) update();
     if(getParent() && 0<getApp()->getTheme()->metric(METRIC_CORNER_RADIUS,getDisplayScale()) &&
        (FXString::comparecase(getParent()->getClassName(),"FXListBox")==0 ||
         FXString::comparecase(getParent()->getClassName(),"FXComboBox")==0 ||
@@ -237,7 +237,7 @@ long FXMenuButton::onEnter(FXObject* sender,FXSelector sel,void* ptr){
 long FXMenuButton::onLeave(FXObject* sender,FXSelector sel,void* ptr){
   FXLabel::onLeave(sender,sel,ptr);
   if(isEnabled()){
-    if(options&MENUBUTTON_TOOLBAR) update();
+    if((options&MENUBUTTON_TOOLBAR) || 0<getApp()->getTheme()->metric(METRIC_CORNER_RADIUS,getDisplayScale())) update();
     if(getParent() && 0<getApp()->getTheme()->metric(METRIC_CORNER_RADIUS,getDisplayScale()) &&
        (FXString::comparecase(getParent()->getClassName(),"FXListBox")==0 ||
         FXString::comparecase(getParent()->getClassName(),"FXComboBox")==0 ||
