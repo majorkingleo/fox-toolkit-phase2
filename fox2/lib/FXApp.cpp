@@ -2084,6 +2084,21 @@ void FXApp::setTheme(const FXTheme& thm){
     FXint pass;
     applyThemeNoUpdate(root->getFirst(),&theme);
 
+    // Shrink-wrapped popups follow their contents, shrinking as well as growing
+    // when the new theme has smaller metrics
+    for(win=root->getFirst(); win; win=win->getNext()){
+      if(win->isMemberOf(FXMETACLASS(FXPopup))){
+        FXPopup *popup=static_cast<FXPopup*>(win);
+        if(popup->getShrinkWrap() || win->isMemberOf(FXMETACLASS(FXMenuPane))){
+          FXint w=popup->getDefaultWidth();
+          FXint h=popup->getDefaultHeight();
+          if(w!=popup->getWidth() || h!=popup->getHeight()){
+            popup->resize(w,h);
+            }
+          }
+        }
+      }
+
     // Lay out the whole tree before repainting, so no frame is painted at an
     // intermediate size.  This also settles the default sizes for the growth
     // check below; a platform that shares one buffer must suppress the exposes
