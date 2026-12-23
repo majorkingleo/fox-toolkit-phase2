@@ -368,8 +368,17 @@ FXString FXComposeContext::translateEvent(FXRawEvent& event){
     FXTRACE(TOPIC_DETAIL,"XLocaleOfIM=%s\n",XLocaleOfIM(XIMOfIC((XIC)xid)));
     result.assign(buffer,n);
     delete [] buffer;
+    return result;
     }
 #endif
+  {
+    char buffer[40];
+    KeySym sym;
+    FXwchar w;
+    XLookupString(&event.xkey,buffer,sizeof(buffer),&sym,nullptr);
+    w=fxkeysym2ucs(sym);
+    if(w) result=FXString(&w,1);
+    }
   return result;
   }
 
