@@ -64,6 +64,8 @@ FXDEFMAP(TerminalWindow) TerminalWindowMap[]={
   FXMAPFUNC(SEL_COMMAND,TerminalWindow::ID_PREV_TAB,TerminalWindow::onCmdPrevTab),
   FXMAPFUNCS(SEL_COMMAND,TerminalWindow::ID_PROFILE0,TerminalWindow::ID_PROFILE_LAST,TerminalWindow::onCmdProfile),
   FXMAPFUNC(SEL_COMMAND,TerminalWindow::ID_SETTINGS,TerminalWindow::onCmdSettings),
+  FXMAPFUNC(SEL_COMMAND,TerminalWindow::ID_FONT_PREVIEW,TerminalWindow::onCmdFontPreview),
+  FXMAPFUNC(SEL_CHANGED,TerminalWindow::ID_FONT_PREVIEW,TerminalWindow::onCmdFontPreview),
   FXMAPFUNCS(SEL_COMMAND,TerminalWindow::ID_TRANSPARENCY0,TerminalWindow::ID_TRANSPARENCY_LAST,TerminalWindow::onCmdTransparency),
   FXMAPFUNCS(SEL_UPDATE,TerminalWindow::ID_TRANSPARENCY0,TerminalWindow::ID_TRANSPARENCY_LAST,TerminalWindow::onUpdTransparency),
   FXMAPFUNCS(SEL_COMMAND,TerminalWindow::ID_BGOPACITY0,TerminalWindow::ID_BGOPACITY_LAST,TerminalWindow::onCmdBackgroundOpacity),
@@ -992,7 +994,7 @@ long TerminalWindow::onCmdSettings(FXObject*,FXSelector,void*){
   encodingcombo->setCurrentItem(FXMAX(0,FXTerminal::findEncoding(profile->encoding)));
   row=new FXHorizontalFrame(body,LAYOUT_FILL_X);
   new FXLabel(row,"Font:",nullptr,FXuint(LAYOUT_CENTER_Y)|FXuint(JUSTIFY_RIGHT),0,0,110,0);
-  fontcombo=new FXComboBox(row,26,nullptr,0,FXuint(COMBOBOX_NORMAL)|FXuint(LAYOUT_FILL_X)|FXuint(LAYOUT_CENTER_Y));
+  fontcombo=new FXComboBox(row,26,this,ID_FONT_PREVIEW,FXuint(COMBOBOX_NORMAL)|FXuint(LAYOUT_FILL_X)|FXuint(LAYOUT_CENTER_Y));
   fontcombo->appendItem("Default (Automatic)");
   for(FXint i=0; i<FXTerminal::getTerminalFontCount(); i++) fontcombo->appendItem(FXTerminal::getTerminalFontName(i));
   fontcombo->setNumVisible(FXMIN(FXMAX(1,fontcombo->getNumItems()),12));
@@ -1032,6 +1034,26 @@ long TerminalWindow::onCmdSettings(FXObject*,FXSelector,void*){
     launch=profiles.launch(*profile);
     profilebutton->setText(profile->name);
     rebuildProfileMenu();
+    }
+  else{
+    for(size_t i=0; i<tabs.size(); i++){
+      if(tabs[i].profileid==profile->id) tabs[i].view->setFontFace(profile->fontFace);
+      }
+    }
+  return 1;
+  }
+
+
+// Preview a font choice immediately on the open tabs of the profile
+long TerminalWindow::onCmdFontPreview(FXObject* sender,FXSelector,void*){
+  FXComboBox *combo=static_cast<FXComboBox*>(sender);
+  FXString face;
+  FXint fontindex;
+  if(!combo) return 1;
+  fontindex=combo->getCurrentItem();
+  face=fontindex>0 ? combo->getItem(fontindex) : FXString::null;
+  for(size_t i=0; i<tabs.size(); i++){
+    if(tabs[i].profileid==activeprofile) tabs[i].view->setFontFace(face);
     }
   return 1;
   }

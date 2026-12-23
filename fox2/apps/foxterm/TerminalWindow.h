@@ -205,6 +205,9 @@ public:
   /// Edit the active profile
   long onCmdSettings(FXObject*,FXSelector,void*);
 
+  /// Preview a font choice on the matching open tabs
+  long onCmdFontPreview(FXObject*,FXSelector,void*);
+
   /// Select the transparency mode (off, window or background)
   long onCmdTransparency(FXObject*,FXSelector,void*);
 
@@ -340,6 +343,7 @@ public:
     ID_THEME_BONAFIDES_DARK,
     ID_ABOUT,
     ID_QUIT,
+    ID_FONT_PREVIEW,
     ID_LAST
     };
 public:
