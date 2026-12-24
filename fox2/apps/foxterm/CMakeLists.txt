@@ -1,4 +1,6 @@
 add_executable(foxterm
+  HistoryDialog.cpp
+  HistoryView.cpp
   LcarsButton.cpp
   LcarsFrame.cpp
   LcarsPalette.cpp

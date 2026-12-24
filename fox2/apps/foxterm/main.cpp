@@ -51,6 +51,7 @@ static void usage(const FXchar* program){
   printf("       [--working-directory DIR] [--opacity PERCENT]\n");
   printf("       [--transparency off|window|background]\n");
   printf("       [--background-opacity PERCENT] [--skin normal|lcars]\n");
+  printf("       [--no-session-log] [--session-log-dir DIR]\n");
   printf("       [--execute COMMAND [ARG...]]\n");
   printf("\n");
   printf("  --profile NAME              select a profile (default)\n");
@@ -60,6 +61,8 @@ static void usage(const FXchar* program){
   printf("  --transparency MODE         off, window or background\n");
   printf("  --background-opacity PCT    background opacity (0..100)\n");
   printf("  --skin normal|lcars         select the window skin\n");
+  printf("  --no-session-log            do not write a session log\n");
+  printf("  --session-log-dir DIR       store session logs in DIR\n");
   printf("  --execute COMMAND           run COMMAND directly without a shell\n");
   printf("  --help                      show this help\n");
   printf("  --version                   show the FOX version\n");
@@ -142,6 +145,14 @@ int main(int argc,char* argv[]){
         }
       continue;
       }
+    if(strcmp(argv[i],"--no-session-log")==0){
+      TerminalWindow::setSessionLogEnabled(false);
+      continue;
+      }
+    if(strcmp(argv[i],"--session-log-dir")==0 && i+1<argc){
+      TerminalWindow::setSessionLogDirectory(argv[++i]);
+      continue;
+      }
     if(strcmp(argv[i],"--working-directory")==0 && i+1<argc){
       directory=argv[++i];
       restore=false;
@@ -191,6 +202,7 @@ int main(int argc,char* argv[]){
     window=new TerminalWindow(&application,launch,chosen.id,true,restore);
     }
   application.addSignal(SIGINT,window,TerminalWindow::ID_QUIT);
+  application.addSignal(SIGTERM,window,TerminalWindow::ID_QUIT);
   new FXToolTip(&application,0);
   application.create();
   if(skin>=0) window->setSkinSettings(skin);

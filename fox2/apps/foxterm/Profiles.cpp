@@ -39,6 +39,7 @@ Profiles::Profiles():active("default"){
   def.cursor=0;
   def.confirmClose=true;
   def.closeOnExit=true;
+  def.logSessions=true;
   vt.id="vt100";
   vt.name="VT100";
   vt.shell=def.shell;
@@ -50,6 +51,7 @@ Profiles::Profiles():active("default"){
   vt.cursor=0;
   vt.confirmClose=true;
   vt.closeOnExit=true;
+  vt.logSessions=true;
   entries.push_back(def);
   entries.push_back(vt);
   }
@@ -87,6 +89,7 @@ void Profiles::load(FXRegistry& reg){
     entries[i].cursor=FXCLAMP(0,reg.readIntEntry(key,"cursor",entries[i].cursor),6);
     entries[i].confirmClose=reg.readBoolEntry(key,"confirm",entries[i].confirmClose);
     entries[i].closeOnExit=reg.readBoolEntry(key,"closeonexit",entries[i].closeOnExit);
+    entries[i].logSessions=reg.readBoolEntry(key,"log",entries[i].logSessions);
     }
   active=reg.readStringEntry("SETTINGS","activeProfile","default");
   if(find(active)<0) active="default";
@@ -110,6 +113,7 @@ void Profiles::save(FXRegistry& reg) const {
     reg.writeIntEntry(key,"cursor",entries[i].cursor);
     reg.writeBoolEntry(key,"confirm",entries[i].confirmClose);
     reg.writeBoolEntry(key,"closeonexit",entries[i].closeOnExit);
+    reg.writeBoolEntry(key,"log",entries[i].logSessions);
     }
   reg.writeStringEntry("SETTINGS","activeProfile",active.text());
   }

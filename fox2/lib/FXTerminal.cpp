@@ -47,7 +47,11 @@
 #include "FXScrollArea.h"
 #include "FXComposeContext.h"
 #include "FXTheme.h"
+#include "FXAutoThreadStorageKey.h"
+#include "FXThread.h"
 #include "FXTerminal.h"
+#include "FXTerminalLog.h"
+#include "fxterminallogformat.h"
 #include "fxterminalscreen.h"
 #include "fxterminalcharset.h"
 #include "fxterminalparser.h"
@@ -70,6 +74,76 @@ struct FXTerminalFind {
   FXint row;
   FXint col;
   FXint length;
+  };
+
+
+// Session log sink attached to the screen of one terminal view
+class TerminalLogSink : public FXTerminalHistorySink {
+public:
+  FXTerminalScreen      *screen;
+  FXTerminalLogWriter   *writer;
+  FXString               pending;
+  FXTime                 pendingtime;
+  FXbool                 pendingvalid;
+  TerminalLogSink():screen(nullptr),writer(nullptr),pendingtime(0),pendingvalid(false){}
+  FXTime now() const {
+    FXTime t=screen ? screen->getClock() : 0;
+    if(t<=0) t=FXThread::time();
+    return t;
+    }
+  void reset(){
+    pending.clear();
+    pendingtime=0;
+    pendingvalid=false;
+    }
+  void flushLine(){
+    if(pendingvalid && writer){
+      writer->line(pendingtime,pending,false);
+      }
+    pending.clear();
+    pendingtime=0;
+    pendingvalid=false;
+    }
+  virtual void rowCommitted(const FXTerminalRow& row) override {
+    FXString text;
+    FXTime stamp;
+    if(!writer || !screen) return;
+    text=screen->getRowText(row,true);
+    stamp=row.stamp>0 ? row.stamp : now();
+    if(!pendingvalid){
+      pending=text;
+      pendingtime=stamp;
+      pendingvalid=true;
+      }
+    else{
+      pending+=text;
+      }
+    if(!row.wrapped) flushLine();
+    }
+  virtual void screenFlushed() override {
+    flushLine();
+    }
+  virtual void alternateScreen(FXbool on) override {
+    if(!writer) return;
+    flushLine();
+    writer->record(on ? FXLOG_ALT_ENTER : FXLOG_ALT_EXIT,now(),on && screen ? screen->getTitle() : FXString::null);
+    }
+  virtual void eventTitle(const FXString& title) override {
+    if(!writer || !screen) return;
+    writer->record(FXLOG_TITLE,now(),title);
+    writer->updateInfo(title,screen->getWorkingDirectory());
+    }
+  virtual void eventDirectory(const FXString& dir) override {
+    if(!writer || !screen) return;
+    writer->record(FXLOG_DIRECTORY,now(),dir);
+    writer->updateInfo(screen->getTitle(),dir);
+    }
+  virtual void eventResize(FXint cols,FXint rows) override {
+    FXString text;
+    if(!writer) return;
+    text.format("%dx%d",cols,rows);
+    writer->record(FXLOG_RESIZE,now(),text);
+    }
   };
 
 
@@ -133,7 +207,9 @@ struct FXTerminalPrivate {
   FXint                 requestedtransparency;
   FXint                 transparency;
   FXint                 backgroundopacity;
-  FXTerminalPrivate():parser(screen,&charset),font(nullptr),notify(nullptr),notifyselector(0),cellw(1),cellh(1),ascent(1),padding(-1),marginleft(0),marginright(0),margintop(0),marginbottom(0),contentwidth(1),contentheight(1),selstartrow(-1),selstartcol(-1),selendrow(-1),selendcol(-1),anchorrow(-1),anchorcol(-1),mousemode(0),mousereport(false),rightreport(false),follow(true),blinkon(true),fixedpitch(false),readwatch(false),writewatch(false),exitnotified(false),kind(TERMINAL_XTERM),findflags(0),findindex(-1),lastbell(0),defaultfg(FXRGB(204,204,204)),defaultbg(FXRGB(12,12,12)),cursorcolor(FXRGB(255,255,255)),selbackcolor(FXRGB(38,79,120)),seltextcolor(FXRGB(255,255,255)),customselection(false),customfont(nullptr),backbuffer(nullptr),fontface(FXString::null),requestedtransparency(TRANSPARENCY_OFF),transparency(TRANSPARENCY_OFF),backgroundopacity(100){ }
+  FXTerminalLogWriter  *sessionlog;
+  TerminalLogSink      *logsink;
+  FXTerminalPrivate():parser(screen,&charset),font(nullptr),notify(nullptr),notifyselector(0),cellw(1),cellh(1),ascent(1),padding(-1),marginleft(0),marginright(0),margintop(0),marginbottom(0),contentwidth(1),contentheight(1),selstartrow(-1),selstartcol(-1),selendrow(-1),selendcol(-1),anchorrow(-1),anchorcol(-1),mousemode(0),mousereport(false),rightreport(false),follow(true),blinkon(true),fixedpitch(false),readwatch(false),writewatch(false),exitnotified(false),kind(TERMINAL_XTERM),findflags(0),findindex(-1),lastbell(0),defaultfg(FXRGB(204,204,204)),defaultbg(FXRGB(12,12,12)),cursorcolor(FXRGB(255,255,255)),selbackcolor(FXRGB(38,79,120)),seltextcolor(FXRGB(255,255,255)),customselection(false),customfont(nullptr),backbuffer(nullptr),fontface(FXString::null),requestedtransparency(TRANSPARENCY_OFF),transparency(TRANSPARENCY_OFF),backgroundopacity(100),sessionlog(nullptr),logsink(nullptr){ }
   };
 
 
@@ -682,6 +758,12 @@ FXTerminal::FXTerminal(FXComposite *p,FXObject* tgt,FXSelector sel,FXuint opts,F
 FXTerminal::~FXTerminal(){
   if(priv){
     removeWatches();
+    priv->screen.setHistorySink(nullptr);
+    if(priv->logsink){
+      delete priv->logsink;
+      priv->logsink=nullptr;
+      }
+    priv->sessionlog=nullptr;
     getApp()->removeTimeout(this,ID_BLINK);
     fxplatformSetWindowBackgroundAlpha(this,false);
     priv->pty.close();
@@ -1018,6 +1100,7 @@ FXint FXTerminal::findEncoding(const FXString& name){
 void FXTerminal::feed(const FXString& bytes){
   FXString reply;
   if(!priv) return;
+  priv->screen.setClock(FXThread::time());
   priv->parser.feed(bytes);
   while(priv->screen.takeResponse(reply)) send(reply);
   updateNotifications();
@@ -1042,6 +1125,40 @@ FXString FXTerminal::getWorkingDirectory() const {
 // Return the live working directory of the child
 FXString FXTerminal::getProcessWorkingDirectory() const {
   return priv ? priv->pty.getWorkingDirectory() : FXString();
+  }
+
+
+// Attach a session log writer
+void FXTerminal::setSessionLog(FXTerminalLogWriter* log){
+  if(!priv) return;
+  if(priv->sessionlog==log) return;
+  if(priv->sessionlog){
+    priv->screen.flushHistory();
+    priv->screen.setHistorySink(nullptr);
+    priv->sessionlog=nullptr;
+    }
+  if(log){
+    if(!priv->logsink) priv->logsink=new TerminalLogSink;
+    priv->logsink->screen=&priv->screen;
+    priv->logsink->writer=log;
+    priv->logsink->reset();
+    priv->sessionlog=log;
+    priv->screen.setHistorySink(priv->logsink);
+    }
+  }
+
+
+// Return the attached session log id
+FXString FXTerminal::getSessionLogId() const {
+  return priv && priv->sessionlog ? priv->sessionlog->getId() : FXString::null;
+  }
+
+
+// Commit the visible rows and flush the session log
+void FXTerminal::flushSessionLog(){
+  if(!priv) return;
+  priv->screen.flushHistory();
+  if(priv->sessionlog) priv->sessionlog->flush();
   }
 
 
@@ -1510,6 +1627,7 @@ void FXTerminal::clearScrollback(){
   FXint count;
   if(!p) return;
   count=p->screen.getScrollbackCount();
+  p->screen.flushHistory();
   if(count<=0) return;
   p->screen.clearScrollback();
   if(p->selendrow>=0 && p->selendrow<count){
@@ -2231,6 +2349,7 @@ long FXTerminal::onRead(FXObject*,FXSelector,void*){
   FXchar buffer[16384];
   FXival count;
   if(!priv) return 0;
+  priv->screen.setClock(FXThread::time());
   while((count=priv->pty.read(buffer,sizeof(buffer)))>0){
     FXString reply;
     priv->parser.feed(buffer,(FXint)count);

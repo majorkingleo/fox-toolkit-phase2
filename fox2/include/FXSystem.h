@@ -180,6 +180,10 @@ namespace FXSystem {
   /// Return the home directory for the current user
   extern FXAPI FXString getHomeDirectory();
 
+  /// Return the per-user state directory ($XDG_STATE_HOME or ~/.local/state
+  /// on Unix, %LOCALAPPDATA% on Windows)
+  extern FXAPI FXString getStateDirectory();
+
   /// Return temporary directory
   extern FXAPI FXString getTempDirectory();
 

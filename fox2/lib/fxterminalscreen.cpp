@@ -66,7 +66,7 @@ static FXTerminalRow makeBlankRow(FXint width){
 /*******************************************************************************/
 
 // Construct the screen
-FXTerminalScreen::FXTerminalScreen():kind(TERMINAL_XTERM),columns(80),rows(24),scrollcap(10000),cursorrow(0),cursorcol(0),saverow(0),savecol(0),saveattr(0),savefg(TERMCOLOR_DEFAULT_FG),savebg(TERMCOLOR_DEFAULT_BG),savewrap(false),top(0),bottom(23),cursorstyle(TERMCURSOR_DEFAULT),curattr(0),curfg(TERMCOLOR_DEFAULT_FG),curbg(TERMCOLOR_DEFAULT_BG),modes(TERMMODE_WRAP|TERMMODE_CURSORVISIBLE|TERMMODE_CURSORBLINK),wrapPending(false),altActive(false),hasSaved(false),lastValid(false),lastRow(0),lastCol(0),bellCount(0){
+FXTerminalScreen::FXTerminalScreen():kind(TERMINAL_XTERM),columns(80),rows(24),scrollcap(10000),cursorrow(0),cursorcol(0),saverow(0),savecol(0),saveattr(0),savefg(TERMCOLOR_DEFAULT_FG),savebg(TERMCOLOR_DEFAULT_BG),savewrap(false),top(0),bottom(23),cursorstyle(TERMCURSOR_DEFAULT),curattr(0),curfg(TERMCOLOR_DEFAULT_FG),curbg(TERMCOLOR_DEFAULT_BG),modes(TERMMODE_WRAP|TERMMODE_CURSORVISIBLE|TERMMODE_CURSORBLINK),wrapPending(false),altActive(false),hasSaved(false),lastValid(false),lastRow(0),lastCol(0),bellCount(0),clock(0),sink(nullptr){
   reset(kind);
   }
 
@@ -78,6 +78,10 @@ FXTerminalScreen::~FXTerminalScreen(){
 
 // Reset all screen state while keeping the current size and scrollback capacity
 void FXTerminalScreen::resetState(FXint terminalkind){
+  if(sink){
+    if(altActive) sink->alternateScreen(false);
+    else if(!lines.empty()) flushVisibleRows();
+    }
   this->kind=terminalkind;
   if(columns<1) columns=80;
   if(rows<1) rows=24;
@@ -237,9 +241,30 @@ void FXTerminalScreen::clampCursor(){
 
 // Push one row into scrollback
 void FXTerminalScreen::dumpRowToHistory(const FXTerminalRow& row){
+  if(!altActive && sink) sink->rowCommitted(row);
   if(scrollcap<=0) return;
   scrollback.push_back(row);
   while((FXint)scrollback.size()>scrollcap) scrollback.pop_front();
+  }
+
+
+// Commit the visible rows of the primary screen
+void FXTerminalScreen::flushVisibleRows(){
+  FXint last=-1;
+  if(!sink) return;
+  if(!altActive){
+    for(FXint i=0; i<(FXint)lines.size(); i++){
+      if(contentLength(lines[i])>0) last=i;
+      }
+    for(FXint i=0; i<=last; i++) sink->rowCommitted(lines[i]);
+    }
+  sink->screenFlushed();
+  }
+
+
+// Commit visible primary rows and flush the sink
+void FXTerminalScreen::flushHistory(){
+  if(sink) flushVisibleRows();
   }
 
 
@@ -254,6 +279,7 @@ void FXTerminalScreen::reflowRows(const std::vector<FXTerminalRow>& source,std::
   FXint newcolumn=-1;
   FXint start;
   FXint offset;
+  FXTime linestamp=0;
   FXTerminalRow row;
   target.clear();
 
@@ -263,16 +289,20 @@ void FXTerminalScreen::reflowRows(const std::vector<FXTerminalRow>& source,std::
   // prompt such as "$ " stays after the blank and does not slide onto the "$"
   for(r=0; r<(FXint)source.size(); r++){
     count=contentLength(source[r]);
+    if(logical.empty()) linestamp=source[r].stamp;
     if(r==cursorline) cursoroffset=(FXint)logical.size()+(source[r].wrapped ? FXMIN(cursorcolumn,count) : cursorcolumn);
     for(i=0; i<count; i++) logical.push_back(source[r].cells[i]);
     if(!source[r].wrapped){
       start=(FXint)target.size();
       if(logical.empty()){
-        target.push_back(makeBlankRow(width));
+        row=makeBlankRow(width);
+        row.stamp=linestamp;
+        target.push_back(row);
         }
       else{
         for(offset=0; offset<(FXint)logical.size(); offset+=width){
           row=makeBlankRow(width);
+          row.stamp=linestamp;
           row.wrapped=(offset+width)<(FXint)logical.size();
           for(i=0; i<width && offset+i<(FXint)logical.size(); i++) row.cells[i]=logical[offset+i];
           target.push_back(row);
@@ -292,6 +322,7 @@ void FXTerminalScreen::reflowRows(const std::vector<FXTerminalRow>& source,std::
     start=(FXint)target.size();
     for(offset=0; offset<(FXint)logical.size(); offset+=width){
       row=makeBlankRow(width);
+      row.stamp=linestamp;
       row.wrapped=(offset+width)<(FXint)logical.size();
       for(i=0; i<width && offset+i<(FXint)logical.size(); i++) row.cells[i]=logical[offset+i];
       target.push_back(row);
@@ -362,18 +393,26 @@ void FXTerminalScreen::resize(FXint newcolumns,FXint newrows){
   wrapPending=false;
   tabstops.resize(columns,0);
   for(i=0; i<columns; i++) if(i && (i%8)==0 && i>=oldcolumns) tabstops[i]=1;
+  if(sink) sink->eventResize(columns,rows);
   }
 
 
 // Return a row as text
 FXString FXTerminalScreen::getRowText(FXint row,FXbool trimmed) const {
   FXString text;
+  if(row<0 || row>=(FXint)lines.size()) return text;
+  return getRowText(lines[row],trimmed);
+  }
+
+
+// Return any row as text
+FXString FXTerminalScreen::getRowText(const FXTerminalRow& row,FXbool trimmed) const {
+  FXString text;
   FXint i;
   FXint n;
-  if(row<0 || row>=(FXint)lines.size()) return text;
-  n=(FXint)lines[row].cells.size();
+  n=(FXint)row.cells.size();
   for(i=0; i<n; i++){
-    const FXTerminalCell& cell=lines[row].cells[i];
+    const FXTerminalCell& cell=row.cells[i];
     if(cell.width==0) continue;
     if(cell.cluster && cell.cluster<=(FXuint)clusters.size()) text+=clusters[cell.cluster-1];
     else if(cell.ch) appendCodepoint(text,cell.ch);
@@ -551,6 +590,7 @@ void FXTerminalScreen::putGlyph(FXwchar ch,FXint width){
   if(width==2 && columns<2) width=1;
   if(width==0){
     if(lastValid && lastRow>=0 && lastRow<(FXint)lines.size() && lastCol>=0 && lastCol<(FXint)lines[lastRow].cells.size()){
+      if(lines[lastRow].stamp==0) lines[lastRow].stamp=clock;
       cell=lines[lastRow].cells[lastCol];
       while(cell.width==0 && 0<lastCol) cell=lines[lastRow].cells[--lastCol];
       if(cell.cluster && cell.cluster<=(FXuint)clusters.size()) cluster=clusters[cell.cluster-1];
@@ -587,6 +627,7 @@ void FXTerminalScreen::putGlyph(FXwchar ch,FXint width){
       }
     }
   if(getMode(TERMMODE_INSERT)) insertCharacters(width);
+  if(lines[cursorrow].stamp==0) lines[cursorrow].stamp=clock;
   cell=makeCell(ch,curfg,curbg,curattr,width);
   lines[cursorrow].cells[cursorcol]=cell;
   if(width==2 && cursorcol+1<columns){
@@ -854,6 +895,9 @@ void FXTerminalScreen::eraseInDisplay(FXint mode){
   FXint i;
   FXint j;
   FXTerminalCell blank=blankCell(true);
+  if(mode==2 || mode==3){
+    flushVisibleRows();
+    }
   if(mode==3){
     scrollback.clear();
     return;
@@ -960,6 +1004,7 @@ void FXTerminalScreen::deleteLines(FXint count){
 // Enter the alternate screen
 void FXTerminalScreen::enterAltScreen(FXbool save){
   if(altActive) return;
+  if(sink) sink->alternateScreen(true);
   if(save) saveCursor(); else hasSaved=false;
   primaryLines=lines;
   lines.assign(rows,blankRow());
@@ -977,6 +1022,7 @@ void FXTerminalScreen::enterAltScreen(FXbool save){
 // Leave the alternate screen
 void FXTerminalScreen::leaveAltScreen(){
   if(!altActive) return;
+  if(sink) sink->alternateScreen(false);
   lines=primaryLines;
   primaryLines.clear();
   altActive=false;
@@ -1111,13 +1157,21 @@ FXint FXTerminalScreen::getMouseMode() const {
 
 // Set the window title
 void FXTerminalScreen::setTitle(const FXString& text){
-  title=sanitize(text,1024);
+  FXString value=sanitize(text,1024);
+  if(value!=title){
+    title=value;
+    if(sink) sink->eventTitle(title);
+    }
   }
 
 
 // Set the working directory
 void FXTerminalScreen::setWorkingDirectory(const FXString& path){
-  workingdir=sanitize(path,TERMTEXTLIMIT);
+  FXString value=sanitize(path,TERMTEXTLIMIT);
+  if(value!=workingdir){
+    workingdir=value;
+    if(sink) sink->eventDirectory(workingdir);
+    }
   }
 
 

@@ -297,6 +297,7 @@
 #include "FXGLCanvas.h"
 #include "FXConsole.h"
 #include "FXTerminal.h"
+#include "FXTerminalLog.h"
 #include "FXTabBar.h"
 #include "FXTabBook.h"
 #include "FXTabItem.h"

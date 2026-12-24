@@ -250,6 +250,27 @@ FXString FXSystem::getHomeDirectory(){
   }
 
 
+// Return the per-user state directory (%LOCALAPPDATA%)
+FXString FXSystem::getStateDirectory(){
+#ifdef UNICODE
+  FXnchar path[4096];
+  DWORD pathlen=GetEnvironmentVariableW(L"LOCALAPPDATA",path,ARRAYNUMBER(path));
+  if(pathlen!=0){
+    return FXString(path,pathlen);
+    }
+#else
+  FXchar path[4096];
+  DWORD pathlen=GetEnvironmentVariableA("LOCALAPPDATA",path,ARRAYNUMBER(path));
+  if(pathlen!=0){
+    return FXString(path,pathlen);
+    }
+#endif
+  FXString home=getHomeDirectory();
+  if(!home.empty()) return home+"\\AppData\\Local";
+  return FXString::null;
+  }
+
+
 // Return temporary directory.
 FXString FXSystem::getTempDirectory(){
   TCHAR buffer[MAXPATHLEN];

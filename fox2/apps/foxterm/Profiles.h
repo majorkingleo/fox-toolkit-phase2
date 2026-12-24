@@ -41,6 +41,7 @@ struct TerminalProfile {
   FXint    cursor;
   FXbool   confirmClose;
   FXbool   closeOnExit;
+  FXbool   logSessions;         // write a session log for tabs of this profile
   };
 
 

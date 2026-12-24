@@ -44,6 +44,7 @@ namespace FX {
 
 class FXFont;
 class FXTerminalPrivate;
+class FXTerminalLogWriter;
 
 
 /// Terminal emulation kinds
@@ -213,6 +214,15 @@ public:
   /// Return the live working directory of the child process when the platform
   /// can determine it, otherwise empty
   FXString getProcessWorkingDirectory() const;
+
+  /// Attach a session log writer to this view; NULL detaches it
+  void setSessionLog(FXTerminalLogWriter* log);
+
+  /// Return the id of the attached session log, or empty
+  FXString getSessionLogId() const;
+
+  /// Commit the visible rows and flush the attached session log
+  void flushSessionLog();
 
   /// Return the TERM value
   FXString getTerm() const;

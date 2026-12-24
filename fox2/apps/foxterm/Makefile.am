@@ -12,6 +12,10 @@ foxterm_LDFLAGS = -mwindows
 endif
 
 foxterm_SOURCES = \
+HistoryDialog.h \
+HistoryDialog.cpp \
+HistoryView.h \
+HistoryView.cpp \
 LcarsButton.h \
 LcarsButton.cpp \
 LcarsFrame.h \

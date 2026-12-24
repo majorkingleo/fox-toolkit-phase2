@@ -233,6 +233,20 @@ FXString FXSystem::getHomeDirectory(){
   }
 
 
+// Return the per-user state directory ($XDG_STATE_HOME or ~/.local/state)
+FXString FXSystem::getStateDirectory(){
+  const FXchar* str=getenv("XDG_STATE_HOME");
+  if(str!=nullptr && str[0]!='\0'){
+    return FXString(str);
+    }
+  FXString home=getHomeDirectory();
+  if(!home.empty()){
+    return home+"/.local/state";
+    }
+  return FXString::null;
+  }
+
+
 // Return temporary directory.
 FXString FXSystem::getTempDirectory(){
   const FXchar* dir;

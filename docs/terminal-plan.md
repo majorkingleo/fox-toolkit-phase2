@@ -2539,7 +2539,7 @@ acceptance lists:
   believes its locale is; a run-time switch of a *multibyte* legacy encoding
   (Shift_JIS, GBK) is out of scope by the same decision.
 
-- **N3 Session log and history viewer. Not started.** New requests R22 and R23.
+- **N3 Session log and history viewer. DONE.** New requests R22 and R23.
   The design is section 11.4 and the steps are Phase 13. Summary: the screen
   reports rows that leave the primary screen with their write time; a writer
   thread packs logical lines into 64 KiB blocks, deflates them and appends them
@@ -3354,6 +3354,41 @@ Implemented in `TerminalWindow`, `main.cpp`, `FXTerminal` and `FXPty`:
   shell and its directory, a child `cd` before quit, two restored tabs with
   the active index, and the one-shot command-line launch. `terminalmodel`
   covers OSC 7 `file://` path decoding.
+
+### Session log and history result (N3, R22, R23)
+
+Implemented in `FXTerminalLog`, `fxterminallogformat`, `fxdeflate`,
+`fxterminalscreen`, `FXTerminal`, `TerminalWindow`, `HistoryView` and
+`HistoryDialog`:
+
+- `FXTerminalRow` carries the time it was first written and `FXTerminalScreen`
+  emits scrolled-off primary rows, visible rows on erase/RIS/flush, alternate
+  screen markers, title, directory and resize events through
+  `FXTerminalHistorySink`. Wrapped rows are joined into one logical line; the
+  alternate screen content is never logged; `scrollback=0` still logs rows.
+- One writer per tab queues records on the UI thread and packs, deflates and
+  appends blocks on a worker thread with a bounded 2 MiB queue, `gap` markers,
+  segment switching at one eighth of the per-session limit, segment pruning,
+  atomic `session.meta`, and an `end` record with the child status. A session
+  is ended on tab close, child exit, quit, `SEL_SIGNAL` and detach keeps the
+  same writer. Without zlib the same blocks are stored with method 0.
+- `FXSystem::getStateDirectory()` provides the platform state directory, and
+  `FXTerminalLogStore` lists, prunes, deletes and protects running sessions;
+  `FXTerminalLogReader` validates headers, lengths and CRC before inflating
+  and provides block/time/row lookup without inflating the session.
+- `[SESSIONLOG]` settings, per-profile `log` and the per-tab Log This Session
+  entry control logging; the CLI has `--no-session-log` and
+  `--session-log-dir`. `Session History...` / Ctrl+Shift+H opens the
+  non-modal dialog with the session table, virtual `HistoryView` block cache,
+  timestamps, Go to time, find, copy, Save As, delete/delete all and running
+  session follow with a one second refresh.
+- Tests: `fox2/tests/terminallog.cpp` (round trip, CRC/reader, time seek,
+  per-session limit and truncation, retention and running protection, pause
+  markers, screen sink hooks) and `terminalmodel`; gate
+  `scripts/gate-wayland-foxterm-history.sh` records a session with 120 lines
+  and an alternate-screen program, verifies no full-screen content is logged
+  and the markers span the time, verifies `--no-session-log`, and opens the
+  history window.
 
 ## 14. Tests and verification
 

@@ -178,6 +178,7 @@ FXString.h \
 FXSwitcher.h \
 FXConsole.h \
 FXTerminal.h \
+FXTerminalLog.h \
 FXGLCanvas.h \
 FXGLContext.h \
 FXGLVisual.h \

@@ -29,6 +29,10 @@
 #include "FXTerminal.h"
 #endif
 
+#ifndef FXTERMINALLOG_H
+#include "FXTerminalLog.h"
+#endif
+
 #include "Profiles.h"
 
 #include <vector>
@@ -40,6 +44,8 @@ class LcarsPillButton;
 class LcarsPillMenuButton;
 }
 
+class HistoryDialog;
+
 
 /// State for one tab
 struct TerminalTab {
@@ -50,6 +56,7 @@ struct TerminalTab {
   FXString          directory;
   FXbool            exited;
   FXint             exitcode;
+  FXTerminalLogWriter *log;     // Session log writer, owned by the tab
   };
 
 
@@ -103,6 +110,10 @@ protected:
   FXint             backgroundOpacity; // 0..100
   FXint             fontZoom;          // font size steps, remembered between runs
   FXbool            restore;           // restore saved tabs in create()
+  FXTerminalLogOptions logoptions;     // session log settings
+  FXbool            showTimestamps;    // history view shows timestamps
+  FXint             idleGapSeconds;    // idle gap threshold for history view
+  HistoryDialog    *historydialog;     // non-modal session history window
 protected:
   TerminalWindow(){}
   void saveGeometry();
@@ -127,6 +138,11 @@ protected:
   /// Put the check on the entry of the theme in use
   void updateThemeMenu();
   void terminateTabs();
+  void loadLogOptions();
+  /// Start the session log of one tab when logging is enabled for it
+  FXbool startTabLog(FXint index,FXbool force=false);
+  /// Flush, finish and detach the session log of one tab
+  void stopTabLog(FXint index,FXint exitcode=-1);
   void applyTransparency();
   void applySkin();
   void updateSkinMenu();
@@ -144,6 +160,10 @@ public:
   /// Enable or disable writing the saved tabs on exit; command-line launches
   /// start a one-shot session and leave the saved tabs alone
   static void setSessionPersistence(FXbool on);
+
+  /// Override session logging from the command line
+  static void setSessionLogEnabled(FXbool on);
+  static void setSessionLogDirectory(const FXString& directory);
 
   /// Create the first tab and show the window
   virtual void create() override;
@@ -313,6 +333,15 @@ public:
   /// Report text the active encoding cannot express
   long onCmdEncodingLoss(FXObject*,FXSelector,void*);
 
+  /// Turn logging of the active tab on or off
+  long onCmdLogSession(FXObject*,FXSelector,void*);
+
+  /// Check the Log This Session entry
+  long onUpdLogSession(FXObject*,FXSelector,void*);
+
+  /// Open the session history viewer
+  long onCmdHistory(FXObject*,FXSelector,void*);
+
   /// Switch the application theme and remember it in the registry
   long onTheme(FXObject*,FXSelector sel,void*);
 
@@ -360,6 +389,8 @@ public:
     ID_RESET_TERMINAL,
     ID_ENCODING0,
     ID_ENCODING_LAST=ID_ENCODING0+31,
+    ID_LOG_SESSION,
+    ID_SESSION_HISTORY,
     ID_DUP_TAB,
     ID_RENAME_TAB,
     ID_TABMENU_DETACH,

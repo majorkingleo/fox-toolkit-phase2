@@ -10,6 +10,8 @@ foxterm \- FOX terminal emulator
 [\fB--transparency\fR \fIoff\fR|\fIwindow\fR|\fIbackground\fR]
 [\fB--background-opacity\fR \fIpercent\fR]
 [\fB--skin\fR \fInormal\fR|\fIlcars\fR]
+[\fB--no-session-log\fR]
+[\fB--session-log-dir\fR \fIdir\fR]
 [\fB--execute\fR \fIcommand\fR [\fIarg\fR ...]]
 .SH DESCRIPTION
 .B foxterm
@@ -36,8 +38,8 @@ while the window has only one: a window always keeps a tab, because detaching
 the last one would only move the session and close this window.
 .PP
 A right click in the terminal view opens a context menu with Copy, Paste,
-Select All, Find, Clear Scrollback, Reset Terminal, the character encoding, New
-Tab, Detach Tab and Close Tab. An entry that cannot act is disabled, not
+Select All, Find, Log This Session, Session History, Clear Scrollback, Reset
+Terminal, the character encoding, New Tab, Detach Tab and Close Tab. An entry that cannot act is disabled, not
 hidden. While the child has mouse reporting on, the right button
 belongs to the child and Shift+right click still opens the menu. A right click
 on a tab opens Duplicate, Rename, Detach, Close and Close Others for that tab;
@@ -56,6 +58,43 @@ and scrollback are not restored.
 A command-line launch with \fB--profile\fR, \fB--term\fR,
 \fB--working-directory\fR or \fB--execute\fR is a one-shot session. It opens
 one tab and does not restore or overwrite the saved tabs.
+.SH SESSION LOG
+Every session writes a compressed transcript of the rows that leave the
+primary screen. Each line carries the time it was written; title, working
+directory and resize changes are stored as small event records. Output of a
+full-screen program on the alternate screen (such as \fBvi\fR, \fBless\fR or
+\fBhtop\fR) is not logged; only the time span and title of the alternate screen
+are kept. The transcript is not a raw byte recording and does not replay escape
+sequences.
+.PP
+The default location is \fB$XDG_STATE_HOME/FoxTerm/sessions\fR on Unix
+(\fB~/.local/state/FoxTerm/sessions\fR when unset) and
+\fB%LOCALAPPDATA%\\FoxTerm\\sessions\fR on Windows. One directory per session
+holds \fBsession.meta\fR and one or more \fBnnnn.seg\fR segment files whose
+blocks are deflated independently when zlib is available and stored unchanged
+otherwise. A session is limited to 1 MiB of stored data by default; whole
+oldest segments are removed first and \fBsession.meta\fR records the first
+retained time. The latest 20 sessions are kept and a 64 MiB total guard is
+applied. Sessions running in this process are never pruned.
+.PP
+The \fBSession log\fR controls in the Settings dialog and the
+\fB[SESSIONLOG]\fR registry section set \fBenabled\fR,
+\fBmaxSessionKiB\fR (64 to 65536), \fBkeepSessions\fR (1 to 200),
+\fBmaxTotalMiB\fR (1 to 4096), \fBdirectory\fR (empty selects the default
+location), \fBshowTimestamps\fR and \fBidleGapSeconds\fR. A profile stores
+\fBlog\fR and a tab can turn logging off from the context menu or the tab
+strip menu; logging off writes a pause marker and stops the file, logging back
+on resumes the same session. Clear Scrollback, \fBRESET\fR and
+\fBESC [ 3 J\fR never clear the log.
+.PP
+\fBSession History...\fR in the menu, the context menu or Ctrl+Shift+H opens
+the non-modal history viewer. It lists the newest sessions with start time,
+duration, profile, title, row count, size and state, loads the selected
+session into a virtual view that reads blocks on demand, scrolls the whole
+transcript, shows local timestamps, jumps to an \fBHH:MM\fR,
+\fBHH:MM:SS\fR or \fBYYYY-MM-DD HH:MM\fR time, searches forward and backward,
+copies selected rows, saves the transcript as text and deletes finished
+sessions. A running session follows new output while the view is at the end.
 .SH THEME
 The hamburger menu offers the built-in theme presets of the toolkit: FOX
 default, FOX dark, FOX Breeze Light, FOX Breeze Dark, FOX Breeze Dark Layan and
@@ -172,6 +211,12 @@ Set the opacity of window or background mode, 0 to 100.
 .B --skin \fInormal\fR|\fIlcars\fR
 Select the window skin and store it in the registry. The LCARS skin draws its
 own borderless frame and title bar on Wayland.
+.TP
+.B --no-session-log
+Do not write a session log in this run.
+.TP
+.B --session-log-dir \fIdir\fR
+Store session logs in \fIdir\fR instead of the default location.
 .TP
 .B --help
 Show usage information.

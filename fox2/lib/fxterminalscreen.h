@@ -111,7 +111,20 @@ struct FXTerminalCell {
 struct FXTerminalRow {
   std::vector<FXTerminalCell> cells;   // Cells in the row
   FXbool wrapped;                      // Row continues on the next row
-  FXTerminalRow():wrapped(false){ }
+  FXTime stamp;                        // Time the row was first written
+  FXTerminalRow():wrapped(false),stamp(0){ }
+  };
+
+
+/// Sink receiving committed rows and session events from the screen
+struct FXTerminalHistorySink {
+  virtual void rowCommitted(const FXTerminalRow& row)=0;
+  virtual void screenFlushed()=0;
+  virtual void alternateScreen(FXbool on)=0;
+  virtual void eventTitle(const FXString& title)=0;
+  virtual void eventDirectory(const FXString& dir)=0;
+  virtual void eventResize(FXint cols,FXint rows)=0;
+  virtual ~FXTerminalHistorySink(){}
   };
 
 
@@ -161,6 +174,8 @@ protected:
   std::vector<FXColor>       palette;      // 256 ANSI palette entries
   std::vector<FXuchar>       tabstops;     // Tab stops
   FXString                  sanitized;     // Reused sanitizer buffer
+  FXTime                    clock;         // Timestamp of the current parse turn
+  FXTerminalHistorySink    *sink;          // Optional history sink
 protected:
   FXTerminalRow blankRow() const;
   FXTerminalCell blankCell(FXbool erase) const;
@@ -176,6 +191,7 @@ protected:
   void resetTabStops();
   void clampCursor();
   void dumpRowToHistory(const FXTerminalRow& row);
+  void flushVisibleRows();
   void reflowRows(const std::vector<FXTerminalRow>& source,std::vector<FXTerminalRow>& target,FXint width,FXint& cursorline,FXint& cursorcolumn);
   void resetState(FXint kind);
   void enterAltScreen(FXbool save);
@@ -196,6 +212,21 @@ public:
 
   /// Return the terminal kind
   FXint getTerminalKind() const { return kind; }
+
+  /// Set the time attached to rows written in the next parse turn
+  void setClock(FXTime time){ clock=time; }
+
+  /// Return the current row clock
+  FXTime getClock() const { return clock; }
+
+  /// Attach or clear the history sink
+  void setHistorySink(FXTerminalHistorySink *historysink){ sink=historysink; }
+
+  /// Return the history sink
+  FXTerminalHistorySink* getHistorySink() const { return sink; }
+
+  /// Commit the visible primary rows and flush the sink
+  void flushHistory();
 
   /// Resize the screen; soft-wrapped primary rows are reflowed
   void resize(FXint columns,FXint rows);
@@ -410,6 +441,9 @@ public:
 
   /// Return a row text; trimmed removes trailing blanks
   FXString getRowText(FXint row,FXbool trimmed=true) const;
+
+  /// Return any row text; trimmed removes trailing blanks
+  FXString getRowText(const FXTerminalRow& row,FXbool trimmed=true) const;
 
   /// Return a scrollback row text; trimmed removes trailing blanks
   FXString getScrollbackText(FXint row,FXbool trimmed=true) const;

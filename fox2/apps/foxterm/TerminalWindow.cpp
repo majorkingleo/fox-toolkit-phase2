@@ -24,6 +24,7 @@
 #include "LcarsPalette.h"
 #include "LcarsFrame.h"
 #include "LcarsButton.h"
+#include "HistoryDialog.h"
 
 using namespace FX;
 
@@ -44,6 +45,12 @@ static std::vector<TerminalWindow*> terminalwindows;
 
 // Normal starts remember their open tabs; a command-line launch is one-shot
 static FXbool sessionPersistence=true;
+
+// Command-line overrides for session logging
+static FXbool logOverrideEnabledSet=false;
+static FXbool logOverrideEnabled=true;
+static FXbool logOverrideDirectorySet=false;
+static FXString logOverrideDirectory;
 
 // Skin identifiers; the value is compatible with the registry values
 enum { SKIN_NORMAL=0, SKIN_LCARS=1 };
@@ -128,6 +135,9 @@ FXDEFMAP(TerminalWindow) TerminalWindowMap[]={
   FXMAPFUNCS(SEL_COMMAND,TerminalWindow::ID_ENCODING0,TerminalWindow::ID_ENCODING_LAST,TerminalWindow::onCmdEncoding),
   FXMAPFUNCS(SEL_UPDATE,TerminalWindow::ID_ENCODING0,TerminalWindow::ID_ENCODING_LAST,TerminalWindow::onUpdEncoding),
   FXMAPFUNC(SEL_CHANGED,FXTerminal::ID_ENCODING_LOSS,TerminalWindow::onCmdEncodingLoss),
+  FXMAPFUNC(SEL_COMMAND,TerminalWindow::ID_LOG_SESSION,TerminalWindow::onCmdLogSession),
+  FXMAPFUNC(SEL_UPDATE,TerminalWindow::ID_LOG_SESSION,TerminalWindow::onUpdLogSession),
+  FXMAPFUNC(SEL_COMMAND,TerminalWindow::ID_SESSION_HISTORY,TerminalWindow::onCmdHistory),
   FXMAPFUNCS(SEL_COMMAND,TerminalWindow::ID_THEME_CLASSIC,TerminalWindow::ID_THEME_BONAFIDES_DARK,TerminalWindow::onTheme),
   FXMAPFUNC(SEL_COMMAND,TerminalWindow::ID_SKIN_NORMAL,TerminalWindow::onSkin),
   FXMAPFUNC(SEL_COMMAND,TerminalWindow::ID_SKIN_LCARS,TerminalWindow::onSkin),
@@ -145,7 +155,7 @@ FXIMPLEMENT(TerminalWindow,FXMainWindow,TerminalWindowMap,ARRAYNUMBER(TerminalWi
 
 
 // Construct
-TerminalWindow::TerminalWindow(FXApp* a,const FXTerminalLaunch& l,const FXString& active,FXbool withtab,FXbool withrestore):FXMainWindow(a,"FoxTerm",nullptr,nullptr,DECOR_ALL,settingInt(a,"x",80),settingInt(a,"y",80),settingInt(a,"w",900),settingInt(a,"h",620)),frame(nullptr),launch(l),activeprofile(active),current(-1),contexttab(-1),themePreset(0),autostart(withtab),skin(SKIN_NORMAL),transparencyMode(TRANSPARENCY_OFF),backgroundOpacity(100),fontZoom(0),restore(withrestore){
+TerminalWindow::TerminalWindow(FXApp* a,const FXTerminalLaunch& l,const FXString& active,FXbool withtab,FXbool withrestore):FXMainWindow(a,"FoxTerm",nullptr,nullptr,DECOR_ALL,settingInt(a,"x",80),settingInt(a,"y",80),settingInt(a,"w",900),settingInt(a,"h",620)),frame(nullptr),launch(l),activeprofile(active),current(-1),contexttab(-1),themePreset(0),autostart(withtab),skin(SKIN_NORMAL),transparencyMode(TRANSPARENCY_OFF),backgroundOpacity(100),fontZoom(0),restore(withrestore),showTimestamps(true),idleGapSeconds(300),historydialog(nullptr){
   {
     FXRegistry& reg=a->reg();
     const FXchar* skinname=reg.readStringEntry("APPEARANCE","skin","normal");
@@ -159,6 +169,7 @@ TerminalWindow::TerminalWindow(FXApp* a,const FXTerminalLaunch& l,const FXString
   tabbar=new TerminalTabBar(tabrow,this,0,LAYOUT_FILL_X|LAYOUT_CENTER_Y,0,0,0,0,2,2,2,2);
   newbutton=new LcarsPillButton(tabrow,"+",nullptr,this,ID_NEW_TAB,FRAME_RAISED|FRAME_THICK|LAYOUT_CENTER_Y);
   profiles.load(a->reg());
+  loadLogOptions();
   if(activeprofile.empty() || profiles.find(activeprofile)<0) activeprofile=profiles.getActive();
   profilemenu=nullptr;
   // ICON_BEFORE_TEXT puts the drop-down arrow at the left of the label; without
@@ -173,6 +184,7 @@ TerminalWindow::TerminalWindow(FXApp* a,const FXTerminalLaunch& l,const FXString
   new FXMenuCommand(mainmenu,"&Close Tab\tCtl-Shift-W",nullptr,this,ID_CLOSE_CURRENT);
   new FXMenuCommand(mainmenu,"&Detach Tab\tCtl-Shift-M",nullptr,this,ID_DETACH);
   new FXMenuCommand(mainmenu,"&Find...\tCtl-Shift-F",nullptr,this,ID_FIND);
+  new FXMenuCommand(mainmenu,"Session &History...\tCtl-Shift-H",nullptr,this,ID_SESSION_HISTORY);
   new FXMenuCommand(mainmenu,"&Settings...",nullptr,this,ID_SETTINGS);
   {
     transparencymenu=new FXMenuPane(this);
@@ -224,6 +236,8 @@ TerminalWindow::TerminalWindow(FXApp* a,const FXTerminalLaunch& l,const FXString
   new FXMenuCommand(contextmenu,"&Paste\tCtl-Shift-V",nullptr,this,ID_PASTE);
   new FXMenuCommand(contextmenu,"Select &All\tCtl-Shift-A",nullptr,this,ID_SELECT_ALL);
   new FXMenuCommand(contextmenu,"&Find...\tCtl-Shift-F",nullptr,this,ID_FIND);
+  new FXMenuCheck(contextmenu,"&Log This Session",this,ID_LOG_SESSION);
+  new FXMenuCommand(contextmenu,"Session &History...\tCtl-Shift-H",nullptr,this,ID_SESSION_HISTORY);
   new FXMenuSeparator(contextmenu);
   new FXMenuCommand(contextmenu,"Clear Scroll&back",nullptr,this,ID_CLEAR_SCROLLBACK);
   new FXMenuCommand(contextmenu,"&Reset Terminal",nullptr,this,ID_RESET_TERMINAL);
@@ -245,11 +259,13 @@ TerminalWindow::TerminalWindow(FXApp* a,const FXTerminalLaunch& l,const FXString
   tabmenu=new FXMenuPane(this);
   new FXMenuCommand(tabmenu,"&Duplicate",nullptr,this,ID_DUP_TAB);
   new FXMenuCommand(tabmenu,"&Rename...",nullptr,this,ID_RENAME_TAB);
+  new FXMenuCheck(tabmenu,"&Log This Session",this,ID_LOG_SESSION);
+  new FXMenuCommand(tabmenu,"Session &History...\tCtl-Shift-H",nullptr,this,ID_SESSION_HISTORY);
   new FXMenuCommand(tabmenu,"D&etach",nullptr,this,ID_TABMENU_DETACH);
   new FXMenuSeparator(tabmenu);
   new FXMenuCommand(tabmenu,"&Close",nullptr,this,ID_TABMENU_CLOSE);
   new FXMenuCommand(tabmenu,"Close &Others",nullptr,this,ID_CLOSE_OTHERS);
-  rule=new FXCanvas(contents,this,ID_RULE,LAYOUT_FILL_X|FRAME_NONE,0,0,0,1);
+  rule=new FXCanvas(contents,this,ID_RULE,FXuint(LAYOUT_FILL_X)|FXuint(FRAME_NONE),0,0,0,1);
   switcher=new FXSwitcher(contents,LAYOUT_FILL_X|LAYOUT_FILL_Y|FRAME_NONE,0,0,0,0,0,0,0,0);
   findbar=new FXHorizontalFrame(contents,FXuint(LAYOUT_FILL_X)|FXuint(FRAME_NONE),0,0,0,0,2,2,1,1);
   new FXLabel(findbar,"Find:",nullptr,LAYOUT_CENTER_Y);
@@ -288,6 +304,81 @@ TerminalWindow::TerminalWindow(FXApp* a,const FXTerminalLaunch& l,const FXString
 // Set whether a clean exit remembers the open tabs
 void TerminalWindow::setSessionPersistence(FXbool on){
   sessionPersistence=on;
+  }
+
+
+void TerminalWindow::setSessionLogEnabled(FXbool on){
+  logOverrideEnabledSet=true;
+  logOverrideEnabled=on;
+  }
+
+
+void TerminalWindow::setSessionLogDirectory(const FXString& directory){
+  logOverrideDirectorySet=true;
+  logOverrideDirectory=directory;
+  }
+
+
+void TerminalWindow::loadLogOptions(){
+  FXRegistry& reg=getApp()->reg();
+  FXint kib=FXCLAMP(64,reg.readIntEntry("SESSIONLOG","maxSessionKiB",1024),65536);
+  FXint keep=FXCLAMP(1,reg.readIntEntry("SESSIONLOG","keepSessions",20),200);
+  FXint mib=FXCLAMP(1,reg.readIntEntry("SESSIONLOG","maxTotalMiB",64),4096);
+  logoptions.directory=reg.readStringEntry("SESSIONLOG","directory","");
+  logoptions.maxSessionBytes=(FXlong)kib*1024;
+  logoptions.keepSessions=keep;
+  logoptions.maxTotalBytes=(FXlong)mib*1024*1024;
+  logoptions.enabled=reg.readBoolEntry("SESSIONLOG","enabled",true);
+  showTimestamps=reg.readBoolEntry("SESSIONLOG","showTimestamps",true);
+  idleGapSeconds=FXCLAMP(1,reg.readIntEntry("SESSIONLOG","idleGapSeconds",300),86400);
+  if(logOverrideEnabledSet) logoptions.enabled=logOverrideEnabled;
+  if(logOverrideDirectorySet) logoptions.directory=logOverrideDirectory;
+  }
+
+
+// Start the session log of one tab
+FXbool TerminalWindow::startTabLog(FXint index,FXbool force){
+  TerminalTab *tab;
+  FXint p;
+  FXString cwd;
+  FXTerminalLogWriter *writer;
+  if(index<0 || index>=(FXint)tabs.size()) return false;
+  tab=&tabs[index];
+  if(tab->log) return true;
+  if(!logoptions.enabled) return false;
+  p=profiles.find(tab->profileid);
+  if(p<0) p=profiles.find(activeprofile);
+  if(p<0) p=profiles.find(profiles.getActive());
+  if(p<0) p=0;
+  if(!force && !profiles.at(p).logSessions) return false;
+  writer=new FXTerminalLogWriter;
+  cwd=tab->launch.directory;
+  if(cwd.empty() || !FXStat::isDirectory(cwd)) cwd=FXSystem::getHomeDirectory();
+  if(!writer->open(logoptions,tab->profileid,tab->launch.shell,cwd,tab->launch.term,tab->view->getEncoding(),tab->view->getColumns(),tab->view->getRows(),tab->title)){
+    showStatus("Session logging unavailable: "+writer->getError());
+    delete writer;
+    return false;
+    }
+  tab->log=writer;
+  tab->view->setSessionLog(writer);
+  return true;
+  }
+
+
+// Flush, finish and detach the session log of one tab
+void TerminalWindow::stopTabLog(FXint index,FXint exitcode){
+  TerminalTab *tab;
+  if(index<0 || index>=(FXint)tabs.size()) return;
+  tab=&tabs[index];
+  if(!tab->log) return;
+  if(tab->view){
+    tab->view->flushSessionLog();
+    tab->view->setSessionLog(nullptr);
+    }
+  tab->log->close(exitcode);
+  if(tab->log->hasError()) showStatus("Session log: "+tab->log->getError());
+  delete tab->log;
+  tab->log=nullptr;
   }
 
 
@@ -419,6 +510,7 @@ FXbool TerminalWindow::addTab(FXTerminalLaunch l,FXString profileid,const FXStri
   tab.directory=l.directory;
   tab.exited=false;
   tab.exitcode=-1;
+  tab.log=nullptr;
   // The profile selects the encoding of a new session; a duplicate may keep the
   // encoding of the session it was made from
   found=profiles.find(tab.profileid);
@@ -438,6 +530,7 @@ FXbool TerminalWindow::addTab(FXTerminalLaunch l,FXString profileid,const FXStri
     closeTab((FXint)tabs.size()-1,true);
     return false;
     }
+  startTabLog((FXint)tabs.size()-1);
   return true;
   }
 
@@ -486,6 +579,7 @@ void TerminalWindow::closeTab(FXint index,FXbool force){
   TerminalTab tab;
   if(index<0 || index>=(FXint)tabs.size()) return;
   if(!force && !confirmCloseTab(index)) return;
+  stopTabLog(index,tabs[index].exited ? tabs[index].exitcode : -1);
   tab=tabs[index];
   tabs.erase(tabs.begin()+index);
   tabbar->removeTitle(index);
@@ -545,6 +639,7 @@ long TerminalWindow::onCmdExited(FXObject* sender,FXSelector,void*){
   if(index<0) return 1;
   tabs[index].exited=true;
   tabs[index].exitcode=tabs[index].view->getExitCode();
+  stopTabLog(index,tabs[index].exitcode);
 
   // Close-on-exit policy: close the tab, or keep the final screen with an
   // [exited] suffix.  The widget is still inside its own read callback here,
@@ -861,6 +956,47 @@ long TerminalWindow::onCmdEncodingLoss(FXObject*,FXSelector,void*){
   }
 
 
+// Toggle logging of the active tab
+long TerminalWindow::onCmdLogSession(FXObject*,FXSelector,void*){
+  TerminalTab *tab;
+  if(current<0 || current>=(FXint)tabs.size()) return 1;
+  tab=&tabs[current];
+  if(!tab->log){
+    if(!startTabLog(current,true)){
+      showStatus(logoptions.enabled ? "Session logging is off for this tab" : "Session logging is off");
+      return 1;
+      }
+    }
+  else{
+    tab->log->setPaused(!tab->log->isPaused());
+    }
+  showStatus((tab->log && !tab->log->isPaused()) ? "Session logging on" : "Logging off");
+  return 1;
+  }
+
+
+// Check the Log This Session entry
+long TerminalWindow::onUpdLogSession(FXObject* sender,FXSelector,void*){
+  FXbool checked=0<=current && current<(FXint)tabs.size() && tabs[current].log && !tabs[current].log->isPaused();
+  sender->handle(this,checked ? FXSEL(SEL_COMMAND,FXWindow::ID_CHECK) : FXSEL(SEL_COMMAND,FXWindow::ID_UNCHECK),nullptr);
+  return setEnabled(sender,this,logoptions.enabled || checked);
+  }
+
+
+// Open the session history window
+long TerminalWindow::onCmdHistory(FXObject*,FXSelector,void*){
+  FXString initial;
+  if(0<=current && current<(FXint)tabs.size() && tabs[current].log) initial=tabs[current].log->getId();
+  if(!historydialog) historydialog=new HistoryDialog(this,logoptions,showTimestamps,idleGapSeconds,initial);
+  else{
+    historydialog->showHistory();
+    return 1;
+    }
+  historydialog->showHistory();
+  return 1;
+  }
+
+
 // Save geometry
 void TerminalWindow::saveGeometry(){
   FXRegistry& reg=getApp()->reg();
@@ -1011,7 +1147,13 @@ FXbool TerminalWindow::confirmQuit(){
 
 // Terminate every child this window owns
 void TerminalWindow::terminateTabs(){
-  for(FXint i=0; i<(FXint)tabs.size(); i++) tabs[i].view->terminate();
+  for(FXint i=0; i<(FXint)tabs.size(); i++){
+    if(tabs[i].view){
+      tabs[i].view->flushSessionLog();
+      tabs[i].view->terminate();
+      }
+    }
+  for(FXint i=0; i<(FXint)tabs.size(); i++) stopTabLog(i,-1);
   }
 
 
@@ -1178,6 +1320,13 @@ long TerminalWindow::onCmdSettings(FXObject*,FXSelector,void*){
   FXTextField *dirfield;
   FXTextField *termfield;
   FXSpinner *scrollback;
+  FXCheckButton *logcheck;
+  FXCheckButton *enablelog;
+  FXSpinner *maxsession;
+  FXSpinner *keepsessions;
+  FXSpinner *maxtotal;
+  FXTextField *logdirfield;
+  FXCheckButton *timestampcheck;
   FXComboBox *kindcombo;
   FXComboBox *encodingcombo;
   FXComboBox *fontcombo;
@@ -1185,23 +1334,23 @@ long TerminalWindow::onCmdSettings(FXObject*,FXSelector,void*){
   profile=&profiles.at(index);
   body=new FXVerticalFrame(&dialog,FXuint(LAYOUT_FILL_X)|FXuint(LAYOUT_FILL_Y),0,0,0,0,8,8,8,8,6,6);
   row=new FXHorizontalFrame(body,LAYOUT_FILL_X);
-  new FXLabel(row,"Name:",nullptr,FXuint(LAYOUT_CENTER_Y)|FXuint(JUSTIFY_RIGHT),0,0,110,0);
+  new FXLabel(row,"Name:",nullptr,FXuint(LAYOUT_FIX_WIDTH)|FXuint(LAYOUT_CENTER_Y)|FXuint(JUSTIFY_RIGHT),0,0,140,0);
   namefield=new FXTextField(row,30,nullptr,0,FXuint(TEXTFIELD_NORMAL)|FXuint(FRAME_SUNKEN)|FXuint(FRAME_THICK)|FXuint(LAYOUT_FILL_X)|FXuint(LAYOUT_CENTER_Y));
   namefield->setText(profile->name);
   row=new FXHorizontalFrame(body,LAYOUT_FILL_X);
-  new FXLabel(row,"Shell:",nullptr,FXuint(LAYOUT_CENTER_Y)|FXuint(JUSTIFY_RIGHT),0,0,110,0);
+  new FXLabel(row,"Shell:",nullptr,FXuint(LAYOUT_FIX_WIDTH)|FXuint(LAYOUT_CENTER_Y)|FXuint(JUSTIFY_RIGHT),0,0,140,0);
   shellfield=new FXTextField(row,40,nullptr,0,FXuint(TEXTFIELD_NORMAL)|FXuint(FRAME_SUNKEN)|FXuint(FRAME_THICK)|FXuint(LAYOUT_FILL_X)|FXuint(LAYOUT_CENTER_Y));
   shellfield->setText(profile->shell);
   row=new FXHorizontalFrame(body,LAYOUT_FILL_X);
-  new FXLabel(row,"Arguments:",nullptr,FXuint(LAYOUT_CENTER_Y)|FXuint(JUSTIFY_RIGHT),0,0,110,0);
+  new FXLabel(row,"Arguments:",nullptr,FXuint(LAYOUT_FIX_WIDTH)|FXuint(LAYOUT_CENTER_Y)|FXuint(JUSTIFY_RIGHT),0,0,140,0);
   argsfield=new FXTextField(row,40,nullptr,0,FXuint(TEXTFIELD_NORMAL)|FXuint(FRAME_SUNKEN)|FXuint(FRAME_THICK)|FXuint(LAYOUT_FILL_X)|FXuint(LAYOUT_CENTER_Y));
   argsfield->setText(profile->arguments);
   row=new FXHorizontalFrame(body,LAYOUT_FILL_X);
-  new FXLabel(row,"Directory:",nullptr,FXuint(LAYOUT_CENTER_Y)|FXuint(JUSTIFY_RIGHT),0,0,110,0);
+  new FXLabel(row,"Directory:",nullptr,FXuint(LAYOUT_FIX_WIDTH)|FXuint(LAYOUT_CENTER_Y)|FXuint(JUSTIFY_RIGHT),0,0,140,0);
   dirfield=new FXTextField(row,40,nullptr,0,FXuint(TEXTFIELD_NORMAL)|FXuint(FRAME_SUNKEN)|FXuint(FRAME_THICK)|FXuint(LAYOUT_FILL_X)|FXuint(LAYOUT_CENTER_Y));
   dirfield->setText(profile->directory);
   row=new FXHorizontalFrame(body,LAYOUT_FILL_X);
-  new FXLabel(row,"TERM:",nullptr,FXuint(LAYOUT_CENTER_Y)|FXuint(JUSTIFY_RIGHT),0,0,110,0);
+  new FXLabel(row,"TERM:",nullptr,FXuint(LAYOUT_FIX_WIDTH)|FXuint(LAYOUT_CENTER_Y)|FXuint(JUSTIFY_RIGHT),0,0,140,0);
   termfield=new FXTextField(row,20,nullptr,0,FXuint(TEXTFIELD_NORMAL)|FXuint(FRAME_SUNKEN)|FXuint(FRAME_THICK)|FXuint(LAYOUT_FILL_X)|FXuint(LAYOUT_CENTER_Y));
   termfield->setText(profile->term);
   kindcombo=new FXComboBox(row,10,nullptr,0,FXuint(COMBOBOX_NORMAL)|FXuint(LAYOUT_CENTER_Y));
@@ -1210,13 +1359,13 @@ long TerminalWindow::onCmdSettings(FXObject*,FXSelector,void*){
   kindcombo->setNumVisible(2);
   kindcombo->setCurrentItem(profile->kind==TERMINAL_VT100 ? 1 : 0);
   row=new FXHorizontalFrame(body,LAYOUT_FILL_X);
-  new FXLabel(row,"Encoding:",nullptr,FXuint(LAYOUT_CENTER_Y)|FXuint(JUSTIFY_RIGHT),0,0,110,0);
-  encodingcombo=new FXComboBox(row,14,nullptr,0,FXuint(COMBOBOX_NORMAL)|FXuint(LAYOUT_CENTER_Y));
+  new FXLabel(row,"Encoding:",nullptr,FXuint(LAYOUT_FIX_WIDTH)|FXuint(LAYOUT_CENTER_Y)|FXuint(JUSTIFY_RIGHT),0,0,140,0);
+  encodingcombo=new FXComboBox(row,14,nullptr,0,FXuint(COMBOBOX_NORMAL)|FXuint(LAYOUT_FILL_X)|FXuint(LAYOUT_CENTER_Y));
   for(FXint i=0; i<FXTerminal::getSupportedEncodingCount(); i++) encodingcombo->appendItem(FXTerminal::getSupportedEncodingName(i));
   encodingcombo->setNumVisible(FXMIN(FXMAX(1,encodingcombo->getNumItems()),12));
   encodingcombo->setCurrentItem(FXMAX(0,FXTerminal::findEncoding(profile->encoding)));
   row=new FXHorizontalFrame(body,LAYOUT_FILL_X);
-  new FXLabel(row,"Font:",nullptr,FXuint(LAYOUT_CENTER_Y)|FXuint(JUSTIFY_RIGHT),0,0,110,0);
+  new FXLabel(row,"Font:",nullptr,FXuint(LAYOUT_FIX_WIDTH)|FXuint(LAYOUT_CENTER_Y)|FXuint(JUSTIFY_RIGHT),0,0,140,0);
   fontcombo=new FXComboBox(row,26,this,ID_FONT_PREVIEW,FXuint(COMBOBOX_NORMAL)|FXuint(LAYOUT_FILL_X)|FXuint(LAYOUT_CENTER_Y));
   fontcombo->appendItem("Default (Automatic)");
   for(FXint i=0; i<FXTerminal::getTerminalFontCount(); i++) fontcombo->appendItem(FXTerminal::getTerminalFontName(i));
@@ -1227,10 +1376,41 @@ long TerminalWindow::onCmdSettings(FXObject*,FXSelector,void*){
     if(fontindex>=0) fontcombo->setCurrentItem(fontindex+1);
     }
   row=new FXHorizontalFrame(body,LAYOUT_FILL_X);
-  new FXLabel(row,"Scrollback:",nullptr,FXuint(LAYOUT_CENTER_Y)|FXuint(JUSTIFY_RIGHT),0,0,110,0);
+  new FXLabel(row,"Scrollback:",nullptr,FXuint(LAYOUT_FIX_WIDTH)|FXuint(LAYOUT_CENTER_Y)|FXuint(JUSTIFY_RIGHT),0,0,140,0);
   scrollback=new FXSpinner(row,7,nullptr,0,FXuint(SPIN_NORMAL)|FXuint(LAYOUT_CENTER_Y));
   scrollback->setRange(0,100000);
   scrollback->setValue(profile->scrollback);
+  row=new FXHorizontalFrame(body,LAYOUT_FILL_X);
+  new FXLabel(row,"",nullptr,FXuint(LAYOUT_FIX_WIDTH)|FXuint(LAYOUT_CENTER_Y)|FXuint(JUSTIFY_RIGHT),0,0,140,0);
+  logcheck=new FXCheckButton(row,"Write a session log for this profile",nullptr,0,FXuint(CHECKBUTTON_NORMAL)|FXuint(LAYOUT_CENTER_Y));
+  logcheck->setCheck(profile->logSessions);
+  row=new FXHorizontalFrame(body,LAYOUT_FILL_X);
+  new FXLabel(row,"Session log:",nullptr,FXuint(LAYOUT_FIX_WIDTH)|FXuint(LAYOUT_CENTER_Y)|FXuint(JUSTIFY_RIGHT),0,0,140,0);
+  enablelog=new FXCheckButton(row,"Enable session logging",nullptr,0,FXuint(CHECKBUTTON_NORMAL)|FXuint(LAYOUT_CENTER_Y));
+  enablelog->setCheck(logoptions.enabled);
+  row=new FXHorizontalFrame(body,LAYOUT_FILL_X);
+  new FXLabel(row,"Session limit (KiB):",nullptr,FXuint(LAYOUT_FIX_WIDTH)|FXuint(LAYOUT_CENTER_Y)|FXuint(JUSTIFY_RIGHT),0,0,140,0);
+  maxsession=new FXSpinner(row,8,nullptr,0,FXuint(SPIN_NORMAL)|FXuint(LAYOUT_CENTER_Y));
+  maxsession->setRange(64,65536);
+  maxsession->setValue((FXint)(logoptions.maxSessionBytes/1024));
+  row=new FXHorizontalFrame(body,LAYOUT_FILL_X);
+  new FXLabel(row,"Sessions kept:",nullptr,FXuint(LAYOUT_FIX_WIDTH)|FXuint(LAYOUT_CENTER_Y)|FXuint(JUSTIFY_RIGHT),0,0,140,0);
+  keepsessions=new FXSpinner(row,8,nullptr,0,FXuint(SPIN_NORMAL)|FXuint(LAYOUT_CENTER_Y));
+  keepsessions->setRange(1,200);
+  keepsessions->setValue(logoptions.keepSessions);
+  row=new FXHorizontalFrame(body,LAYOUT_FILL_X);
+  new FXLabel(row,"Total limit (MiB):",nullptr,FXuint(LAYOUT_FIX_WIDTH)|FXuint(LAYOUT_CENTER_Y)|FXuint(JUSTIFY_RIGHT),0,0,140,0);
+  maxtotal=new FXSpinner(row,8,nullptr,0,FXuint(SPIN_NORMAL)|FXuint(LAYOUT_CENTER_Y));
+  maxtotal->setRange(1,4096);
+  maxtotal->setValue((FXint)(logoptions.maxTotalBytes/(1024*1024)));
+  row=new FXHorizontalFrame(body,LAYOUT_FILL_X);
+  new FXLabel(row,"Log directory:",nullptr,FXuint(LAYOUT_FIX_WIDTH)|FXuint(LAYOUT_CENTER_Y)|FXuint(JUSTIFY_RIGHT),0,0,140,0);
+  logdirfield=new FXTextField(row,40,nullptr,0,FXuint(TEXTFIELD_NORMAL)|FXuint(FRAME_SUNKEN)|FXuint(FRAME_THICK)|FXuint(LAYOUT_FILL_X)|FXuint(LAYOUT_CENTER_Y));
+  logdirfield->setText(logoptions.directory);
+  row=new FXHorizontalFrame(body,LAYOUT_FILL_X);
+  new FXLabel(row,"",nullptr,FXuint(LAYOUT_FIX_WIDTH)|FXuint(LAYOUT_CENTER_Y)|FXuint(JUSTIFY_RIGHT),0,0,140,0);
+  timestampcheck=new FXCheckButton(row,"Show timestamps in history",nullptr,0,FXuint(CHECKBUTTON_NORMAL)|FXuint(LAYOUT_CENTER_Y));
+  timestampcheck->setCheck(showTimestamps);
   buttons=new FXHorizontalFrame(body,LAYOUT_FILL_X);
   new FXButton(buttons,"Cancel",nullptr,&dialog,FXDialogBox::ID_CANCEL,FXuint(FRAME_RAISED)|FXuint(FRAME_THICK)|FXuint(LAYOUT_RIGHT));
   new FXButton(buttons,"OK",nullptr,&dialog,FXDialogBox::ID_ACCEPT,FXuint(FRAME_RAISED)|FXuint(FRAME_THICK)|FXuint(LAYOUT_RIGHT));
@@ -1252,6 +1432,19 @@ long TerminalWindow::onCmdSettings(FXObject*,FXSelector,void*){
         }
       }
     profile->scrollback=scrollback->getValue();
+    profile->logSessions=logcheck->getCheck()!=0;
+    {
+      FXRegistry& reg=getApp()->reg();
+      reg.writeBoolEntry("SESSIONLOG","enabled",enablelog->getCheck()!=0);
+      reg.writeIntEntry("SESSIONLOG","maxSessionKiB",maxsession->getValue());
+      reg.writeIntEntry("SESSIONLOG","keepSessions",keepsessions->getValue());
+      reg.writeIntEntry("SESSIONLOG","maxTotalMiB",maxtotal->getValue());
+      reg.writeStringEntry("SESSIONLOG","directory",logdirfield->getText().text());
+      reg.writeBoolEntry("SESSIONLOG","showTimestamps",timestampcheck->getCheck()!=0);
+      reg.writeIntEntry("SESSIONLOG","idleGapSeconds",idleGapSeconds);
+      }
+    loadLogOptions();
+    if(historydialog){ delete historydialog; historydialog=nullptr; }
     profiles.save(getApp()->reg());
     getApp()->reg().write();
     launch=profiles.launch(*profile);
@@ -1503,6 +1696,14 @@ long TerminalWindow::onCmdAbout(FXObject*,FXSelector,void*){
 
 // Destructor
 TerminalWindow::~TerminalWindow(){
+  for(size_t i=0; i<tabs.size(); i++){
+    if(tabs[i].log){
+      if(tabs[i].view) tabs[i].view->setSessionLog(nullptr);
+      tabs[i].log->close(-1);
+      delete tabs[i].log;
+      tabs[i].log=nullptr;
+      }
+    }
   for(FXint i=0; i<(FXint)terminalwindows.size(); i++){
     if(terminalwindows[i]==this){ terminalwindows.erase(terminalwindows.begin()+i); break; }
     }
