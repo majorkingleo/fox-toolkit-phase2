@@ -481,6 +481,12 @@ FXString FXPty::getWorkingDirectory() const {
   }
 
 
+// Return the command line of the foreground process when available
+FXString FXPty::getForegroundCommand() const {
+  return FXString();
+  }
+
+
 // Return the notification event
 FXInputHandle FXPty::getWakeHandle() const {
   return (FXInputHandle)priv->wake;

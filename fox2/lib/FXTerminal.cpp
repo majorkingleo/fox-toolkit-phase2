@@ -1128,6 +1128,12 @@ FXString FXTerminal::getProcessWorkingDirectory() const {
   }
 
 
+// Return the command line of the foreground process
+FXString FXTerminal::getForegroundCommand() const {
+  return priv ? priv->pty.getForegroundCommand() : FXString();
+  }
+
+
 // Attach a session log writer
 void FXTerminal::setSessionLog(FXTerminalLogWriter* log){
   if(!priv) return;

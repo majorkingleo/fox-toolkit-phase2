@@ -75,6 +75,9 @@ public:
   /// Return the live working directory of the child, or empty when unavailable
   FXString getWorkingDirectory() const;
 
+  /// Return the command line of the foreground process, or empty when unavailable
+  FXString getForegroundCommand() const;
+
   /// Return the UI notification handle; POSIX master fd or Win32 event
   FXInputHandle getWakeHandle() const;
 

@@ -19,6 +19,10 @@ opens a native window with a terminal view. It starts the default shell on a
 pseudo terminal and accepts text, keys, mouse reporting, selection and clipboard
 operations. A window holds one tab per session in a tab strip; a tab can be
 detached into its own window without interrupting the running child.
+On Linux a foreground BsshR session is detected from the child process and
+the tab title is set to its destination argument, for example
+Buser@hostR, until BsshR exits; title reports sent with OSC 0 or 2 are
+applied as usual.
 
 Closing a tab that still has a foreground job running asks for confirmation
 when the profile sets \fBconfirm\fR; an idle shell prompt does not. A child

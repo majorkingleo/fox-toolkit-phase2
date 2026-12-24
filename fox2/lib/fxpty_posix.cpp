@@ -273,6 +273,112 @@ FXString FXPty::getWorkingDirectory() const {
   }
 
 
+#if defined(__linux__)
+// Read a process command line from /proc, arguments separated by spaces
+static FXString readProcessCommand(pid_t pid){
+  FXchar path[64];
+  FXchar buffer[4095];
+  FXString result;
+  ssize_t length;
+  FXint fd;
+  if(pid<=0) return result;
+  snprintf(path,sizeof(path),"/proc/%d/cmdline",(int)pid);
+  fd=::open(path,O_RDONLY|O_CLOEXEC);
+  if(fd<0) return result;
+  length=::read(fd,buffer,sizeof(buffer)-1);
+  ::close(fd);
+  if(length<=0) return result;
+  for(ssize_t i=0; i<length; i++){
+    if(buffer[i]==0){
+      if(i+1<length) result+=' ';
+      }
+    else{
+      result+=buffer[i];
+      }
+    }
+  return result;
+  }
+
+
+// Return the process group of a process from /proc/<pid>/stat
+static pid_t processGroup(pid_t pid){
+  FXchar path[64];
+  FXchar buffer[1024];
+  FXchar *end;
+  FXchar state;
+  FXint ppid;
+  FXint pgrp;
+  ssize_t length;
+  FXint fd;
+  if(pid<=0) return -1;
+  snprintf(path,sizeof(path),"/proc/%d/stat",(int)pid);
+  fd=::open(path,O_RDONLY|O_CLOEXEC);
+  if(fd<0) return -1;
+  length=::read(fd,buffer,sizeof(buffer)-1);
+  ::close(fd);
+  if(length<=0) return -1;
+  buffer[length]=0;
+  end=strrchr(buffer,')');
+  if(!end) return -1;
+  if(sscanf(end+1," %c %d %d",&state,&ppid,&pgrp)!=3) return -1;
+  return (pid_t)pgrp;
+  }
+
+
+// Find a direct child of parent that shares the given process group
+static FXString childCommandInGroup(pid_t parent,pid_t pgrp){
+  FXchar path[96];
+  FXchar buffer[1024];
+  FXString result;
+  ssize_t length;
+  FXint fd;
+  FXchar *text;
+  FXchar *end;
+  long child;
+  if(parent<=0) return result;
+  snprintf(path,sizeof(path),"/proc/%d/task/%d/children",(int)parent,(int)parent);
+  fd=::open(path,O_RDONLY|O_CLOEXEC);
+  if(fd<0) return result;
+  length=::read(fd,buffer,sizeof(buffer)-1);
+  ::close(fd);
+  if(length<=0) return result;
+  buffer[length]=0;
+  text=buffer;
+  while(*text){
+    while(*text && *text<=' ') text++;
+    if(!*text) break;
+    child=strtol(text,&end,10);
+    if(end==text) break;
+    if(child>0 && processGroup((pid_t)child)==pgrp){
+      result=readProcessCommand((pid_t)child);
+      if(!result.empty()) break;
+      }
+    text=end;
+    }
+  return result;
+  }
+#endif
+
+
+// Return the command line of the foreground process
+FXString FXPty::getForegroundCommand() const {
+#if defined(__linux__)
+  pid_t foreground;
+  FXString result;
+  if(priv->pid<=0 || !priv->running || priv->master<0) return FXString();
+  foreground=tcgetpgrp(priv->master);
+  if(foreground<=0) return FXString();
+  if(foreground!=priv->pid) return readProcessCommand(foreground);
+  // Without job control the shell and its command share a process group
+  result=childCommandInGroup(priv->pid,priv->pid);
+  if(result.empty()) result=readProcessCommand(priv->pid);
+  return result;
+#else
+  return FXString();
+#endif
+  }
+
+
 // Return the notification handle
 FXInputHandle FXPty::getWakeHandle() const {
   return (FXInputHandle)priv->master;

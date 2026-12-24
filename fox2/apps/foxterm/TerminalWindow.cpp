@@ -43,6 +43,59 @@ static FXString formatHistoryTime(FXTime stamp){
   }
 
 
+// Return the destination argument of a foreground ssh command line, or empty
+static FXString sshDestination(const FXString& command){
+  std::vector<FXString> args;
+  FXString exe;
+  FXString user;
+  FXString host;
+  FXint slash;
+  FXint start;
+  FXint i=0;
+  FXint n=command.length();
+  while(i<n){
+    while(i<n && Ascii::isSpace(command[i])) i++;
+    if(i>=n) break;
+    start=i;
+    while(i<n && !Ascii::isSpace(command[i])) i++;
+    args.push_back(command.mid(start,i-start));
+    }
+  if(args.empty()) return FXString::null;
+  exe=args[0];
+  slash=FXMAX(exe.rfind('/'),exe.rfind('\\'));
+  if(slash>=0) exe=exe.mid(slash+1,exe.length()-slash-1);
+  if(FXString::comparecase(exe,"ssh")!=0 && FXString::comparecase(exe,"ssh.exe")!=0) return FXString::null;
+  FXbool options=true;
+  for(size_t k=1; k<args.size(); k++){
+    const FXString& arg=args[k];
+    if(options && arg=="--"){
+      options=false;
+      continue;
+      }
+    if(options && arg.length()>1 && arg[0]=='-'){
+      FXchar opt=arg[1];
+      if(opt=='l' && arg.length()>2){
+        user=arg.mid(2,arg.length()-2);
+        continue;
+        }
+      if(arg.length()==2 && opt=='l' && k+1<args.size()){
+        user=args[++k];
+        continue;
+        }
+      if(arg.length()==2 && strchr("BbcDEeFIiJLlmoOpQRSWw",opt)!=nullptr && k+1<args.size()){
+        ++k;
+        }
+      continue;
+      }
+    host=arg;
+    break;
+    }
+  if(host.empty()) return FXString::null;
+  if(!user.empty() && host.find('@')<0) return user+"@"+host;
+  return host;
+  }
+
+
 static FXint settingInt(FXApp* app,const FXchar* key,FXint fallback){
   FXint value=app->reg().readIntEntry("WINDOW",key,fallback);
   if(value<-10000 || value>100000) return fallback;
@@ -1115,7 +1168,34 @@ void TerminalWindow::updateLcarsTitle(){
   }
 
 
+// Detect foreground ssh sessions and name their tabs after the destination
+void TerminalWindow::updateSshTitles(){
+  for(FXint i=0; i<(FXint)tabs.size(); i++){
+    TerminalTab& tab=tabs[i];
+    FXString target;
+    if(tab.view && tab.view->isRunning()){
+      target=sshDestination(tab.view->getForegroundCommand());
+      }
+    if(target==tab.sshtarget) continue;
+    if(tab.sshtarget.empty() && !target.empty()){
+      tab.sshsavedtitle=tab.title;
+      tab.title=target;
+      }
+    else if(!tab.sshtarget.empty() && target.empty()){
+      if(!tab.exited) tab.title=tab.sshsavedtitle.empty() ? FXString("Terminal") : tab.sshsavedtitle;
+      tab.sshsavedtitle=FXString::null;
+      }
+    else if(!target.empty()){
+      tab.title=target;
+      }
+    tab.sshtarget=target;
+    updateTabTitle(i);
+    }
+  }
+
+
 long TerminalWindow::onTitlePoll(FXObject*,FXSelector,void*){
+  updateSshTitles();
   updateLcarsTitle();
   getApp()->addTimeout(this,FXSEL(SEL_TIMEOUT,ID_TITLEPOLL),FXTime(500000000LL));
   return 1;

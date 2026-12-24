@@ -215,6 +215,10 @@ public:
   /// can determine it, otherwise empty
   FXString getProcessWorkingDirectory() const;
 
+  /// Return the command line of the foreground process when the platform can
+  /// determine it, otherwise empty
+  FXString getForegroundCommand() const;
+
   /// Attach a session log writer to this view; NULL detaches it
   void setSessionLog(FXTerminalLogWriter* log);
 

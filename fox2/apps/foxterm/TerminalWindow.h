@@ -59,6 +59,8 @@ struct TerminalTab {
   FXTerminalLogWriter *log;     // Session log writer, owned by the tab
   FXString          logid;      // Session log id, kept for history restore
   FXString          history;    // Previous log ids, oldest first, comma separated
+  FXString          sshtarget;  // Destination while ssh runs in the foreground
+  FXString          sshsavedtitle; // Tab title to restore when ssh exits
   };
 
 
@@ -150,6 +152,8 @@ protected:
   void restoreTabHistory(FXint index,const FXString& history);
   /// Update the LCARS header title from the active tab directory
   void updateLcarsTitle();
+  /// Detect foreground ssh sessions and name their tabs after the destination
+  void updateSshTitles();
   /// Start the session log of one tab when logging is enabled for it
   FXbool startTabLog(FXint index,FXbool force=false);
   /// Flush, finish and detach the session log of one tab
