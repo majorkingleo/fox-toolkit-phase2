@@ -352,7 +352,9 @@ void FXTopWindow::settitle(){
 // draws no title bar, so the compositor leaves the surface alone
 void FXTopWindow::setdecorations(){
   FXWaylandSurface* surf=topSurface(getApp(),xid);
-  FXbool bare=(getDecorations()&DECOR_ALL)==0;
+  // Resize flags alone do not ask for a visible title bar or border; a
+  // borderless window that keeps DECOR_RESIZE is still drawn by the client
+  FXbool bare=(getDecorations()&(DECOR_TITLE|DECOR_MINIMIZE|DECOR_MAXIMIZE|DECOR_CLOSE|DECOR_BORDER|DECOR_MENU))==0;
   if(surf && surf->toplevel){
     surf->borderless=bare;
     if(surf->decoration){

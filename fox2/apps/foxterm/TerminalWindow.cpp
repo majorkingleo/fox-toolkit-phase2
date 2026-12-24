@@ -1645,7 +1645,9 @@ void TerminalWindow::updateSkinMenu(){
 // Apply the current skin to this window without restarting its terminals
 void TerminalWindow::applySkin(){
   FXbool on=(skin==SKIN_LCARS);
-  setDecorations(on ? DECOR_NONE : DECOR_ALL);
+  // The LCARS frame draws its own title bar and resize edges, but the
+  // compositor still needs DECOR_RESIZE so maximize and resize requests work
+  setDecorations(on ? DECOR_RESIZE : DECOR_ALL);
   if(frame) frame->setLcars(on);
   if(tabbar) tabbar->setLcars(on);
   if(newbutton) newbutton->setLcars(on);
