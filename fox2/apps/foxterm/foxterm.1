@@ -9,6 +9,7 @@ foxterm \- FOX terminal emulator
 [\fB--opacity\fR \fIpercent\fR]
 [\fB--transparency\fR \fIoff\fR|\fIwindow\fR|\fIbackground\fR]
 [\fB--background-opacity\fR \fIpercent\fR]
+[\fB--skin\fR \fInormal\fR|\fIlcars\fR]
 [\fB--execute\fR \fIcommand\fR [\fIarg\fR ...]]
 .SH DESCRIPTION
 .B foxterm
@@ -50,6 +51,35 @@ file or from the desktop is not one of them, and then no entry is checked.
 Choosing an entry applies it to every window at once, reports it in the status
 line, and stores its name as \fB[SETTINGS] theme\fR, so the next start comes up
 with the same theme.
+.SH SKIN
+The \fBSkin\fR submenu switches between the normal window and the optional
+LCARS skin. The choice is global to every foxterm window, applies live without
+restarting the terminal sessions, and is stored as \fB[APPEARANCE] skin\fR
+(with \fBnormal\fR or \fBlcars\fR), so it survives a restart and detached
+windows use the same skin. The \fB--skin\fR option selects it on the command
+line.
+.PP
+The LCARS skin paints an amber and pastel outer frame: a header with the
+window title and window controls, left and right rails with subsystem blocks, a
+bottom rail with profile and tab figures, a rounded dark terminal cutout, and
+LCARS styled tab, profile, plus and menu pills. The terminal uses an LCARS
+palette: black background, pale amber text, tuned ANSI colours, orange cursor
+and blue selection.
+.PP
+In LCARS mode on Wayland the top level window is borderless and asks the
+compositor for client-side decorations, so the desktop window manager draws no
+title bar. The LCARS header is the title bar: drag it to move the window,
+double click it to maximize or restore, and use its minimize, maximize and
+close controls; drag an outer edge to resize. Switching back to the normal skin
+restores the previous theme and the compositor title bar. The Wayland target is
+the verified target for this skin; the same application-only skin code is used
+on the other backends but their native title bar and resize behaviour still
+need platform-specific verification.
+.PP
+Menus, dialogs, scroll bars and tab strip follow the LCARS theme while the skin
+is active. The frame and rails stay opaque; the separate Transparency setting
+still controls terminal background transparency and follows the same platform
+capability rules.
 .SH FONT
 The Settings dialog includes a Font chooser. It lists Default (Automatic) and
 the installed subset of the well-known terminal fonts of Linux, Windows and
@@ -125,6 +155,10 @@ backgrounds translucent.
 .TP
 .B --background-opacity \fIpercent\fR
 Set the opacity of window or background mode, 0 to 100.
+.TP
+.B --skin \fInormal\fR|\fIlcars\fR
+Select the window skin and store it in the registry. The LCARS skin draws its
+own borderless frame and title bar on Wayland.
 .TP
 .B --help
 Show usage information.
