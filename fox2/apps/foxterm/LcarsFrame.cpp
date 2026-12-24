@@ -256,7 +256,34 @@ FXint LcarsFrame::sc(FXint value) const {
 
 FXint LcarsFrame::headerHeight() const { return sc(LCARS_HEADER); }
 FXint LcarsFrame::footerHeight() const { return sc(LCARS_FOOTER); }
-FXint LcarsFrame::leftRailWidth() const { return sc(LCARS_LEFT); }
+
+
+// Width of the left rail: never narrower than the default, and wide enough
+// that the longest word of a left caption, command, label or clock fits
+FXint LcarsFrame::leftRailWidth(){
+  FXint railwidth=sc(LCARS_LEFT);
+  FXFont *font=getLabelFont();
+  if(!font) font=getApp()->getRoleFont(FONT_UI,getWindowDPI());
+  if(!font) return railwidth;
+  FXint padding=sc(8)+sc(3);
+  for(FXint i=0; i<LCARS_RAIL_SLOTS; i++){
+    FXString cap=railCaption(i);
+    FXint n=cap.length();
+    FXint pos=0;
+    while(pos<n){
+      while(pos<n && Ascii::isSpace(cap[pos])) pos++;
+      FXint start=pos;
+      while(pos<n && !Ascii::isSpace(cap[pos])) pos++;
+      if(pos>start){
+        FXint wordw=font->getTextWidth(cap.mid(start,pos-start));
+        if(wordw+padding>railwidth) railwidth=wordw+padding;
+        }
+      }
+    }
+  return railwidth;
+  }
+
+
 FXint LcarsFrame::rightRailWidth() const { return sc(LCARS_RIGHT); }
 
 
@@ -351,7 +378,7 @@ FXint LcarsFrame::buttonAt(FXint x,FXint y){
 // Resize border around the outer frame; returns an FXTopWindow edge mask.
 // The corners use a larger hit zone than the straight edges because the
 // rounded outer shape clips away the very corner pixels in LCARS mode.
-FXint LcarsFrame::edgeAt(FXint x,FXint y) const {
+FXint LcarsFrame::edgeAt(FXint x,FXint y) {
   FXint border=sc(5);
   FXint corner=FXMAX(border,sc(LCARS_CORNER)/2);
   FXint edge=0;
@@ -393,9 +420,16 @@ void LcarsFrame::setResizeCursor(FXint edge){
 // Replace one rail entry
 void LcarsFrame::setRailEntry(FXint slot,const LcarsRailEntry& entry){
   if(0<=slot && slot<LCARS_RAIL_TOTAL_SLOTS){
+    FXint oldwidth=lcars ? leftRailWidth() : 0;
     railEntries[slot]=entry;
     updateClocks();
-    if(lcars) update();
+    if(lcars){
+      if(leftRailWidth()!=oldwidth){
+        recalc();
+        layout();
+        }
+      update();
+      }
     }
   }
 
@@ -433,6 +467,7 @@ FXString LcarsFrame::railCaption(FXint slot) const {
 // Refresh the cached clock texts; returns true when one changed
 FXbool LcarsFrame::updateClocks(){
   FXbool changed=false;
+  FXint oldwidth=lcars ? leftRailWidth() : 0;
   time_t now=time(nullptr);
   for(FXint i=0; i<LCARS_RAIL_TOTAL_SLOTS; i++){
     if(railEntries[i].type==LCARS_RAIL_CLOCK){
@@ -459,6 +494,10 @@ FXbool LcarsFrame::updateClocks(){
       railText[i]=FXString::null;
       changed=true;
       }
+    }
+  if(changed && lcars && leftRailWidth()!=oldwidth){
+    recalc();
+    layout();
     }
   return changed;
   }
@@ -593,8 +632,15 @@ void LcarsFrame::setDirectory(const FXString& path){
 // Set the profile name drawn in the header
 void LcarsFrame::setProfileName(const FXString& name){
   if(profile!=name){
+    FXint oldwidth=lcars ? leftRailWidth() : 0;
     profile=name;
-    if(lcars) update();
+    if(lcars){
+      if(leftRailWidth()!=oldwidth){
+        recalc();
+        layout();
+        }
+      update();
+      }
     }
   }
 
@@ -602,8 +648,15 @@ void LcarsFrame::setProfileName(const FXString& name){
 // Set the number of open tabs drawn in the footer
 void LcarsFrame::setTabCount(FXint count){
   if(tabCount!=count){
+    FXint oldwidth=lcars ? leftRailWidth() : 0;
     tabCount=count;
-    if(lcars) update();
+    if(lcars){
+      if(leftRailWidth()!=oldwidth){
+        recalc();
+        layout();
+        }
+      update();
+      }
     }
   }
 

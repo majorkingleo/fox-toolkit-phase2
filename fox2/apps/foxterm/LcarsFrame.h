@@ -86,7 +86,7 @@ protected:
   FXint sc(FXint value) const;
   FXint headerHeight() const;
   FXint footerHeight() const;
-  FXint leftRailWidth() const;
+  FXint leftRailWidth();
   FXint rightRailWidth() const;
   FXbool buttonBounds(FXint which,FXint& x,FXint& y,FXint& w,FXint& h);
   FXint buttonAt(FXint x,FXint y);
@@ -94,7 +94,7 @@ protected:
   FXbool updateClocks();
   void startClock();
   void stopClock();
-  FXint edgeAt(FXint x,FXint y) const;
+  FXint edgeAt(FXint x,FXint y);
   void setResizeCursor(FXint edge);
   void paintHeader(FXDCWindow& dc,FXint w);
   void paintRails(FXDCWindow& dc,FXint w,FXint h);
