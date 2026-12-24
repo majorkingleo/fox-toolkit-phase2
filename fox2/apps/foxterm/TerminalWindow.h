@@ -94,9 +94,15 @@ protected:
   FXint             transparencyMode;  // requested transparency mode
   FXint             backgroundOpacity; // 0..100
   FXint             fontZoom;          // font size steps, remembered between runs
+  FXbool            restore;           // restore saved tabs in create()
 protected:
   TerminalWindow(){}
   void saveGeometry();
+  /// Save all open tabs of the process for the next start
+  void saveSession();
+  /// Recreate the tabs saved by the last clean exit; returns true when any
+  /// tab was added and sets active to its restored index
+  FXbool loadRestoredTabs(FXint& active);
   FXint findTab(FXObject* view) const;
   /// Add a tab and start it; the launch is copied because the vector of tabs
   /// reallocates while the new tab is being started.  An empty encoding takes
@@ -121,8 +127,13 @@ protected:
   FXbool confirmQuit();
 public:
 
-  /// Construct a terminal window; autostart adds the first tab in create()
-  TerminalWindow(FXApp* a,const FXTerminalLaunch& launch,const FXString& active=FXString::null,FXbool autostart=true);
+  /// Construct a terminal window; autostart adds the first tab in create(),
+  /// and withrestore restores the tabs saved by the last clean exit
+  TerminalWindow(FXApp* a,const FXTerminalLaunch& launch,const FXString& active=FXString::null,FXbool autostart=true,FXbool withrestore=false);
+
+  /// Enable or disable writing the saved tabs on exit; command-line launches
+  /// start a one-shot session and leave the saved tabs alone
+  static void setSessionPersistence(FXbool on);
 
   /// Create the first tab and show the window
   virtual void create() override;

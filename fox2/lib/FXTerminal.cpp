@@ -1017,6 +1017,12 @@ FXString FXTerminal::getWorkingDirectory() const {
   }
 
 
+// Return the live working directory of the child
+FXString FXTerminal::getProcessWorkingDirectory() const {
+  return priv ? priv->pty.getWorkingDirectory() : FXString();
+  }
+
+
 // Return the TERM value
 FXString FXTerminal::getTerm() const {
   return priv ? priv->term : FXString();

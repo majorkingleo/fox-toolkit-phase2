@@ -475,6 +475,12 @@ FXint FXPty::getProcessID() const {
   }
 
 
+// Return the live working directory of the child; ConPTY has no direct query
+FXString FXPty::getWorkingDirectory() const {
+  return FXString();
+  }
+
+
 // Return the notification event
 FXInputHandle FXPty::getWakeHandle() const {
   return (FXInputHandle)priv->wake;

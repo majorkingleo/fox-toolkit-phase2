@@ -39,6 +39,9 @@ static FXint settingInt(FXApp* app,const FXchar* key,FXint fallback){
 // never depend on the order in which the windows are created or destroyed
 static std::vector<TerminalWindow*> terminalwindows;
 
+// Normal starts remember their open tabs; a command-line launch is one-shot
+static FXbool sessionPersistence=true;
+
 
 FXDEFMAP(TerminalWindow) TerminalWindowMap[]={
   FXMAPFUNC(SEL_COMMAND,TerminalWindow::ID_TITLE,TerminalWindow::onCmdTitle),
@@ -113,7 +116,7 @@ FXIMPLEMENT(TerminalWindow,FXMainWindow,TerminalWindowMap,ARRAYNUMBER(TerminalWi
 
 
 // Construct
-TerminalWindow::TerminalWindow(FXApp* a,const FXTerminalLaunch& l,const FXString& active,FXbool withtab):FXMainWindow(a,"FoxTerm",nullptr,nullptr,DECOR_ALL,settingInt(a,"x",80),settingInt(a,"y",80),settingInt(a,"w",900),settingInt(a,"h",620)),launch(l),activeprofile(active),current(-1),contexttab(-1),themePreset(0),autostart(withtab),transparencyMode(TRANSPARENCY_OFF),backgroundOpacity(100),fontZoom(0){
+TerminalWindow::TerminalWindow(FXApp* a,const FXTerminalLaunch& l,const FXString& active,FXbool withtab,FXbool withrestore):FXMainWindow(a,"FoxTerm",nullptr,nullptr,DECOR_ALL,settingInt(a,"x",80),settingInt(a,"y",80),settingInt(a,"w",900),settingInt(a,"h",620)),launch(l),activeprofile(active),current(-1),contexttab(-1),themePreset(0),autostart(withtab),transparencyMode(TRANSPARENCY_OFF),backgroundOpacity(100),fontZoom(0),restore(withrestore){
   contents=new FXVerticalFrame(this,FXuint(LAYOUT_FILL_X)|FXuint(LAYOUT_FILL_Y)|FXuint(FRAME_NONE),0,0,0,0,0,0,0,0,0,0);
   tabrow=new FXHorizontalFrame(contents,FXuint(LAYOUT_FILL_X)|FXuint(FRAME_NONE),0,0,0,0,0,0,0,0,0,0);
   tabbar=new TerminalTabBar(tabrow,this,0,LAYOUT_FILL_X|LAYOUT_CENTER_Y,0,0,0,0,2,2,2,2);
@@ -236,6 +239,12 @@ TerminalWindow::TerminalWindow(FXApp* a,const FXTerminalLaunch& l,const FXString
   }
 
 
+// Set whether a clean exit remembers the open tabs
+void TerminalWindow::setSessionPersistence(FXbool on){
+  sessionPersistence=on;
+  }
+
+
 // Create and add first tab
 void TerminalWindow::create(){
   FXMainWindow::create();
@@ -249,11 +258,18 @@ void TerminalWindow::create(){
   show(PLACEMENT_SCREEN);
   raise();
   if(autostart && tabs.empty()){
+    FXint active=0;
+    if(restore && loadRestoredTabs(active)){
+      autostart=false;
+      selectTab(FXCLAMP(0,active,(FXint)tabs.size()-1));
+      return;
+      }
     if(!addTab(launch)){
       showStatus("Could not start the shell");
       return;
       }
     }
+  autostart=false;
   selectTab(0);
   }
 
@@ -264,6 +280,77 @@ FXint TerminalWindow::findTab(FXObject* view) const {
     if(tabs[i].view==view) return i;
     }
   return -1;
+  }
+
+
+// Recreate the tabs saved by the last clean exit. Each saved tab keeps its
+// profile, exact shell/arguments/TERM/kind, encoding and working directory;
+// only the child process itself is started fresh.
+FXbool TerminalWindow::loadRestoredTabs(FXint& active){
+  FXRegistry& reg=getApp()->reg();
+  FXString key;
+  FXString profileid;
+  FXString shell;
+  FXString arguments;
+  FXString directory;
+  FXString term;
+  FXString encoding;
+  FXString tabtitle;
+  FXString kindtext;
+  FXint count=FXCLAMP(0,reg.readIntEntry("RESTORE","count",0),64);
+  FXint wanted=0;
+  FXint restored=0;
+  FXint activeindex=0;
+  if(count<=0) return false;
+  wanted=FXCLAMP(0,reg.readIntEntry("RESTORE","active",0),count-1);
+  for(FXint i=0; i<count; i++){
+    key.format("profile%d",i);
+    profileid=reg.readStringEntry("RESTORE",key.text(),"");
+    FXint p=profiles.find(profileid);
+    if(p<0){
+      p=profiles.find(activeprofile);
+      if(p<0) p=profiles.find(profiles.getActive());
+      if(p<0) p=0;
+      profileid=profiles.at(p).id;
+      }
+    FXTerminalLaunch l=profiles.launch(profiles.at(p));
+    key.format("shell%d",i);
+    shell=reg.readStringEntry("RESTORE",key.text(),l.shell.text());
+    if(!shell.empty()) l.shell=shell;
+    key.format("args%d",i);
+    arguments=reg.readStringEntry("RESTORE",key.text(),l.arguments.text());
+    l.arguments=arguments;
+    key.format("dir%d",i);
+    directory=reg.readStringEntry("RESTORE",key.text(),l.directory.text());
+    if(!directory.empty() && FXStat::isDirectory(directory)) l.directory=directory;
+    else if(l.directory.empty() || !FXStat::isDirectory(l.directory)) l.directory=FXSystem::getHomeDirectory();
+    key.format("term%d",i);
+    term=reg.readStringEntry("RESTORE",key.text(),l.term.text());
+    if(!term.empty()) l.term=term;
+    key.format("kind%d",i);
+    kindtext=reg.readStringEntry("RESTORE",key.text(),"");
+    if(kindtext=="0") l.kind=TERMINAL_VT100;
+    else if(kindtext=="1") l.kind=TERMINAL_XTERM;
+    l.kind=FXCLAMP(TERMINAL_VT100,l.kind,TERMINAL_XTERM);
+    if(l.kind==TERMINAL_VT100) l.term="vt100";
+    else if(l.term.empty() || l.term=="vt100") l.term="xterm-256color";
+    key.format("encoding%d",i);
+    encoding=reg.readStringEntry("RESTORE",key.text(),profiles.at(p).encoding.text());
+    if(FXTerminal::findEncoding(encoding)<0) encoding=profiles.at(p).encoding;
+    key.format("title%d",i);
+    tabtitle=reg.readStringEntry("RESTORE",key.text(),"Terminal");
+    if(tabtitle.length()>=9 && tabtitle.right(9)==" [exited]") tabtitle=tabtitle.left(tabtitle.length()-9);
+    if(tabtitle.empty()) tabtitle="Terminal";
+    if(addTab(l,profileid,encoding)){
+      tabs.back().title=tabtitle;
+      tabs.back().directory=l.directory;
+      updateTabTitle((FXint)tabs.size()-1);
+      if(i==wanted) activeindex=restored;
+      restored++;
+      }
+    }
+  active=activeindex;
+  return restored>0;
   }
 
 
@@ -353,6 +440,7 @@ void TerminalWindow::closeTab(FXint index,FXbool force){
   delete tab.view;
   if(tabs.empty()){
     saveGeometry();
+    if(sessionPersistence && !autostart) saveSession();
     islast=true;
     for(FXint i=0; i<(FXint)terminalwindows.size(); i++){
       if(terminalwindows[i]!=this && !terminalwindows[i]->tabs.empty()) islast=false;
@@ -379,7 +467,12 @@ long TerminalWindow::onCmdTitle(FXObject* sender,FXSelector,void*){
   FXint index=findTab(sender);
   if(index>=0){
     FXString tabtitle=tabs[index].view->getTitle();
+    FXString directory=tabs[index].view->getWorkingDirectory();
     tabs[index].title=tabtitle.empty() ? "Terminal" : tabtitle;
+    if(!directory.empty() && FXStat::isDirectory(directory)){
+      tabs[index].directory=directory;
+      tabs[index].launch.directory=directory;
+      }
     updateTabTitle(index);
     }
   return 1;
@@ -731,6 +824,72 @@ void TerminalWindow::saveGeometry(){
   }
 
 
+// Save every open tab of every window, with the live working directory of its
+// child where the platform reports it and the last OSC 7 path otherwise
+void TerminalWindow::saveSession(){
+  FXRegistry& reg=getApp()->reg();
+  FXString key;
+  FXString dir;
+  FXString tabtitle;
+  FXWindow *activewin;
+  FXbool found=false;
+  FXint total=0;
+  FXint activeindex=0;
+  FXint fallback=-1;
+  FXint position;
+  FXint saved=0;
+  if(!sessionPersistence) return;
+  activewin=getApp()->getActiveWindow();
+  for(size_t w=0; w<terminalwindows.size(); w++){
+    TerminalWindow *window=terminalwindows[w];
+    if(fallback<0 && window->current>=0 && window->current<(FXint)window->tabs.size()) fallback=total+window->current;
+    if((FXWindow*)window==activewin && window->current>=0 && window->current<(FXint)window->tabs.size()){
+      activeindex=total+window->current;
+      found=true;
+      }
+    total+=(FXint)window->tabs.size();
+    }
+  if(!found) activeindex=fallback>=0 ? fallback : 0;
+  if(activeindex<0 || activeindex>=total) activeindex=0;
+  for(size_t w=0; w<terminalwindows.size(); w++){
+    TerminalWindow *window=terminalwindows[w];
+    for(FXint i=0; i<(FXint)window->tabs.size(); i++){
+      TerminalTab& tab=window->tabs[i];
+      position=saved++;
+      dir.clear();
+      if(tab.view){
+        if(tab.view->isRunning()) dir=tab.view->getProcessWorkingDirectory();
+        if(dir.empty() || !FXStat::isDirectory(dir)) dir=tab.view->getWorkingDirectory();
+        if(dir.empty() || !FXStat::isDirectory(dir)) dir=tab.directory;
+        }
+      if(dir.empty() || !FXStat::isDirectory(dir)) dir=tab.launch.directory;
+      if(dir.empty() || !FXStat::isDirectory(dir)) dir=FXSystem::getHomeDirectory();
+      tabtitle=tab.title;
+      if(tabtitle.length()>=9 && tabtitle.right(9)==" [exited]") tabtitle=tabtitle.left(tabtitle.length()-9);
+      key.format("profile%d",position);
+      reg.writeStringEntry("RESTORE",key.text(),tab.profileid.text());
+      key.format("shell%d",position);
+      reg.writeStringEntry("RESTORE",key.text(),tab.launch.shell.text());
+      key.format("args%d",position);
+      reg.writeStringEntry("RESTORE",key.text(),tab.launch.arguments.text());
+      key.format("dir%d",position);
+      reg.writeStringEntry("RESTORE",key.text(),dir.text());
+      key.format("term%d",position);
+      reg.writeStringEntry("RESTORE",key.text(),tab.launch.term.text());
+      key.format("kind%d",position);
+      reg.writeIntEntry("RESTORE",key.text(),tab.launch.kind);
+      key.format("encoding%d",position);
+      reg.writeStringEntry("RESTORE",key.text(),tab.view ? tab.view->getEncoding().text() : "");
+      key.format("title%d",position);
+      reg.writeStringEntry("RESTORE",key.text(),tabtitle.text());
+      }
+    }
+  reg.writeIntEntry("RESTORE","count",total);
+  reg.writeIntEntry("RESTORE","active",activeindex);
+  reg.write();
+  }
+
+
 // Show the status line; a transient text hides itself again after a while
 void TerminalWindow::showStatus(const FXString& text,FXbool transient){
   status->setText(text);
@@ -804,6 +963,9 @@ long TerminalWindow::onCmdQuit(FXObject*,FXSelector,void*){
   if(!confirmQuit()) return 1;
   for(FXint w=0; w<(FXint)terminalwindows.size(); w++){
     terminalwindows[w]->saveGeometry();
+    }
+  saveSession();
+  for(FXint w=0; w<(FXint)terminalwindows.size(); w++){
     terminalwindows[w]->terminateTabs();
     }
   getApp()->exit(0);
@@ -815,6 +977,9 @@ long TerminalWindow::onCmdQuit(FXObject*,FXSelector,void*){
 long TerminalWindow::onSignalQuit(FXObject*,FXSelector,void*){
   for(FXint w=0; w<(FXint)terminalwindows.size(); w++){
     terminalwindows[w]->saveGeometry();
+    }
+  saveSession();
+  for(FXint w=0; w<(FXint)terminalwindows.size(); w++){
     terminalwindows[w]->terminateTabs();
     }
   getApp()->exit(0);

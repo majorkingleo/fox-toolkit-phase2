@@ -226,6 +226,8 @@ static void testosc(){
   check(screen.getTitle()==FXString("My Title"),"sanitized title");
   feed(parser,"\x1b]7;/tmp/work\x07");
   check(screen.getWorkingDirectory()==FXString("/tmp/work"),"working directory");
+  feed(parser,"\x1b]7;file://host/tmp/work%20two\x07");
+  check(screen.getWorkingDirectory()==FXString("/tmp/work two"),"working directory file URL");
   feed(parser,"\x1b]8;;https://example.test/a\x07");
   check(screen.getHyperlink()==FXString("https://example.test/a"),"hyperlink");
   feed(parser,"\x1b]52;c;YWJj\x07");

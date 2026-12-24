@@ -198,6 +198,10 @@ public:
   /// Return the reported working directory
   FXString getWorkingDirectory() const;
 
+  /// Return the live working directory of the child process when the platform
+  /// can determine it, otherwise empty
+  FXString getProcessWorkingDirectory() const;
+
   /// Return the TERM value
   FXString getTerm() const;
 

@@ -253,6 +253,26 @@ FXint FXPty::getProcessID() const {
   }
 
 
+// Return the live working directory of the child
+FXString FXPty::getWorkingDirectory() const {
+  FXString result;
+#if defined(__linux__)
+  FXchar path[64];
+  FXchar buffer[4096];
+  ssize_t length;
+  if(priv->pid>0 && priv->running){
+    snprintf(path,sizeof(path),"/proc/%d/cwd",priv->pid);
+    length=readlink(path,buffer,sizeof(buffer)-1);
+    if(length>0){
+      buffer[length]=0;
+      result=buffer;
+      }
+    }
+#endif
+  return result;
+  }
+
+
 // Return the notification handle
 FXInputHandle FXPty::getWakeHandle() const {
   return (FXInputHandle)priv->master;

@@ -76,6 +76,7 @@ int main(int argc,char* argv[]){
   FXint transparency=-1;
   FXint backgroundopacity=-1;
   FXint kind=TERMINAL_XTERM;
+  FXbool restore=true;
   FXApp application("FoxTerm");
   TerminalWindow *window;
   FXint i;
@@ -93,10 +94,12 @@ int main(int argc,char* argv[]){
       }
     if(strcmp(argv[i],"--profile")==0 && i+1<argc){
       profile=argv[++i];
+      restore=false;
       continue;
       }
     if(strcmp(argv[i],"--term")==0 && i+1<argc){
       term=argv[++i];
+      restore=false;
       if(term=="vt100") kind=TERMINAL_VT100;
       else if(term=="xterm"){ kind=TERMINAL_XTERM; term="xterm-256color"; }
       else{
@@ -128,9 +131,11 @@ int main(int argc,char* argv[]){
       }
     if(strcmp(argv[i],"--working-directory")==0 && i+1<argc){
       directory=argv[++i];
+      restore=false;
       continue;
       }
     if(strcmp(argv[i],"--execute")==0){
+      restore=false;
       if(i+1>=argc){
         fprintf(stderr,"%s: --execute needs a command\n",argv[0]);
         return 2;
@@ -169,7 +174,8 @@ int main(int argc,char* argv[]){
       chosen.arguments=arguments;
       }
     launch=profiles.launch(chosen);
-    window=new TerminalWindow(&application,launch,chosen.id);
+    TerminalWindow::setSessionPersistence(restore);
+    window=new TerminalWindow(&application,launch,chosen.id,true,restore);
     }
   application.addSignal(SIGINT,window,TerminalWindow::ID_QUIT);
   new FXToolTip(&application,0);

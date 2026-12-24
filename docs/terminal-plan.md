@@ -20,7 +20,7 @@ document are closed unless a build or test proves one of them impossible.
 | R7 | A tab can be detached into its own native window without interrupting the running process. The new window keeps the session, screen contents and scrollback. |
 | R8 | Tabs can be created, closed, duplicated, renamed, reordered, switched and detached by mouse and keyboard. |
 | R9 | The application includes profiles for shell, arguments, starting directory, terminal type, color scheme, font and scrollback, saved across runs. |
-| R10 | Window geometry, active profile and appearance settings survive a restart. Running tabs are not restored across application restart. |
+| R10 | Window geometry, active profile and appearance settings survive a restart. The last open tabs are reopened as fresh shells with their saved shell, arguments, terminal type, encoding and working directory; running processes, screen contents and scrollback are not restored. A command-line launch starts one tab and does not replace the saved tabs. |
 | R11 | The terminal is usable with keyboard, mouse, clipboard and an input method (IME). |
 | R12 | The application source contains no platform conditionals. All platform code lives behind the library seams. |
 | R13 | Build and run on Linux/X11, Linux/Wayland and Windows/MinGW-w64. The POSIX code must also compile on macOS, but FOX currently has no Cocoa backend; macOS support means an X11/XQuartz build. |
@@ -84,8 +84,15 @@ document are closed unless a build or test proves one of them impossible.
 - **No third-party terminal library.** The parser, screen model and PTY seam are
   part of the library. No `libvterm`, `libtsm`, `xterm.js`, `winpty` or
   `conpty.dll` is vendored.
-- **No session restore across restart.** Only geometry, profiles and appearance
-  are restored.
+- **Session restore reopens tabs, not processes.** A clean exit stores the open
+  tabs of every window in the registry with their profile, exact launch
+  (shell, arguments, TERM, kind), encoding, title and working directory. A
+  plain start opens one window with those tabs, each on a fresh shell in the
+  saved directory. The live child working directory is read through the PTY
+  seam where the platform exposes it (Linux `/proc`), with OSC 7 as the
+  portable fallback. Screen contents, scrollback and running processes are not
+  restored. A launch with `--profile`, `--term`, `--working-directory` or
+  `--execute` is a one-shot session and leaves the saved tabs untouched.
 - **Encoding is a view setting.** The parser decodes bytes through a private
   `FXTerminalCharset` layer in front of the UTF-8 state machine. UTF-8 stays the
   default and the fast path. Single-byte encodings map each byte to a codepoint
@@ -1083,8 +1090,11 @@ between processes.
   and exit.
 - Window position and size are saved when the last window closes and on
   `SEL_CONFIGURE`. Do not save when maximized beyond the work area.
-- Restore only the last window geometry and the active profile. Do not restore
-  tabs or scrollback.
+- Restore the last window geometry, the active profile and the last open tabs.
+  The tabs are stored in `[SETTINGS]`/`[RESTORE]` with `count`, `active` and
+  per-tab `profileN`, `shellN`, `argsN`, `dirN`, `termN`, `kindN`, `encodingN`
+  and `titleN` entries. Restored tabs start fresh shells; scrollback and screen
+  contents are not restored.
 
 ## 11. Profiles and settings
 
@@ -1168,6 +1178,11 @@ count
 name0..n, foreground0..n, background0..n, cursor0..n,
 selectionBg0..n, selectionFg0..n
 color00..color15 per scheme
+
+[RESTORE]
+count, active
+profile0..n, shell0..n, args0..n, dir0..n, term0..n,
+kind0..n, encoding0..n, title0..n
 ```
 
 Keys are written with `writeStringEntry`, `writeIntEntry`, `writeBoolEntry`;
@@ -1188,6 +1203,10 @@ read with the matching `read*Entry` calls. Validate every loaded value:
 - Color values that fail to parse fall back to the scheme default.
 - A missing or unreadable profile falls back to `default`; never fail to start
   because of settings.
+- `[RESTORE] count` is clamped to 0..64 and `active` to a valid tab index. A
+  missing saved shell falls back to the profile; a saved directory that no
+  longer exists falls back to the profile directory and then the home
+  directory; an unknown encoding falls back to the profile encoding.
 
 ### 11.3 Settings dialog
 
@@ -3242,6 +3261,29 @@ Result: the chrome gate passes its three phases, and `gate-wayland-foxterm`,
 planned: the hollow cursor for an unfocused window (visual step S5, closed).
 
 
+### Session restore result
+
+Implemented in `TerminalWindow`, `main.cpp`, `FXTerminal` and `FXPty`:
+
+- `[RESTORE]` stores every open tab of every window on quit, window close and
+  SIGINT with profile, shell, arguments, TERM, kind, encoding, title and
+  directory. The active tab index is saved from the active window.
+- The directory is taken from the live child process where available (Linux
+  `/proc/<pid>/cwd`) and otherwise from OSC 7, the last known tab directory or
+  the profile directory. OSC 7 `file://` URLs are decoded to filesystem paths.
+- A plain start recreates the saved tabs in the first window with fresh shells,
+  preserves tab order and the active tab, validates directories/encodings and
+  falls back to the profile or home for stale entries. A launch with
+  `--profile`, `--term`, `--working-directory` or `--execute` stays a one-shot
+  session and does not restore or overwrite the saved tabs.
+- Running processes, screen contents and scrollback are intentionally not
+  restored. On platforms without a live cwd query the last OSC 7 path is the
+  fallback.
+- Gate: `scripts/gate-wayland-foxterm-restore.sh` covers save/restore of a
+  shell and its directory, a child `cd` before quit, two restored tabs with
+  the active index, and the one-shot command-line launch. `terminalmodel`
+  covers OSC 7 `file://` path decoding.
+
 ## 14. Tests and verification
 
 ### 14.1 Model and parser tests (`terminalmodel`)
@@ -3503,7 +3545,7 @@ controlled bytes.
 | Reflow is complex and can corrupt hard-wrapped output. | Reflow only rows marked soft-wrapped; add golden tests; keep the old primary screen untouched on alternate-screen resize. |
 | Emoji and grapheme clusters vary by font and platform. | Use a width table plus grapheme pool; fall back to base codepoint when the pool is full; test common cases, not every Unicode sequence. |
 | Color scheme changes should recolor existing text. | Store palette indices in cells; resolve to RGB at paint time. Truecolor cells stay RGB by definition. |
-| Tabs are not restored after restart. | Document it. Restoring running sessions requires a server and is out of scope. |
+| Tabs are reopened with fresh shells, not restored as running processes. | Save profile, shell, arguments, TERM, kind, encoding and working directory in `[RESTORE]`; document that processes, screen contents and scrollback are not restored. Restoring running sessions would require a server and is out of scope. |
 | Detach reparenting can lose focus or leave an empty window. | Create the new window before reparenting, show it after the move, close the old window only after the new one has the tab. Test all empty/non-empty cases. |
 | A profile command line can be misquoted. | Keep profile arguments as one string and use the platform's own quoting rules; `--execute` passes arguments separately and is the tested path. |
 | X11 or Windows has no compositor, so `window`/`background` has no visible effect. | Query the capability, report the effective mode, fall back to `off`; never claim success from a screenshot that did not include a compositor. |

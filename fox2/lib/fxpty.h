@@ -72,6 +72,9 @@ public:
   /// Return the child process id
   FXint getProcessID() const;
 
+  /// Return the live working directory of the child, or empty when unavailable
+  FXString getWorkingDirectory() const;
+
   /// Return the UI notification handle; POSIX master fd or Win32 event
   FXInputHandle getWakeHandle() const;
 

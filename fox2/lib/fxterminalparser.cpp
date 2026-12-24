@@ -22,6 +22,7 @@
 #include "fxver.h"
 #include "fxdefs.h"
 #include "FXString.h"
+#include "FXURL.h"
 #include "fxunicode.h"
 #include "fxterminalwidth.h"
 #include "fxterminalscreen.h"
@@ -257,6 +258,10 @@ void FXTerminalParser::dispatchOsc(){
       screen.setTitle(value);
       break;
     case 7:
+      if(FXString::comparecase(value,"file:",5)==0){
+        uri=FXURL::fileFromURL(value);
+        if(!uri.empty()) value=uri;
+        }
       screen.setWorkingDirectory(value);
       break;
     case 8:

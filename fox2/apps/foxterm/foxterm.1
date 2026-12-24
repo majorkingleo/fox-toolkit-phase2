@@ -42,6 +42,19 @@ belongs to the child and Shift+right click still opens the menu. A right click
 on a tab opens Duplicate, Rename, Detach, Close and Close Others for that tab;
 the entries are disabled when the press is on the empty part of the strip.
 \fBReset Terminal\fR clears the scrollback as the terminal reset sequence does.
+.SH SESSION RESTORE
+On a normal exit FoxTerm stores the open tabs in the
+\fB[SETTINGS] activeProfile\fR and \fB[RESTORE]\fR registry sections: the
+profile, shell, arguments, terminal type, encoding, title and working directory
+of every tab, plus the active tab index. On the next plain start one window is
+opened with fresh shells in those tabs at the saved directories. On Linux the
+live child working directory is read from the process; on other systems the
+last OSC 7 report is used when available. Running processes, screen contents
+and scrollback are not restored.
+.PP
+A command-line launch with \fB--profile\fR, \fB--term\fR,
+\fB--working-directory\fR or \fB--execute\fR is a one-shot session. It opens
+one tab and does not restore or overwrite the saved tabs.
 .SH THEME
 The hamburger menu offers the built-in theme presets of the toolkit: FOX
 default, FOX dark, FOX Breeze Light, FOX Breeze Dark, FOX Breeze Dark Layan and
