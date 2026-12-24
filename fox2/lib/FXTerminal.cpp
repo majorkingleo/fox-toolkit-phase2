@@ -124,6 +124,8 @@ struct FXTerminalPrivate {
   FXColor               cursorcolor;
   FXColor               selbackcolor;
   FXColor               seltextcolor;
+  std::vector<FXColor>  custompalette;
+  FXbool                customselection;
   FXFont               *customfont;
   FXImage              *backbuffer;
   FXString              fontface;
@@ -131,7 +133,7 @@ struct FXTerminalPrivate {
   FXint                 requestedtransparency;
   FXint                 transparency;
   FXint                 backgroundopacity;
-  FXTerminalPrivate():parser(screen,&charset),font(nullptr),notify(nullptr),notifyselector(0),cellw(1),cellh(1),ascent(1),padding(-1),marginleft(0),marginright(0),margintop(0),marginbottom(0),contentwidth(1),contentheight(1),selstartrow(-1),selstartcol(-1),selendrow(-1),selendcol(-1),anchorrow(-1),anchorcol(-1),mousemode(0),mousereport(false),rightreport(false),follow(true),blinkon(true),fixedpitch(false),readwatch(false),writewatch(false),exitnotified(false),kind(TERMINAL_XTERM),findflags(0),findindex(-1),lastbell(0),defaultfg(FXRGB(204,204,204)),defaultbg(FXRGB(12,12,12)),cursorcolor(FXRGB(255,255,255)),selbackcolor(FXRGB(38,79,120)),seltextcolor(FXRGB(255,255,255)),customfont(nullptr),backbuffer(nullptr),fontface(FXString::null),requestedtransparency(TRANSPARENCY_OFF),transparency(TRANSPARENCY_OFF),backgroundopacity(100){ }
+  FXTerminalPrivate():parser(screen,&charset),font(nullptr),notify(nullptr),notifyselector(0),cellw(1),cellh(1),ascent(1),padding(-1),marginleft(0),marginright(0),margintop(0),marginbottom(0),contentwidth(1),contentheight(1),selstartrow(-1),selstartcol(-1),selendrow(-1),selendcol(-1),anchorrow(-1),anchorcol(-1),mousemode(0),mousereport(false),rightreport(false),follow(true),blinkon(true),fixedpitch(false),readwatch(false),writewatch(false),exitnotified(false),kind(TERMINAL_XTERM),findflags(0),findindex(-1),lastbell(0),defaultfg(FXRGB(204,204,204)),defaultbg(FXRGB(12,12,12)),cursorcolor(FXRGB(255,255,255)),selbackcolor(FXRGB(38,79,120)),seltextcolor(FXRGB(255,255,255)),customselection(false),customfont(nullptr),backbuffer(nullptr),fontface(FXString::null),requestedtransparency(TRANSPARENCY_OFF),transparency(TRANSPARENCY_OFF),backgroundopacity(100){ }
   };
 
 
@@ -189,6 +191,23 @@ static FXString cellTextAt(FXTerminalPrivate *p,FXint row,FXint col){
 static FXString rowTextAt(FXTerminalPrivate *p,FXint row,FXbool trimmed){
   if(row<p->screen.getScrollbackCount()) return p->screen.getScrollbackText(row,trimmed);
   return p->screen.getRowText(row-p->screen.getScrollbackCount(),trimmed);
+  }
+
+
+// Construct a scheme with the built-in terminal colours and ANSI palette
+FXTerminalColorScheme::FXTerminalColorScheme(){
+  foreground=FXRGB(204,204,204);
+  background=FXRGB(12,12,12);
+  cursor=FXRGB(255,255,255);
+  selectionBackground=FXRGB(38,79,120);
+  selectionText=FXRGB(255,255,255);
+  FXColor basic[16]={
+    FXRGB(12,12,12),FXRGB(197,15,31),FXRGB(19,161,14),FXRGB(193,156,0),
+    FXRGB(59,120,255),FXRGB(184,79,201),FXRGB(58,150,221),FXRGB(204,204,204),
+    FXRGB(118,118,118),FXRGB(231,72,86),FXRGB(22,198,12),FXRGB(249,241,165),
+    FXRGB(122,166,255),FXRGB(214,112,214),FXRGB(97,214,214),FXRGB(242,242,242)
+    };
+  for(FXint i=0; i<16; i++) palette[i]=basic[i];
   }
 
 
@@ -851,6 +870,9 @@ FXbool FXTerminal::start(const FXTerminalLaunch& launch,FXString& error){
   priv->term=launch.term;
   if(priv->term.empty()) priv->term=(launch.kind==TERMINAL_VT100) ? "vt100" : "xterm-256color";
   priv->screen.reset(launch.kind);
+  if(!priv->custompalette.empty()){
+    for(FXint i=0; i<(FXint)priv->custompalette.size(); i++) priv->screen.setPaletteColor(i,priv->custompalette[i]);
+    }
   priv->parser.reset();
   if(launch.columns>0 || launch.rows>0){
     priv->screen.resize(launch.columns>0 ? launch.columns : priv->screen.getColumns(),launch.rows>0 ? launch.rows : priv->screen.getRows());
@@ -1060,6 +1082,147 @@ FXint FXTerminal::getBackgroundOpacity() const {
 // Return the bit mask of supported transparency modes
 FXuint FXTerminal::getSupportedTransparencyModes() const {
   return supportedTransparencyModes(const_cast<FXTerminal*>(this));
+  }
+
+
+// Change one ANSI palette entry
+void FXTerminal::setPaletteColor(FXint index,FXColor color){
+  if(!priv || index<0 || index>255) return;
+  if(priv->custompalette.empty()){
+    priv->custompalette.resize(256);
+    for(FXint i=0; i<256; i++) priv->custompalette[i]=priv->screen.getPaletteColor(i);
+    }
+  priv->custompalette[index]=color;
+  priv->screen.setPaletteColor(index,color);
+  update();
+  }
+
+
+// Return one ANSI palette entry
+FXColor FXTerminal::getPaletteColor(FXint index) const {
+  if(!priv || index<0 || index>255) return 0;
+  return priv->screen.getPaletteColor(index);
+  }
+
+
+// Change the default foreground colour
+void FXTerminal::setDefaultForeground(FXColor color){
+  if(!priv || priv->defaultfg==color) return;
+  priv->defaultfg=color;
+  update();
+  }
+
+
+// Return the default foreground colour
+FXColor FXTerminal::getDefaultForeground() const {
+  return priv ? priv->defaultfg : FXRGB(204,204,204);
+  }
+
+
+// Change the default background colour
+void FXTerminal::setDefaultBackground(FXColor color){
+  if(!priv || priv->defaultbg==color) return;
+  priv->defaultbg=color;
+  update();
+  }
+
+
+// Return the default background colour
+FXColor FXTerminal::getDefaultBackground() const {
+  return priv ? priv->defaultbg : FXRGB(12,12,12);
+  }
+
+
+// Change the cursor colour
+void FXTerminal::setCursorColor(FXColor color){
+  if(!priv || priv->cursorcolor==color) return;
+  priv->cursorcolor=color;
+  update();
+  }
+
+
+// Return the cursor colour
+FXColor FXTerminal::getCursorColor() const {
+  return priv ? priv->cursorcolor : FXRGB(255,255,255);
+  }
+
+
+// Change the selection colours
+void FXTerminal::setSelectionColors(FXColor background,FXColor text){
+  if(!priv) return;
+  priv->customselection=true;
+  if(priv->selbackcolor!=background || priv->seltextcolor!=text){
+    priv->selbackcolor=background;
+    priv->seltextcolor=text;
+    update();
+    }
+  }
+
+
+// Return the selection background colour
+FXColor FXTerminal::getSelectionBackground() const {
+  return priv ? priv->selbackcolor : FXRGB(38,79,120);
+  }
+
+
+// Return the selection text colour
+FXColor FXTerminal::getSelectionText() const {
+  return priv ? priv->seltextcolor : FXRGB(255,255,255);
+  }
+
+
+// Apply a complete colour scheme; reset() keeps the palette
+void FXTerminal::applyColorScheme(const FXTerminalColorScheme& scheme){
+  if(!priv) return;
+  priv->defaultfg=scheme.foreground;
+  priv->defaultbg=scheme.background;
+  priv->cursorcolor=scheme.cursor;
+  priv->selbackcolor=scheme.selectionBackground;
+  priv->seltextcolor=scheme.selectionText;
+  priv->customselection=true;
+  priv->custompalette.resize(256);
+  for(FXint i=0; i<256; i++) priv->custompalette[i]=priv->screen.getPaletteColor(i);
+  for(FXint i=0; i<16; i++){
+    priv->custompalette[i]=scheme.palette[i];
+    priv->screen.setPaletteColor(i,scheme.palette[i]);
+    }
+  update();
+  }
+
+
+// Return the current colours and ANSI palette
+FXTerminalColorScheme FXTerminal::getColorScheme() const {
+  FXTerminalColorScheme scheme;
+  if(priv){
+    scheme.foreground=priv->defaultfg;
+    scheme.background=priv->defaultbg;
+    scheme.cursor=priv->cursorcolor;
+    scheme.selectionBackground=priv->selbackcolor;
+    scheme.selectionText=priv->seltextcolor;
+    for(FXint i=0; i<16; i++) scheme.palette[i]=priv->screen.getPaletteColor(i);
+    }
+  return scheme;
+  }
+
+
+// Restore the default colours, palette and theme selection colours
+void FXTerminal::resetColorScheme(){
+  if(!priv) return;
+  priv->defaultfg=FXRGB(204,204,204);
+  priv->defaultbg=FXRGB(12,12,12);
+  priv->cursorcolor=FXRGB(255,255,255);
+  priv->customselection=false;
+  priv->custompalette.clear();
+  priv->screen.resetPalette();
+  if(getApp() && getApp()->getTheme()){
+    priv->selbackcolor=getApp()->getTheme()->color(ROLE_SELECTION_BG);
+    priv->seltextcolor=getApp()->getTheme()->color(ROLE_SELECTION_TEXT);
+    }
+  else{
+    priv->selbackcolor=FXRGB(38,79,120);
+    priv->seltextcolor=FXRGB(255,255,255);
+    }
+  update();
   }
 
 
@@ -1366,6 +1529,7 @@ void FXTerminal::reset(){
   FXTerminalPrivate *p=priv;
   if(!p) return;
   p->screen.reset(p->kind);
+  for(FXint i=0; i<(FXint)p->custompalette.size(); i++) p->screen.setPaletteColor(i,p->custompalette[i]);
   p->parser.reset();
   p->matches.clear();
   p->findindex=-1;
@@ -1494,8 +1658,10 @@ void FXTerminal::applyTheme(FXTheme* theme){
     priv->padding=defaultPadding(getApp());
     priv->marginleft=priv->marginright=priv->margintop=priv->marginbottom=priv->padding;
     }
-  priv->selbackcolor=theme->color(ROLE_SELECTION_BG);
-  priv->seltextcolor=theme->color(ROLE_SELECTION_TEXT);
+  if(!priv->customselection){
+    priv->selbackcolor=theme->color(ROLE_SELECTION_BG);
+    priv->seltextcolor=theme->color(ROLE_SELECTION_TEXT);
+    }
   recalc();
   layout();
   update();

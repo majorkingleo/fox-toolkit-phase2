@@ -173,6 +173,24 @@ static void testrendition(){
   check(screen.getCell(0,3).bg==TERMCOLOR_DEFAULT_BG,"default background");
   }
 
+// Palette reset and colour scheme defaults
+static void testpalette(){
+  FXTerminalScreen screen;
+  FXTerminalParser parser(screen);
+  FXTerminalColorScheme scheme;
+  FXColor original;
+  fresh(screen,parser,10,3);
+  original=screen.getPaletteColor(1);
+  check(original==scheme.palette[1],"scheme default palette");
+  check(scheme.foreground==FXRGB(204,204,204) && scheme.background==FXRGB(12,12,12),"scheme default colours");
+  screen.setPaletteColor(1,FXRGB(1,2,3));
+  check(screen.getPaletteColor(1)==FXRGB(1,2,3),"palette override");
+  feed(parser,"]4;2;#010203");
+  check(screen.getPaletteColor(2)==FXRGB(1,2,3),"OSC palette override");
+  screen.resetPalette();
+  check(screen.getPaletteColor(1)==original && screen.getPaletteColor(2)==scheme.palette[2],"palette reset");
+  }
+
 // Alternate screen
 static void testaltscreen(){
   FXTerminalScreen screen;
@@ -631,6 +649,7 @@ int main(){
   testedit();
   testscroll();
   testrendition();
+  testpalette();
   testaltscreen();
   testunicode();
   testosc();
