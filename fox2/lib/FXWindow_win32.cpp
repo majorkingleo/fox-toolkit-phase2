@@ -145,12 +145,30 @@ const void* FXWindow::GetClass() const { return TEXT("FXWindow"); }
 // Move, resize or both
 void fxplatformPlaceWindow(void*,FXID window,FXint x,FXint y,FXint w,FXint h,FXint ow,FXint oh,FXbool,FXuint placement){
   UINT flags=SWP_NOZORDER|SWP_NOACTIVATE|SWP_NOOWNERZORDER;
+  HWND hwnd=(HWND)window;
+  RECT oldrect;
+  FXbool alpha=fxwin32AlphaActive(window) && GetAncestor(hwnd,GA_ROOT)!=hwnd;
+  if(alpha) GetWindowRect(hwnd,&oldrect);
   if(!(placement&PLACEMENT_X)) flags|=SWP_NOMOVE;
   if(!(placement&(PLACEMENT_W|PLACEMENT_H))) flags|=SWP_NOSIZE;
-  SetWindowPos((HWND)window,nullptr,x,y,w,h,flags);
+  SetWindowPos(hwnd,nullptr,x,y,w,h,flags);
   // The window class has no CS_HREDRAW|CS_VREDRAW: those styles also repaint every child of a
   // resized window, so only a window that really changed size is invalidated here
-  if((placement&(PLACEMENT_W|PLACEMENT_H)) && (w!=ow || h!=oh)) InvalidateRect((HWND)window,nullptr,FALSE);
+  if((placement&(PLACEMENT_W|PLACEMENT_H)) && (w!=ow || h!=oh)) InvalidateRect(hwnd,nullptr,FALSE);
+  // A window in a shared per-pixel alpha bitmap keeps its pixels at the old place:
+  // have the parent repaint the background left behind and the window draw again
+  if(alpha){
+    RECT newrect;
+    GetWindowRect(hwnd,&newrect);
+    if(!EqualRect(&oldrect,&newrect)){
+      HWND parent=GetParent(hwnd);
+      if(parent){
+        MapWindowPoints(HWND_DESKTOP,parent,(POINT*)&oldrect,2);
+        InvalidateRect(parent,&oldrect,FALSE);
+        }
+      InvalidateRect(hwnd,nullptr,FALSE);
+      }
+    }
   fxshadowSync(window);
   }
 
