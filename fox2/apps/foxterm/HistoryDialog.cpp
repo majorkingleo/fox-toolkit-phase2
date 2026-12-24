@@ -84,7 +84,7 @@ HistoryDialog::HistoryDialog(FXWindow* own,const FXTerminalLogOptions& opts,FXbo
   FXHorizontalFrame *split=new FXHorizontalFrame(body,LAYOUT_FILL_X|LAYOUT_FILL_Y|FRAME_NONE,0,0,0,0,0,0,0,0,4,4);
   table=new FXTable(split,this,ID_SESSION,FXuint(TABLE_READONLY)|FXuint(TABLE_COL_SIZABLE)|FXuint(TABLE_NO_COLSELECT)|FXuint(LAYOUT_FILL_Y),0,0,360,0,2,2,2,2);
   table->setVisibleRows(18);
-  table->setVisibleColumns(7);
+  table->setVisibleColumns(6);
   FXVerticalFrame *right=new FXVerticalFrame(split,FXuint(LAYOUT_FILL_X)|FXuint(LAYOUT_FILL_Y)|FXuint(FRAME_NONE),0,0,0,0,0,0,0,0,2,2);
   view=new HistoryView(right,FXuint(LAYOUT_FILL_X)|FXuint(LAYOUT_FILL_Y));
   view->setShowTimestamps(showtimestamps);
@@ -132,17 +132,19 @@ void HistoryDialog::refreshSessions(){
   FXString keep=currentid;
   FXFont *cellfont=table->getFont();
   FXint padding=table->getMarginLeft()+table->getMarginRight()+16;
-  FXint widths[7];
+  FXint widths[6];
+  FXint startedwidth=0;
   FXTerminalLogStore::list(options,infos,options.keepSessions>0 ? options.keepSessions : 20);
-  table->setTableSize((FXint)infos.size(),7);
-  table->setColumnText(0,"Started");
-  table->setColumnText(1,"Duration");
-  table->setColumnText(2,"Profile");
-  table->setColumnText(3,"Title");
-  table->setColumnText(4,"Rows");
-  table->setColumnText(5,"Size");
-  table->setColumnText(6,"State");
-  for(FXint i=0; i<7; i++) widths[i]=80;
+  table->setTableSize((FXint)infos.size(),6);
+  table->setColumnText(0,"Duration");
+  table->setColumnText(1,"Profile");
+  table->setColumnText(2,"Title");
+  table->setColumnText(3,"Rows");
+  table->setColumnText(4,"Size");
+  table->setColumnText(5,"State");
+  // The start time is the row header, so it stays put when the table scrolls
+  table->getCornerButton()->setText("Started");
+  for(FXint i=0; i<6; i++) widths[i]=80;
   for(size_t i=0; i<infos.size(); i++){
     const FXTerminalLogInfo& info=infos[i];
     FXString started=FXSystem::localTime(info.start,"%Y-%m-%d %H:%M:%S");
@@ -154,23 +156,26 @@ void HistoryDialog::refreshSessions(){
     FXString size;
     size.format("%.1f KiB",info.storedBytes/1024.0);
     FXString state=sessionState(info);
-    table->setItemText((FXint)i,0,started);
-    table->setItemText((FXint)i,1,duration);
-    table->setItemText((FXint)i,2,profile);
-    table->setItemText((FXint)i,3,sesstitle);
-    table->setItemText((FXint)i,4,rows);
-    table->setItemText((FXint)i,5,size);
-    table->setItemText((FXint)i,6,state);
-    FXString cols[7]={started,duration,profile,sesstitle,rows,size,state};
+    table->setRowText((FXint)i,started);
+    table->setItemText((FXint)i,0,duration);
+    table->setItemText((FXint)i,1,profile);
+    table->setItemText((FXint)i,2,sesstitle);
+    table->setItemText((FXint)i,3,rows);
+    table->setItemText((FXint)i,4,size);
+    table->setItemText((FXint)i,5,state);
+    FXString cols[6]={duration,profile,sesstitle,rows,size,state};
     if(cellfont){
-      for(FXint c=0; c<7; c++){
-        FXint w=cellfont->getTextWidth(cols[c])+padding;
+      FXint w=cellfont->getTextWidth(started)+padding;
+      if(w>startedwidth) startedwidth=w;
+      for(FXint c=0; c<6; c++){
+        w=cellfont->getTextWidth(cols[c])+padding;
         if(w>widths[c]) widths[c]=w;
         }
       }
     if(!keep.empty() && info.id==keep) currentrow=(FXint)i;
     }
-  for(FXint c=0; c<7; c++) table->setColumnWidth(c,widths[c]);
+  if(startedwidth>0) table->setRowHeaderWidth(startedwidth);
+  for(FXint c=0; c<6; c++) table->setColumnWidth(c,widths[c]);
   if(currentrow>=0 && currentrow<(FXint)infos.size()){
     table->setCurrentItem(currentrow,0,false);
     table->selectRow(currentrow,false);
