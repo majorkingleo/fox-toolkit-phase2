@@ -350,6 +350,11 @@ FXbool LcarsFrame::buttonBounds(FXint which,FXint& x,FXint& y,FXint& w,FXint& h)
     FXint gap=sc(3);
     FXint firstw=font ? FXMAX(lw,font->getTextWidth(railCaption(LCARS_RAIL_SLOTS))+corner+sc(16)) : FXMAX(lw,sc(140));
     FXint widths[LCARS_BOTTOM_SLOTS]={firstw,sc(90),sc(150),sc(140),0};
+    // Keep the date and time block wide enough for the current clock text
+    if(font && railEntries[LCARS_RAIL_SLOTS+1].type==LCARS_RAIL_CLOCK){
+      FXint clockw=font->getTextWidth(railCaption(LCARS_RAIL_SLOTS+1))+sc(20);
+      if(clockw>widths[1]) widths[1]=clockw;
+      }
     FXint left=0;
     for(FXint i=0; i<count; i++){
       FXint ww=(i==count-1) ? width-left : widths[i];
