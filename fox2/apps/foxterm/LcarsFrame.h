@@ -17,6 +17,25 @@
 
 namespace FX {
 
+/// What a left rail entry does
+enum {
+  LCARS_RAIL_LABEL=0,          /// Decorative text, no action
+  LCARS_RAIL_COMMAND=1,        /// Opens a new tab running a command
+  LCARS_RAIL_CLOCK=2,          /// Shows the current time, formatted with strftime
+  LCARS_RAIL_SLOTS=9           /// Number of entries on the left rail
+  };
+
+
+/// Configuration of one left rail entry
+struct LcarsRailEntry {
+  FXint    type;
+  FXString label;              // Caption of a label or command entry
+  FXString command;            // Command line of a command entry
+  FXString format;             // strftime format of a clock entry
+  LcarsRailEntry():type(LCARS_RAIL_LABEL){}
+  };
+
+
 /**
 * Outer frame of the foxterm LCARS skin.  In normal mode it is a transparent
 * full-window wrapper around the content.  In LCARS mode it paints the rounded
@@ -45,11 +64,17 @@ protected:
   FXWindow *railProfile;
   FXWindow *railMenu;
   FXComposite *railHome;
+  LcarsRailEntry railEntries[LCARS_RAIL_SLOTS];
+  FXString  railText[LCARS_RAIL_SLOTS];
+  FXObject *railTarget;
+  FXSelector railRunSel;
+  FXMenuPane *railPopup;
+  FXint     railMenuSlot;
   FXFont   *titleFont;
   FXFont   *labelFont;
   FXint     titleFontDpi;
 protected:
-  LcarsFrame():content(nullptr),tabCount(0),lcars(false),hoverButton(0),pressedButton(0),dragging(false),resizing(false),dragx(0),dragy(0),resizeEdge(0),resizeX(0),resizeY(0),resizeW(0),resizeH(0),railProfile(nullptr),railMenu(nullptr),railHome(nullptr),titleFont(nullptr),labelFont(nullptr),titleFontDpi(0){}
+  LcarsFrame():content(nullptr),tabCount(0),lcars(false),hoverButton(0),pressedButton(0),dragging(false),resizing(false),dragx(0),dragy(0),resizeEdge(0),resizeX(0),resizeY(0),resizeW(0),resizeH(0),railProfile(nullptr),railMenu(nullptr),railHome(nullptr),railTarget(nullptr),railRunSel(0),railPopup(nullptr),railMenuSlot(-1),titleFont(nullptr),labelFont(nullptr),titleFontDpi(0){}
   FXint sc(FXint value) const;
   FXint headerHeight() const;
   FXint footerHeight() const;
@@ -57,6 +82,10 @@ protected:
   FXint rightRailWidth() const;
   FXbool buttonBounds(FXint which,FXint& x,FXint& y,FXint& w,FXint& h) const;
   FXint buttonAt(FXint x,FXint y) const;
+  FXString railCaption(FXint slot) const;
+  FXbool updateClocks();
+  void startClock();
+  void stopClock();
   FXint edgeAt(FXint x,FXint y) const;
   void paintHeader(FXDCWindow& dc,FXint w);
   void paintRails(FXDCWindow& dc,FXint w,FXint h);
@@ -74,6 +103,7 @@ public:
     ID_MINIMIZE=FXComposite::ID_LAST,
     ID_MAXIMIZE,
     ID_CLOSE,
+    ID_TICK,
     ID_LAST
     };
 public:
@@ -91,6 +121,20 @@ public:
   /// Give the frame the profile and menu buttons that move into the right rail
   /// in LCARS mode; they return to the home composite in normal mode
   void setRailButtons(FXWindow* profilebutton,FXWindow* menubutton,FXComposite* home);
+
+  /// Default configuration of a left rail entry
+  static void defaultRailEntry(FXint slot,LcarsRailEntry& entry);
+
+  /// Get or replace the configuration of one left rail entry
+  const LcarsRailEntry& getRailEntry(FXint slot) const { return railEntries[FXCLAMP(0,slot,LCARS_RAIL_SLOTS-1)]; }
+  void setRailEntry(FXint slot,const LcarsRailEntry& entry);
+
+  /// Target and message of a command entry (the slot index is passed as the
+  /// pointer argument), and the popup shown by a right click on an entry
+  void setRailActions(FXObject* tgt,FXSelector runsel,FXMenuPane* popup);
+
+  /// Slot the popup was opened for
+  FXint getRailMenuSlot() const { return railMenuSlot; }
 
   /// Set the active profile name shown in the header
   void setProfileName(const FXString& name);
@@ -121,6 +165,12 @@ public:
 
   /// Clear hover and transient drag state
   long onLeave(FXObject*,FXSelector,void*);
+
+  /// Right click on a left rail entry opens the configuration popup
+  long onRightBtnPress(FXObject*,FXSelector,void*);
+
+  /// Clock tick
+  long onTick(FXObject*,FXSelector,void*);
 
   /// Double click on the header maximizes or restores the window
   long onDoubleClick(FXObject*,FXSelector,void*);

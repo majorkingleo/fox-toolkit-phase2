@@ -118,6 +118,16 @@ LCARS styled tab, profile, plus and menu pills. The terminal uses an LCARS
 palette: black background, pale amber text, tuned ANSI colours, orange cursor
 and blue selection.
 .PP
+The nine blocks of the left rail are configurable. A right click on a block
+opens a popup with \fBConfigure...\fR and \fBClear\fR. A block is a
+\fBLabel\fR (decoration only), a \fBCommand\fR (a click opens a new tab of the
+active profile that runs the command through the profile shell) or a
+\fBClock\fR (shows the current time, formatted with strftime codes such as
+\fB%H:%M\fR). The entries are shared by all windows and stored in
+\fB[LCARS_RAIL]\fR as \fBtype\fIN\fR, \fBlabel\fIN\fR, \fBcommand\fIN\fR and
+\fBformat\fIN\fR. The default rail has \fBSYS STAT\fR running \fBtop\fR on
+POSIX systems, a time clock and a date clock.
+.PP
 In LCARS mode on Wayland the top level window is borderless and asks the
 compositor for client-side decorations, so the desktop window manager draws no
 title bar. The LCARS header is the title bar: drag it to move the window,
