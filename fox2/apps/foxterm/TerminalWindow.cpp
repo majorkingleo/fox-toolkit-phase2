@@ -216,8 +216,8 @@ FXDEFMAP(TerminalWindow) TerminalWindowMap[]={
   FXMAPFUNC(SEL_COMMAND,TerminalWindow::ID_QUIT,TerminalWindow::onCmdQuit),
   FXMAPFUNC(SEL_SIGNAL,TerminalWindow::ID_QUIT,TerminalWindow::onSignalQuit),
   FXMAPFUNC(SEL_CONFIGURE,0,TerminalWindow::onConfigure),
-  FXMAPFUNC(SEL_CLOSE,0,TerminalWindow::onCmdQuit),
-  FXMAPFUNC(SEL_COMMAND,FXTopWindow::ID_CLOSE,TerminalWindow::onCmdQuit),
+  FXMAPFUNC(SEL_CLOSE,0,TerminalWindow::onCmdClose),
+  FXMAPFUNC(SEL_COMMAND,FXTopWindow::ID_CLOSE,TerminalWindow::onCmdClose),
   FXMAPFUNC(SEL_COMMAND,TerminalTabBar::ID_TAB,TerminalWindow::onCmdTab),
   FXMAPFUNC(SEL_COMMAND,TerminalTabBar::ID_CLOSE_TAB,TerminalWindow::onCmdCloseTab),
   };
@@ -1386,6 +1386,23 @@ long TerminalWindow::onPaintRule(FXObject*,FXSelector,void* ptr){
   }
 
 
+// Ask once for the running sessions of this window
+FXbool TerminalWindow::confirmCloseWindow(){
+  FXint running=0;
+  FXint asked=0;
+  for(FXint i=0; i<(FXint)tabs.size(); i++){
+    if(tabs[i].view && tabs[i].view->hasForegroundJob()){
+      running++;
+      if(tabProfile(i).confirmClose) asked++;
+      }
+    }
+  if(asked==0) return true;
+  FXString prompt;
+  prompt.format("%d session%s still running.\nClose this window anyway?",running,running==1 ? " is" : "s are");
+  return FXMessageBox::question(this,MBOX_OK_CANCEL,"Close Window","%s",prompt.text())==MBOX_CLICKED_OK;
+  }
+
+
 // Ask once for every running session of the process
 FXbool TerminalWindow::confirmQuit(){
   FXint running=0;
@@ -1415,6 +1432,14 @@ void TerminalWindow::terminateTabs(){
       }
     }
   for(FXint i=0; i<(FXint)tabs.size(); i++) stopTabLog(i,-1);
+  }
+
+
+// Close this window only; the application quits when its last tab is gone
+long TerminalWindow::onCmdClose(FXObject*,FXSelector,void*){
+  if(!confirmCloseWindow()) return 1;
+  while(!tabs.empty()) closeTab(0,true);
+  return 1;
   }
 
 
@@ -2209,6 +2234,7 @@ TerminalWindow::~TerminalWindow(){
   delete transparencymenu;
   delete bgopacitymenu;
   delete profilemenu;
+  delete railmenu;
   delete mainmenu;
   delete smallicon;
   delete bigicon;

@@ -171,6 +171,7 @@ protected:
   void updateFooter();
   const TerminalProfile& tabProfile(FXint index) const;
   FXbool confirmCloseTab(FXint index);
+  FXbool confirmCloseWindow();
   FXbool confirmQuit();
 public:
 
@@ -242,6 +243,9 @@ public:
 
   /// Paste into the active tab
   long onCmdPaste(FXObject*,FXSelector,void*);
+
+  /// Close this window only
+  long onCmdClose(FXObject*,FXSelector,void*);
 
   /// Save geometry and quit
   long onCmdQuit(FXObject*,FXSelector,void*);
