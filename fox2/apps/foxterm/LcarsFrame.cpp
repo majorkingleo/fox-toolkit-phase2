@@ -12,6 +12,7 @@
 ********************************************************************************/
 #include "fx.h"
 #include <time.h>
+#include <vector>
 #include "LcarsFrame.h"
 #include "LcarsPalette.h"
 #include "LcarsButton.h"
@@ -633,6 +634,55 @@ void LcarsFrame::paintButtons(FXDCWindow& dc,FXint){
   }
 
 
+// Break a rail caption into lines no wider than maxw, splitting on spaces and
+// falling back to character breaks for words longer than a whole line
+static void wrapRailCaption(FXFont *font,const FXString& text,FXint maxw,std::vector<FXString>& lines){
+  lines.clear();
+  if(text.empty()) return;
+  if(font->getTextWidth(text)<=maxw){
+    lines.push_back(text);
+    return;
+    }
+  FXint i=0;
+  FXint n=text.length();
+  FXString line;
+  while(i<n){
+    while(i<n && Ascii::isSpace(text[i])) i++;
+    if(i>=n) break;
+    FXint start=i;
+    while(i<n && !Ascii::isSpace(text[i])) i++;
+    FXString word=text.mid(start,i-start);
+    FXString candidate=line.empty() ? word : line+" "+word;
+    if(font->getTextWidth(candidate)<=maxw){
+      line=candidate;
+      continue;
+      }
+    if(!line.empty()){
+      lines.push_back(line);
+      line.clear();
+      }
+    if(font->getTextWidth(word)<=maxw){
+      line=word;
+      continue;
+      }
+    FXString chunk;
+    for(FXint k=0; k<word.length(); k++){
+      FXString next=chunk;
+      next.append(word[k]);
+      if(font->getTextWidth(next)>maxw && !chunk.empty()){
+        lines.push_back(chunk);
+        chunk=word.mid(k,1);
+        }
+      else{
+        chunk=next;
+        }
+      }
+    line=chunk;
+    }
+  if(!line.empty()) lines.push_back(line);
+  }
+
+
 // Left and right rails: contiguous LCARS blocks separated by thin gaps
 void LcarsFrame::paintRails(FXDCWindow& dc,FXint w,FXint h){
   FXint lw=leftRailWidth();
@@ -663,8 +713,15 @@ void LcarsFrame::paintRails(FXDCWindow& dc,FXint w,FXint h){
       dc.setClipRectangle(old*FXRectangle((FXshort)sx,(FXshort)sy,(FXshort)sw,(FXshort)sh));
       dc.setFont(font);
       dc.setForeground(ink);
-      FXint tw=font->getTextWidth(cap);
-      dc.drawText(FXMAX(sc(3),sw-tw-sc(8)),sy+sh-sc(5),cap);
+      FXint maxw=FXMAX(1,sw-sc(8)-sc(3));
+      std::vector<FXString> lines;
+      wrapRailCaption(font,cap,maxw,lines);
+      FXint lineh=font->getFontHeight();
+      FXint baseline=sy+sh-sc(5)-((FXint)lines.size()-1)*lineh;
+      for(size_t k=0; k<lines.size(); k++){
+        FXint tw=font->getTextWidth(lines[k]);
+        dc.drawText(FXMAX(sc(3),sw-tw-sc(8)),baseline+(FXint)k*lineh,lines[k]);
+        }
       dc.setClipRectangle(old);
       }
     }
