@@ -26,7 +26,6 @@ namespace FX {
 #define LCARS_RIGHT    40
 #define LCARS_CORNER   40
 #define LCARS_GAP      3
-#define LCARS_CONTROL_W 24
 
 FXDEFMAP(LcarsFrame) LcarsFrameMap[]={
   FXMAPFUNC(SEL_PAINT,0,LcarsFrame::onPaint),
@@ -187,18 +186,28 @@ FXint LcarsFrame::leftRailWidth() const { return sc(LCARS_LEFT); }
 FXint LcarsFrame::rightRailWidth() const { return sc(LCARS_RIGHT); }
 
 
-// The three title bar controls, from the right edge inwards
+// The three window controls are blocks at the bottom of the right rail:
+// minimize, maximize and close from top to bottom
 FXbool LcarsFrame::buttonBounds(FXint which,FXint& x,FXint& y,FXint& w,FXint& h) const {
-  if(!lcars || width<=0) return false;
-  w=sc(LCARS_CONTROL_W);
-  h=FXMAX(sc(16),headerHeight()-sc(10));
-  y=(headerHeight()-h)/2;
-  FXint right=width-rightRailWidth()-sc(8);
-  if(which==3) x=right-w;
-  else if(which==2) x=right-2*w-sc(4);
-  else if(which==1) x=right-3*w-2*sc(4);
-  else return false;
-  return x>=0;
+  if(!lcars || width<=0 || height<=0 || which<1 || which>3) return false;
+  FXint weights[3]={52,52,92};
+  FXint total=sc(weights[0])+sc(weights[1])+sc(weights[2]);
+  FXint span=height-headerHeight()-footerHeight();
+  FXint top=height-footerHeight();
+  FXint scale=FXMIN(100,FXMAX(40,span*100/FXMAX(1,total)));
+  FXint gap=sc(3);
+  for(FXint i=3; i>=which; i--){
+    FXint bh=sc(weights[i-1])*scale/100;
+    top-=bh;
+    if(i==which){
+      x=width-rightRailWidth();
+      w=rightRailWidth();
+      y=top;
+      h=bh-gap;
+      return true;
+      }
+    }
+  return false;
   }
 
 
@@ -364,9 +373,8 @@ void LcarsFrame::paintHeader(FXDCWindow& dc,FXint w){
   FXint rrw=rightRailWidth();
   FXint corner=sc(LCARS_CORNER);
   FXint gap=sc(3);
-  FXint controls=sc(LCARS_CONTROL_W)*3+sc(4)*2+sc(8);
   FXint tx=lw+sc(14);
-  FXint limit=w-rrw-controls-sc(8);
+  FXint limit=w-rrw-sc(12);
   dc.setForeground(Lcars::black());
   dc.fillRectangle(0,0,w,h);
 
@@ -421,33 +429,20 @@ void LcarsFrame::paintHeader(FXDCWindow& dc,FXint w){
       drawBlock(dc,barx,bary,barend-barx,barh,Lcars::gold(),0,0,0,0);
       }
     }
-  paintButtons(dc,w);
   }
 
-// Window controls in the header; drawn dark so they stay readable on amber
+// Window controls: right rail blocks with vertical labels
 void LcarsFrame::paintButtons(FXDCWindow& dc,FXint){
+  static const FXchar* names[3]={ "MIN","MAX","CLOSE" };
   FXint x,y,w,h;
   for(FXint which=1; which<=3; which++){
     if(!buttonBounds(which,x,y,w,h)) continue;
-    FXColor face=(which==3) ? Lcars::red() : Lcars::orange();
-    if(pressedButton==which && hoverButton==which) face=Lcars::ink();
-    else if(hoverButton==which) face=(which==3) ? FXRGB(236,130,112) : Lcars::peach();
-    drawPill(dc,x,y,w,h,h/2,face);
-    FXColor glyph=(pressedButton==which && hoverButton==which) ? Lcars::text() : Lcars::ink();
-    dc.setForeground(glyph);
-    FXint cx=x+w/2;
-    FXint cy=y+h/2;
-    FXint a=FXMAX(3,FXMIN(w,h)/5);
-    if(which==1){
-      dc.fillRectangle(cx-a,cy,w-2*a+1,FXMAX(1,h/12));
-      }
-    else if(which==2){
-      dc.drawRectangle(cx-a,cy-a,2*a,2*a);
-      }
-    else{
-      dc.drawLine(cx-a,cy-a,cx+a,cy+a);
-      dc.drawLine(cx-a,cy+a,cx+a,cy-a);
-      }
+    FXColor face=(which==1) ? Lcars::blue() : (which==2) ? Lcars::purple() : Lcars::red();
+    FXbool down=(pressedButton==which && hoverButton==which);
+    if(down) face=Lcars::ink();
+    else if(hoverButton==which) face=(which==3) ? FXRGB(236,130,112) : Lcars::paleYellow();
+    drawBlock(dc,x,y,w,h,face,0,0,0,0);
+    drawVerticalText(dc,x,y+sc(2),h-sc(4),names[which-1],down ? Lcars::text() : Lcars::ink());
     }
   }
 
@@ -492,22 +487,25 @@ void LcarsFrame::paintRails(FXDCWindow& dc,FXint w,FXint h){
     if(y>=h-bottom) break;
     }
 
-  // Right rail: stacked colored blocks and vertical labels
-  static const FXchar* rlabels[]={ "SECTOR","SUBSYSTEM","ACCESS 04","47" };
-  FXColor rcolors[]={ Lcars::peach(),Lcars::orange(),Lcars::purple(),Lcars::gold() };
-  FXint rcount=ARRAYNUMBER(rlabels);
-  FXint rweights[]={12,18,16,8};
-  FXint rtotal=0;
-  for(FXint i=0; i<rcount; i++) rtotal+=rweights[i];
-  FXint ry=top;
-  for(FXint i=0; i<rcount; i++){
-    FXint seg=FXMAX(sc(14),span*rweights[i]/FXMAX(1,rtotal));
-    if(i==rcount-1) seg=FXMAX(sc(14),h-bottom-ry);
-    drawBlock(dc,w-rw,ry,rw,seg-gap,rcolors[i],0,0,0,0);
-    drawVerticalText(dc,w-rw,ry+sc(2),seg-gap-sc(4),rlabels[i],Lcars::ink());
-    ry+=seg;
-    if(ry>=h-bottom) break;
+  // Right rail: decorative blocks above the window controls
+  FXint bx,by,bw,bh;
+  FXint decoEnd=h-bottom;
+  if(buttonBounds(1,bx,by,bw,bh)) decoEnd=by-gap;
+  FXint decoSpan=decoEnd+gap-top;
+  if(decoSpan>=sc(20)){
+    static const FXchar* rlabels[]={ "SECTOR","SUBSYSTEM" };
+    FXColor rcolors[]={ Lcars::peach(),Lcars::orange() };
+    FXint rcount=(decoSpan>=sc(110)) ? 2 : 1;
+    FXint firstseg=(rcount==2) ? decoSpan*2/5 : decoSpan;
+    FXint ry=top;
+    for(FXint i=0; i<rcount; i++){
+      FXint seg=(i==0) ? firstseg : decoEnd+gap-ry;
+      drawBlock(dc,w-rw,ry,rw,seg-gap,rcolors[i],0,0,0,0);
+      drawVerticalText(dc,w-rw,ry+sc(2),seg-gap-sc(4),rlabels[i],Lcars::ink());
+      ry+=seg;
+      }
     }
+  paintButtons(dc,w);
   }
 
 
