@@ -22,17 +22,27 @@
 #include "fxver.h"
 #include "fxdefs.h"
 #include "fxmath.h"
+#include "FXMutex.h"
 #include "FXElement.h"
+#include "FXArray.h"
 #include "FXSize.h"
 #include "FXPoint.h"
 #include "FXRectangle.h"
+#include "FXMetaClass.h"
+#include "FXHash.h"
+#include "FXStream.h"
 #include "FXString.h"
+#include "FXStringDictionary.h"
+#include "FXSettings.h"
+#include "FXRegistry.h"
+#include "FXEvent.h"
+#include "FXWindow.h"
+#include "FXApp.h"
+#include "FXPopup.h"
 #include "fxplatformwindow.h"
 #include "fxwinmap.h"
 #include "fxwaylandpriv.h"
 #include "fxglwayland.h"
-#include "FXMetaClass.h"
-#include "FXWindow.h"
 
 #if defined(FOX_WAYLAND)
 
@@ -199,9 +209,19 @@ void fxplatformShowWindow(void* display,FXID window,FXint w,FXint h,FXbool shown
       // tool tip, which FOX creates without an owner; taking the pointer for
       // every popup posts a menu from another window (or from the keyboard)
       // under whatever surface the pointer happens to be over
-      owner=app->childmap.getParent(window);
+      // A submenu hangs off the popup that posted it, not off the shell that
+      // owns both menus: its coordinates are relative to the parent menu
+      owner=0;
+      {
+        FXApp *foxapp=(FXApp*)app->foxapp;
+        FXPopup *active=foxapp ? foxapp->getPopupWindow() : nullptr;
+        if(active && active->shown() && (FXID)active->id()!=(FXID)window) owner=(FXID)active->id();
+      }
       if(!owner || !fxwaylandShellSurface(app,owner)){
-        owner=app->childmap.getOwner(window);
+        owner=app->childmap.getParent(window);
+        if(!owner || !fxwaylandShellSurface(app,owner)){
+          owner=app->childmap.getOwner(window);
+          }
         }
       if(!owner && app->pointersurface){
         owner=app->pointersurface->window;

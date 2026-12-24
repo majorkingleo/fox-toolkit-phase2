@@ -65,19 +65,13 @@ namespace FX {
 
 // Popup the menu at some location
 void FXPopup::popup(FXWindow* grabto,FXint x,FXint y,FXint w,FXint h){
-  FXint rx,ry,rw,rh;
-  rx=getRoot()->getX();
-  ry=getRoot()->getY();
-  rw=getRoot()->getWidth();
-  rh=getRoot()->getHeight();
   FXTRACE(TOPIC_DETAIL,"%s::popup %p\n",getClassName(),this);
   grabowner=grabto;
   if((options&POPUP_SHRINKWRAP) || w<=1) w=getDefaultWidth();
   if((options&POPUP_SHRINKWRAP) || h<=1) h=getDefaultHeight();
-  if(x+w>rx+rw) x=rx+rw-w;
-  if(y+h>ry+rh) y=ry+rh-h;
-  if(x<rx) x=rx;
-  if(y<ry) y=ry;
+  // The xdg positioner constrains the popup against the real output; the
+  // core root window has no reliable toplevel position on Wayland, so clamping
+  // to it here would shift a menu by the stale window origin
   position(x,y,w,h);
   show();
   raise();
