@@ -1882,7 +1882,15 @@ long TerminalWindow::onCmdRailRun(FXObject*,FXSelector,void* ptr){
   if(l.shell.empty()) l.shell="/bin/sh";
   l.arguments=FXString("-c ")+quoted;
 #endif
-  addTab(l,activeprofile);
+  if(addTab(l,activeprofile)){
+    // Name the new tab after the rail button that opened it
+    FXString tabname=e.label.empty() ? e.command : e.label;
+    if(!tabname.empty()){
+      FXint tabindex=(FXint)tabs.size()-1;
+      tabs[tabindex].title=tabname;
+      updateTabTitle(tabindex);
+      }
+    }
   return 1;
   }
 
