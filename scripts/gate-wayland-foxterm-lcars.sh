@@ -251,10 +251,16 @@ else
   fi
 grim "$RUN/lcars.png" 2>>"$RUN/grim.log" || note "grim could not capture LCARS"
 read -r r g b <<<"$(pixel "$RUN/lcars.png" "$((wx+300)),$((wy+5))" 2>/dev/null)"
-if [ "$r" = 255 ] && [ "$g" = 156 ] && [ "$b" = 42 ]; then
-  echo "    the LCARS header is amber"
+if [ "$r" = 0 ] && [ "$g" = 0 ] && [ "$b" = 0 ]; then
+  echo "    the LCARS header text field is black"
 else
-  note "the LCARS header is not amber ($r $g $b)"
+  note "the LCARS header text field is not black ($r $g $b)"
+  fi
+read -r r g b <<<"$(pixel "$RUN/lcars.png" "$((wx+15)),$((wy+10))" 2>/dev/null)"
+if [ "$r" = 255 ] && [ "$g" = 214 ] && [ "$b" = 112 ]; then
+  echo "    the LCARS header cap is gold"
+else
+  note "the LCARS header cap is not gold ($r $g $b)"
   fi
 read -r r g b <<<"$(pixel "$RUN/lcars.png" "$((wx+300)),$((wy+200))" 2>/dev/null)"
 if [ "$r" = 0 ] && [ "$g" = 0 ] && [ "$b" = 0 ]; then
@@ -308,7 +314,7 @@ else
 sleep 0.5
 grim "$RUN/restart.png" 2>>"$RUN/grim.log" || note "grim could not capture the restart"
 read -r r g b <<<"$(pixel "$RUN/restart.png" "$((wx+300)),$((wy+5))" 2>/dev/null)"
-if [ "$r" = 255 ] && [ "$g" = 156 ] && [ "$b" = 42 ]; then
+if [ "$r" = 0 ] && [ "$g" = 0 ] && [ "$b" = 0 ]; then
   echo "    the restart paints the LCARS header"
 else
   note "the restart did not paint the LCARS header ($r $g $b)"

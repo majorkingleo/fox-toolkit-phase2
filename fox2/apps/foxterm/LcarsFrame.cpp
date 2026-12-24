@@ -206,55 +206,68 @@ void LcarsFrame::drawVerticalText(FXDCWindow& dc,FXint x,FXint y,FXint h,const F
   }
 
 
-// Header band, title, profile marker and window controls
+// Header band: dark text field with LCARS bars, the profile cap and the
+// window controls.  The text sits on black rather than on the amber band.
 void LcarsFrame::paintHeader(FXDCWindow& dc,FXint w){
   FXFont *font=getApp()->getRoleFont(FONT_UI,getWindowDPI());
   FXint h=headerHeight();
   FXint lw=leftRailWidth();
-  FXColor base=Lcars::amber();
   FXint controls=sc(LCARS_CONTROL_W)*3+sc(4)*2+sc(6);
-  dc.setForeground(base);
-  dc.fillRectangle(0,0,w,h);
-
-  // Title text in dark ink, clipped left of the controls
   FXint tx=lw+sc(12);
   FXint limit=w-controls-sc(8);
-  if(font && limit>tx){
-    FXString title="LCARS FOXTERM // TERMINAL // SUB-SYSTEM 47";
-    FXRectangle old=dc.getClipRectangle();
-    dc.setClipRectangle(tx,0,FXMAX(1,limit-tx),h);
-    dc.setFont(font);
-    dc.setForeground(Lcars::ink());
-    dc.drawText(tx,(h+font->getFontAscent()-font->getFontDescent())/2,title);
-    dc.setClipRectangle(old);
-    }
+  FXint ty=font ? (h+font->getFontAscent()-font->getFontDescent())/2 : h/2;
+  dc.setForeground(Lcars::black());
+  dc.fillRectangle(0,0,w,h);
 
-  // Right cap text before the controls
-  if(font && w>sc(620)){
-    FXString cap="LCARS-FOXTERM";
-    FXint cw=font->getTextWidth(cap);
-    FXint cx=w-controls-cw-sc(12);
-    if(cx>tx+font->getTextWidth("LCARS FOXTERM //")+sc(8)){
-      dc.setFont(font);
-      dc.setForeground(Lcars::ink());
-      dc.drawText(cx,(h+font->getFontAscent()-font->getFontDescent())/2,cap);
-      }
-    }
-
-  // Left cap block
-  drawPill(dc,0,0,lw-h/4,h,sc(8),Lcars::gold());
-  dc.setForeground(Lcars::ink());
+  // Left cap block with the active profile name
+  drawPill(dc,0,0,lw-h/4+sc(2),h,sc(8),Lcars::gold());
   if(font){
     FXString cap=profile.empty() ? FXString("SYS 742") : profile.upper();
     FXRectangle old=dc.getClipRectangle();
     dc.setClipRectangle(0,0,lw,h);
+    dc.setFont(font);
+    dc.setForeground(Lcars::ink());
     FXint cw=font->getTextWidth(cap);
-    dc.drawText(FXMAX(sc(4),(lw-cw)/2),(h+font->getFontAscent()-font->getFontDescent())/2,cap);
+    dc.drawText(FXMAX(sc(4),(lw-cw)/2),ty,cap);
     dc.setClipRectangle(old);
+    }
+
+  // Right cap text, when the window has room for it
+  FXint capx=limit;
+  if(font && w>sc(620)){
+    FXString cap="LCARS-FOXTERM";
+    FXint cw=font->getTextWidth(cap);
+    capx=w-controls-cw-sc(12);
+    if(capx>tx+sc(90)){
+      dc.setFont(font);
+      dc.setForeground(Lcars::gold());
+      dc.drawText(capx,ty,cap);
+      }
+    else{
+      capx=limit;
+      }
+    }
+
+  // Title on the black field; a long LCARS bar fills the space to its right
+  if(font && limit>tx){
+    FXString title="LCARS FOXTERM // TERMINAL // SUB-SYSTEM 47";
+    FXint tw=font->getTextWidth(title);
+    FXRectangle old=dc.getClipRectangle();
+    dc.setClipRectangle(tx,0,FXMAX(1,limit-tx),h);
+    dc.setFont(font);
+    dc.setForeground(Lcars::gold());
+    dc.drawText(tx,ty,title);
+    dc.setClipRectangle(old);
+    FXint barx=tx+tw+sc(12);
+    FXint barend=capx-sc(12);
+    if(barx+sc(16)<barend){
+      FXint barh=sc(10);
+      FXint bary=(h-barh)/2;
+      getApp()->getStyle()->drawRoundedRectangle(dc,barx,bary,barend-barx,barh,barh/2,Lcars::gold(),Lcars::gold(),0);
+      }
     }
   paintButtons(dc,w);
   }
-
 
 // Window controls in the header; drawn dark so they stay readable on amber
 void LcarsFrame::paintButtons(FXDCWindow& dc,FXint){
@@ -398,12 +411,10 @@ long LcarsFrame::onPaint(FXObject*,FXSelector,void* ptr){
   dc.setForeground(Lcars::black());
   dc.fillRectangle(event->rect.x,event->rect.y,event->rect.w,event->rect.h);
 
-  // Outer base
-  dc.setForeground(Lcars::amber());
+  // Black base; rails, header, footer and the central cutout paint their own
+  // LCARS bars and pills over it.
+  dc.setForeground(Lcars::black());
   dc.fillRectangle(0,0,w,h);
-  dc.setForeground(Lcars::orange());
-  dc.fillRectangle(0,h-footerHeight(),w,footerHeight());
-  dc.fillRectangle(w-rightRailWidth(),headerHeight(),rightRailWidth(),h-headerHeight()-footerHeight());
 
   // Central dark cutout; content sits inside it, with a margin that absorbs
   // the square corners of the child widgets

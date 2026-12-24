@@ -2310,8 +2310,9 @@ verified/refined later:
   checked. Detached windows read the same setting and construct the same skin.
 - Header/footer live data currently includes active profile, tab count and the
   LCARS palette; the rail labels and subsystem codes are decorative as decided
-  above. The frame/rails stay opaque and are independent of the transparency
-  setting.
+  above. The title text sits on a black header field with gold LCARS bars and
+  caps, matching the reference concept. The frame/rails stay opaque and are
+  independent of the transparency setting.
 
 Wayland gate and screenshots:
 
