@@ -165,8 +165,9 @@ void* FXFont::match(const FXString& wantfamily,const FXString& wantforge,FXuint 
   // Clip precision
   lf.lfClipPrecision=CLIP_DEFAULT_PRECIS;
 
-  // Quality
-  lf.lfQuality=DEFAULT_QUALITY;
+  // Quality; subsampled smooth edges cannot be rotated, so a font with an
+  // escapement uses grayscale antialiasing instead of colour fringes
+  lf.lfQuality=(lf.lfEscapement!=0) ? ANTIALIASED_QUALITY : DEFAULT_QUALITY;
 
   // Pitch and Family
   lf.lfPitchAndFamily=0;
