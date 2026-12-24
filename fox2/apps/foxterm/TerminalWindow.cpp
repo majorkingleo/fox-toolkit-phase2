@@ -1149,6 +1149,36 @@ void TerminalWindow::restoreTabHistory(FXint index,const FXString& history){
   }
 
 
+// Cygwin and MSYS shells put their cwd in the window title as /cygdrive/e/progs
+// or /e/progs; translate it to a Windows path for the header
+static FXString shellTitleDirectory(const FXString& title){
+  FXString rest;
+  if(title.left(10)=="/cygdrive/"){
+    rest=title.mid(10,title.length()-10);
+    }
+  else if(title.length()>=2 && title[0]=='/' &&
+          ((title[1]>='a' && title[1]<='z') || (title[1]>='A' && title[1]<='Z')) &&
+          (title.length()==2 || title[2]=='/')){
+    rest=title.mid(1,title.length()-1);
+    }
+  else{
+    return FXString::null;
+    }
+  if(rest.empty()) return FXString::null;
+  FXchar drive=rest[0];
+  if(drive>='a' && drive<='z') drive-=('a'-'A');
+  if(drive<'A' || drive>'Z') return FXString::null;
+  if(rest.length()>1 && rest[1]!='/') return FXString::null;
+  FXString result;
+  result+=drive;
+  result+=':';
+  for(FXint i=1; i<rest.length(); i++){
+    result+=(rest[i]=='/') ? '\\' : rest[i];
+    }
+  return result;
+  }
+
+
 // Refresh the LCARS header title from the active tab's working directory
 void TerminalWindow::updateLcarsTitle(){
   FXString dir;
@@ -1156,7 +1186,9 @@ void TerminalWindow::updateLcarsTitle(){
   if(0<=current && current<(FXint)tabs.size()){
     TerminalTab& tab=tabs[current];
     if(tab.view){
-      if(tab.view->isRunning()) dir=tab.view->getProcessWorkingDirectory();
+      FXString shellpath=shellTitleDirectory(tab.view->getTitle());
+      if(!shellpath.empty() && FXStat::isDirectory(shellpath)) dir=shellpath;
+      if(dir.empty() && tab.view->isRunning()) dir=tab.view->getProcessWorkingDirectory();
       if(dir.empty() || !FXStat::isDirectory(dir)) dir=tab.view->getWorkingDirectory();
       if(dir.empty() || !FXStat::isDirectory(dir)) dir=tab.directory;
       }
