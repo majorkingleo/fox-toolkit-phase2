@@ -44,7 +44,7 @@ static FXbool isRowKind(FXint kind){
   }
 
 
-HistoryView::HistoryView(FXComposite* p,FXuint opts,FXint x,FXint y,FXint w,FXint h):FXScrollArea(p,opts|HSCROLLER_ALWAYS|VSCROLLER_ALWAYS,x,y,w,h),reader(nullptr),showtimestamps(true),font(nullptr),rowheight(16),fontascent(12),charwidth(8),contentwidth(800),contentheight(0),maxwidth(0),selstart(-1),selend(-1){
+HistoryView::HistoryView(FXComposite* p,FXuint opts,FXint x,FXint y,FXint w,FXint h):FXScrollArea(p,opts|HSCROLLER_ALWAYS|VSCROLLER_ALWAYS,x,y,w,h),reader(nullptr),showtimestamps(true),font(nullptr),rowheight(16),fontascent(12),charwidth(8),gutterwidth(96),contentwidth(800),contentheight(0),maxwidth(0),selstart(-1),selend(-1){
   font=getApp()->getRoleFont(FONT_MONO);
   recomputeMetrics();
   }
@@ -60,6 +60,7 @@ void HistoryView::recomputeMetrics(){
     rowheight=FXMAX(8,font->getFontHeight()+2);
     fontascent=font->getFontAscent()+1;
     charwidth=FXMAX(1,font->getTextWidth("M"));
+    gutterwidth=FXMAX(80,font->getTextWidth("0000-00-00")+16);
     }
   }
 
@@ -85,7 +86,7 @@ void HistoryView::setShowTimestamps(FXbool on){
 void HistoryView::recalcLayout(){
   recomputeMetrics();
   contentheight=reader ? (FXint)FXMIN((FXlong)0x3FFFFFFF,(FXlong)reader->getRowCount()*rowheight) : 0;
-  contentwidth=FXMAX(800,maxwidth);
+  contentwidth=FXMAX(800,gutterwidth+maxwidth+8);
   recalc();
   layout();
   update();
@@ -189,13 +190,13 @@ HistoryView::CacheBlock* HistoryView::ensureBlock(FXint block){
     for(size_t i=0; i<entry.lines.size(); i++){
       const FXTerminalLogLine& line=entry.lines[i];
       if(isRowKind(line.kind)) entry.rowline.push_back((FXint)i);
-      FXString text=formatLogLine(line,showtimestamps);
+      FXString text=formatLogLine(line,false);
       FXint textwidth=font ? font->getTextWidth(text) : (FXint)text.length()*charwidth;
       if(textwidth>entry.maxwidth) entry.maxwidth=textwidth;
       }
     if(entry.maxwidth>maxwidth){
       maxwidth=entry.maxwidth;
-      contentwidth=FXMAX(800,maxwidth+8);
+      contentwidth=FXMAX(800,gutterwidth+maxwidth+8);
       }
     if(cache.size()>=8) cache.erase(cache.begin());
     cache.push_back(entry);
@@ -284,6 +285,7 @@ long HistoryView::onPaint(FXObject*,FXSelector,void* ptr){
   FXDCWindow dc(this,event);
   FXColor textcolor=getApp()->getTheme()->color(ROLE_TEXT);
   FXColor bgcolor=getApp()->getTheme()->color(ROLE_SURFACE);
+  FXColor border=getApp()->getTheme()->color(ROLE_BORDER);
   FXColor selbg=getApp()->getTheme()->color(ROLE_SELECTION_BG);
   FXColor seltext=getApp()->getTheme()->color(ROLE_SELECTION_TEXT);
   FXlong total=reader ? reader->getRowCount() : 0;
@@ -305,23 +307,78 @@ long HistoryView::onPaint(FXObject*,FXSelector,void* ptr){
   rowLast=(event->rect.y+event->rect.h-pos_y+rowheight-1)/FXMAX(1,rowheight);
   if(rowFirst<0) rowFirst=0;
   if(rowLast>total) rowLast=total;
-  for(FXlong row=rowFirst; row<rowLast; row++){
-    FXint y=(FXint)(row*rowheight+pos_y);
-    FXString text=rowText(row,showtimestamps);
-    FXbool selected=(lowrow>=0 && highrow>=0 && row>=lowrow && row<=highrow);
-    if(selected){
-      dc.setForeground(selbg);
-      dc.fillRectangle(0,y,getVisibleWidth(),rowheight);
-      dc.setForeground(seltext);
+
+  // Row text, horizontally scrolled but clipped to the right of the gutter
+  if(getVisibleWidth()>gutterwidth){
+    FXRectangle old=dc.getClipRectangle();
+    dc.setClipRectangle(old*FXRectangle((FXshort)gutterwidth,0,(FXshort)(getVisibleWidth()-gutterwidth),(FXshort)getVisibleHeight()));
+    for(FXlong row=rowFirst; row<rowLast; row++){
+      FXint y=(FXint)(row*rowheight+pos_y);
+      const FXTerminalLogLine *line=getRowLine(row);
+      FXString text=line ? formatLogLine(*line,false) : FXString::null;
+      FXbool selected=(lowrow>=0 && highrow>=0 && row>=lowrow && row<=highrow);
+      if(selected){
+        dc.setForeground(selbg);
+        dc.fillRectangle(gutterwidth,y,getVisibleWidth()-gutterwidth,rowheight);
+        dc.setForeground(seltext);
+        }
+      else{
+        dc.setForeground(textcolor);
+        }
+      if(!text.empty()) dc.drawText(gutterwidth+pos_x+4,y+fontascent,text);
       }
-    else{
-      dc.setForeground(textcolor);
+    dc.setClipRectangle(old);
+    }
+
+  // Left time ruler: date at day changes, hour at hour changes, and
+  // HH:MM:SS on every row while timestamps are enabled
+  {
+    FXRectangle old=dc.getClipRectangle();
+    dc.setClipRectangle(old*FXRectangle(0,0,(FXshort)gutterwidth,(FXshort)getVisibleHeight()));
+    dc.setForeground(border);
+    dc.drawLine(gutterwidth-1,0,gutterwidth-1,getVisibleHeight()-1);
+    for(FXlong row=rowFirst; row<rowLast; row++){
+      FXint y=(FXint)(row*rowheight+pos_y);
+      const FXTerminalLogLine *line=getRowLine(row);
+      FXString label;
+      FXbool mark=false;
+      if(line){
+        FXString day=FXSystem::localTime(line->time,"%Y-%m-%d");
+        FXString hour=FXSystem::localTime(line->time,"%H:00");
+        FXString prevday,prevhour;
+        if(row>0){
+          const FXTerminalLogLine *prevline=getRowLine(row-1);
+          if(prevline){
+            prevday=FXSystem::localTime(prevline->time,"%Y-%m-%d");
+            prevhour=FXSystem::localTime(prevline->time,"%H:00");
+            }
+          }
+        if(row==0 || day!=prevday){
+          label=day;
+          mark=true;
+          }
+        else if(hour!=prevhour){
+          label=hour;
+          mark=true;
+          }
+        else if(showtimestamps){
+          label=FXSystem::localTime(line->time,"%H:%M:%S");
+          }
+        if(mark){
+          dc.setForeground(border);
+          dc.drawLine(0,y,gutterwidth-2,y);
+          dc.setForeground(textcolor);
+          }
+        else{
+          dc.setForeground(textcolor);
+          }
+        if(!label.empty()) dc.drawText(4,y+fontascent,label);
+        }
       }
-    if(!text.empty()) dc.drawText(pos_x+4,y+fontascent,text);
+    dc.setClipRectangle(old);
     }
   return 1;
   }
-
 
 long HistoryView::onLeftBtnPress(FXObject*,FXSelector,void* ptr){
   FXEvent* event=(FXEvent*)ptr;

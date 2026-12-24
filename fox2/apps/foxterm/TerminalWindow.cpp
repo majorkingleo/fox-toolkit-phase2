@@ -993,6 +993,11 @@ long TerminalWindow::onUpdLogSession(FXObject* sender,FXSelector,void*){
 // Open the session history window
 long TerminalWindow::onCmdHistory(FXObject*,FXSelector,void*){
   FXString initial;
+  // The writer flushes in blocks; make the current output visible in the
+  // viewer immediately, including the restored tab of a new start
+  for(size_t i=0; i<tabs.size(); i++){
+    if(tabs[i].view) tabs[i].view->flushSessionLog();
+    }
   if(0<=current && current<(FXint)tabs.size() && tabs[current].log) initial=tabs[current].log->getId();
   if(!historydialog) historydialog=new HistoryDialog(this,logoptions,showTimestamps,idleGapSeconds,initial);
   else{

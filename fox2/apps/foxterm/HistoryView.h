@@ -43,6 +43,7 @@ protected:
   FXint rowheight;
   FXint fontascent;
   FXint charwidth;
+  FXint gutterwidth;
   FXint contentwidth;
   FXint contentheight;
   FXint maxwidth;

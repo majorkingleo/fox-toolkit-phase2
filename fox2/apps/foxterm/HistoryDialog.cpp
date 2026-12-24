@@ -124,6 +124,7 @@ void HistoryDialog::showHistory(){
   if(shown()) raise();
   else show(PLACEMENT_OWNER);
   refreshSessions();
+  if(!currentid.empty()) loadSession(currentid);
   }
 
 
