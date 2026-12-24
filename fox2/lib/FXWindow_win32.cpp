@@ -199,12 +199,30 @@ void fxplatformReleaseKeyboardGrab(void*,FXTime){
   }
 
 
+// Offset of the client area inside the window; shapes are given in client
+// coordinates while SetWindowRgn uses window coordinates, which also include
+// the non-client frame of a decorated window
+static void fxclientOffset(HWND window,FXint& dx,FXint& dy){
+  POINT origin;
+  RECT winrect;
+  origin.x=0;
+  origin.y=0;
+  ClientToScreen(window,&origin);
+  GetWindowRect(window,&winrect);
+  dx=origin.x-winrect.left;
+  dy=origin.y-winrect.top;
+  }
+
+
 // Set window shape by means of region
 void FXWindow::setShape(const FXRegion& region){
   if(xid){
+    FXint dx,dy;
     // Make a copy so as to leave original region intact
     HRGN rgn=CreateRectRgn(0,0,0,0);
     CombineRgn(rgn,(HRGN)region.region,rgn,RGN_COPY);
+    fxclientOffset((HWND)xid,dx,dy);
+    OffsetRgn(rgn,dx,dy);
     SetWindowRgn((HWND)xid,rgn,false);
     }
   }
@@ -284,8 +302,10 @@ void FXWindow::setCornerRadius(FXint radius,FXint x,FXint y,FXint w,FXint h){
       fxshadowDestroy(xid);
       return;
       }
+    FXint dx,dy;
+    fxclientOffset((HWND)xid,dx,dy);
     // SetWindowRgn takes ownership of the region
-    SetWindowRgn((HWND)xid,CreateRoundRectRgn(x,y,x+w+1,y+h+1,r<<1,r<<1),false);
+    SetWindowRgn((HWND)xid,CreateRoundRectRgn(dx+x,dy+y,dx+x+w+1,dy+y+h+1,r<<1,r<<1),false);
     // Only a shell carries a drop shadow, and it goes outside the window; an
     // inner rounded viewport would paint one inside its parent
     FXint margin=isShell()?getApp()->getTheme()->metric(METRIC_SHADOW_SIZE,getDisplayScale()):0;
