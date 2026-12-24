@@ -1649,14 +1649,47 @@ void FXTerminal::clearScrollback(){
 
 
 // Append plain text lines to the scrollback
-void FXTerminal::appendHistoryText(const FXString& text){
+void FXTerminal::appendHistoryText(const FXString& text,FXTime stamp){
   FXTerminalPrivate *p=priv;
   if(!p || text.empty()) return;
-  p->screen.appendHistoryText(text);
+  p->screen.appendHistoryText(text,stamp);
   updateContentSize();
   recalc();
   layout();
   update();
+  }
+
+
+// Append restored history lines with their original timestamps
+void FXTerminal::appendHistoryLines(const FXString* lines,FXint count,const FXTime* stamps){
+  FXTerminalPrivate *p=priv;
+  if(!p || !lines || count<=0) return;
+  for(FXint i=0; i<count; i++){
+    p->screen.appendHistoryText(lines[i],stamps ? stamps[i] : 0);
+    }
+  updateContentSize();
+  recalc();
+  layout();
+  update();
+  }
+
+
+// Return the timestamp of the first visible history row
+FXTime FXTerminal::getVisibleHistoryTime() const {
+  FXTerminalPrivate *p=priv;
+  FXint firstrow;
+  FXint total;
+  FXint visible;
+  if(!p) return 0;
+  firstrow=(-getContentY())/FXMAX(1,p->cellh);
+  if(firstrow<0) firstrow=0;
+  total=totalRows(p);
+  visible=FXMAX(1,(getVisibleHeight()-p->margintop-p->marginbottom+p->cellh-1)/FXMAX(1,p->cellh));
+  for(FXint row=firstrow; row<total && row<firstrow+visible; row++){
+    const FXTerminalRow& r=rowAt(p,row);
+    if(r.stamp>0) return r.stamp;
+    }
+  return 0;
   }
 
 

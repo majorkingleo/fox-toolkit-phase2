@@ -1040,7 +1040,8 @@ long TerminalWindow::onCmdHistory(FXObject*,FXSelector,void*){
 void TerminalWindow::restoreTabHistory(FXint index,const FXString& history){
   FXTerminalLogReader reader;
   std::vector<FXTerminalLogLine> lines;
-  FXString all;
+  std::vector<FXString> texts;
+  std::vector<FXTime> times;
   FXint capacity;
   FXint start=0;
   if(history.empty() || index<0 || index>=(FXint)tabs.size() || !tabs[index].view) return;
@@ -1062,15 +1063,15 @@ void TerminalWindow::restoreTabHistory(FXint index,const FXString& history){
         for(size_t n=0; n<lines.size(); n++){
           const FXTerminalLogLine& line=lines[n];
           if(line.kind!=FXLOG_LINE && line.kind!=FXLOG_CONTINUED) continue;
-          if(!all.empty()) all+='\n';
-          all+=line.text;
+          texts.push_back(line.text);
+          times.push_back(line.time);
           }
         }
       reader.close();
       }
     }
-  if(!all.empty()){
-    tabs[index].view->appendHistoryText(all);
+  if(!texts.empty()){
+    tabs[index].view->appendHistoryLines(texts.data(),(FXint)texts.size(),times.data());
     tabs[index].view->scrollToEnd();
     }
   }
@@ -1091,6 +1092,13 @@ void TerminalWindow::updateLcarsTitle(){
     }
   if(dir.empty() || !FXStat::isDirectory(dir)) dir=FXSystem::getHomeDirectory();
   frame->setDirectory(dir);
+  {
+    FXTime history=0;
+    if(0<=current && current<(FXint)tabs.size() && tabs[current].view){
+      if(!tabs[current].view->isFollowOutput()) history=tabs[current].view->getVisibleHistoryTime();
+      }
+    frame->setHistoryTime(history);
+    }
   }
 
 
@@ -1780,13 +1788,21 @@ void TerminalWindow::loadRail(){
     FXString key;
     LcarsFrame::defaultRailEntry(i,e);
     key.format("type%d",i);
-    e.type=FXCLAMP(LCARS_RAIL_LABEL,reg.readIntEntry("LCARS_RAIL",key.text(),e.type),LCARS_RAIL_PROFILE);
+    e.type=FXCLAMP(LCARS_RAIL_LABEL,reg.readIntEntry("LCARS_RAIL",key.text(),e.type),LCARS_RAIL_FOOTER);
     key.format("label%d",i);
     e.label=reg.readStringEntry("LCARS_RAIL",key.text(),e.label.text());
     key.format("command%d",i);
     e.command=reg.readStringEntry("LCARS_RAIL",key.text(),e.command.text());
     key.format("format%d",i);
     e.format=reg.readStringEntry("LCARS_RAIL",key.text(),e.format.text());
+    // The rightmost footer block is the Footer widget; migrate old default
+    // label or plain clock entries there to it
+    if(i==LCARS_RAIL_TOTAL_SLOTS-1 &&
+       ((e.type==LCARS_RAIL_LABEL && (e.label.empty() || e.label=="ACCESS 04")) ||
+        e.type==LCARS_RAIL_CLOCK ||
+        e.type==LCARS_RAIL_FOOTER)){
+      LcarsFrame::defaultRailEntry(i,e);
+      }
     frame->setRailEntry(i,e);
     }
   }
@@ -1859,7 +1875,8 @@ long TerminalWindow::onCmdRailConfigure(FXObject*,FXSelector,void*){
   typecombo->appendItem("Clock");
   typecombo->appendItem("Tab count");
   typecombo->appendItem("Profile");
-  typecombo->setNumVisible(5);
+  typecombo->appendItem("Footer");
+  typecombo->setNumVisible(6);
   typecombo->setCurrentItem(e.type);
   row=new FXHorizontalFrame(body,LAYOUT_FILL_X);
   new FXLabel(row,"Caption:",nullptr,FXuint(LAYOUT_FIX_WIDTH)|FXuint(LAYOUT_CENTER_Y)|FXuint(JUSTIFY_RIGHT),0,0,110,0);
@@ -1883,7 +1900,7 @@ long TerminalWindow::onCmdRailConfigure(FXObject*,FXSelector,void*){
     return 1;
     }
   formathelpdialog=nullptr;
-  e.type=FXCLAMP(LCARS_RAIL_LABEL,typecombo->getCurrentItem(),LCARS_RAIL_PROFILE);
+  e.type=FXCLAMP(LCARS_RAIL_LABEL,typecombo->getCurrentItem(),LCARS_RAIL_FOOTER);
   e.label=labelfield->getText();
   e.command=commandfield->getText();
   e.format=formatfield->getText();

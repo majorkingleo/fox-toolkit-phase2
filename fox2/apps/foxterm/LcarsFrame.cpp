@@ -49,6 +49,7 @@ LcarsFrame::LcarsFrame(FXComposite* p,FXuint opts,FXint x,FXint y,FXint w,FXint 
   content=nullptr;
   profile=FXString::null;
   headerTitle=FXString::null;
+  historyTime=0;
   tabCount=0;
   lcars=false;
   hoverButton=0;
@@ -84,7 +85,7 @@ void LcarsFrame::defaultRailEntry(FXint slot,LcarsRailEntry& entry){
   static const FXchar* labels[LCARS_RAIL_SLOTS]={
     "SYS STAT","VT100","FILE SYS","BASH LOG","LOGS 01-05","PROCESS","NET/COM","","" };
   static const FXchar* bottomlabels[LCARS_BOTTOM_SLOTS]={
-    "LCARS // FOXTERM","SYS 742","TAB","PROFILE","ACCESS 04" };
+    "LCARS // FOXTERM","SYS 742","TAB","PROFILE","FOOTER" };
   entry=LcarsRailEntry();
   if(slot<0 || slot>=LCARS_RAIL_TOTAL_SLOTS) return;
   if(slot<LCARS_RAIL_SLOTS){
@@ -109,6 +110,12 @@ void LcarsFrame::defaultRailEntry(FXint slot,LcarsRailEntry& entry){
   entry.label=bottomlabels[b];
   if(b==2) entry.type=LCARS_RAIL_TABS;
   else if(b==3) entry.type=LCARS_RAIL_PROFILE;
+  else if(b==LCARS_BOTTOM_SLOTS-1){
+    // Rightmost footer widget: shows history time when scrolled, else label
+    entry.type=LCARS_RAIL_FOOTER;
+    entry.label="FOOTER";
+    entry.format=FXString::null;
+    }
   }
 
 
@@ -405,6 +412,11 @@ void LcarsFrame::setRailActions(FXObject* tgt,FXSelector runsel,FXMenuPane* popu
 FXString LcarsFrame::railCaption(FXint slot) const {
   const LcarsRailEntry& e=railEntries[slot];
   if(e.type==LCARS_RAIL_CLOCK) return railText[slot];
+  if(e.type==LCARS_RAIL_FOOTER){
+    // The live footer is blank; the history timestamp appears only while
+    // the terminal is scrolled back
+    return railText[slot];
+    }
   if(e.type==LCARS_RAIL_TABS){
     FXString cap;
     cap.format("TAB %d",tabCount);
@@ -422,12 +434,25 @@ FXString LcarsFrame::railCaption(FXint slot) const {
 FXbool LcarsFrame::updateClocks(){
   FXbool changed=false;
   time_t now=time(nullptr);
-  struct tm local=*localtime(&now);
   for(FXint i=0; i<LCARS_RAIL_TOTAL_SLOTS; i++){
     if(railEntries[i].type==LCARS_RAIL_CLOCK){
       FXchar buffer[128];
       FXString text;
-      if(!railEntries[i].format.empty() && strftime(buffer,sizeof(buffer),railEntries[i].format.text(),&local)>0) text=buffer;
+      const FXchar* format=railEntries[i].format.empty() ? "%c" : railEntries[i].format.text();
+      struct tm local=*localtime(&now);
+      if(strftime(buffer,sizeof(buffer),format,&local)>0) text=buffer;
+      if(text!=railText[i]){ railText[i]=text; changed=true; }
+      }
+    else if(railEntries[i].type==LCARS_RAIL_FOOTER){
+      FXchar buffer[128];
+      FXString text;
+      // At the live bottom there is no history time: show the footer label
+      if(historyTime>0){
+        time_t when=(time_t)(historyTime/1000000000LL);
+        const FXchar* format=railEntries[i].format.empty() ? "%c" : railEntries[i].format.text();
+        struct tm local=*localtime(&when);
+        if(strftime(buffer,sizeof(buffer),format,&local)>0) text=buffer;
+        }
       if(text!=railText[i]){ railText[i]=text; changed=true; }
       }
     else if(!railText[i].empty()){
@@ -436,6 +461,15 @@ FXbool LcarsFrame::updateClocks(){
       }
     }
   return changed;
+  }
+
+
+// Show a history row time in the footer clock; 0 shows current time
+void LcarsFrame::setHistoryTime(FXTime time){
+  if(historyTime!=time){
+    historyTime=time;
+    if(updateClocks() && lcars) update();
+    }
   }
 
 

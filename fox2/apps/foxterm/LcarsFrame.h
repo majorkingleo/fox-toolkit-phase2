@@ -24,6 +24,7 @@ enum {
   LCARS_RAIL_CLOCK=2,          /// Shows the current time, formatted with strftime
   LCARS_RAIL_TABS=3,           /// Shows the number of open tabs
   LCARS_RAIL_PROFILE=4,        /// Shows the active profile name
+  LCARS_RAIL_FOOTER=5,         /// Footer history clock
   LCARS_RAIL_SLOTS=9,          /// Number of entries on the left rail
   LCARS_BOTTOM_SLOTS=5,        /// Number of entries on the bottom rail
   LCARS_RAIL_TOTAL_SLOTS=LCARS_RAIL_SLOTS+LCARS_BOTTOM_SLOTS
@@ -53,6 +54,7 @@ protected:
   FXWindow *content;
   FXString  profile;
   FXString  headerTitle;
+  FXTime    historyTime;
   FXint     tabCount;
   FXbool    lcars;
   FXint     hoverButton;
@@ -132,6 +134,9 @@ public:
 
   /// Set the header title; the LCARS header shows the last three path parts
   void setDirectory(const FXString& path);
+
+  /// Show a history row time in the footer clock; 0 shows the current time
+  void setHistoryTime(FXTime time);
 
   /// Default configuration of a rail entry (left slots then bottom slots)
   static void defaultRailEntry(FXint slot,LcarsRailEntry& entry);

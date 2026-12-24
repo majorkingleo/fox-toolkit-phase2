@@ -386,7 +386,13 @@ public:
   void clearScrollback();
 
   /// Append plain text lines to the scrollback, without logging them again
-  void appendHistoryText(const FXString& text);
+  void appendHistoryText(const FXString& text,FXTime stamp=0);
+
+  /// Append restored lines with their original timestamps
+  void appendHistoryLines(const FXString* lines,FXint count,const FXTime* stamps);
+
+  /// Return the timestamp of the first visible history row, or 0
+  FXTime getVisibleHistoryTime() const;
 
   /// Reset the emulator: clear screen and scrollback, reset modes and cursor
   void reset();

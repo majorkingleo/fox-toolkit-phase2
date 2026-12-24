@@ -1290,7 +1290,7 @@ static FXwchar decodeTextCodepoint(const FXString& text,FXint& pos){
 
 
 // Append plain text lines to the scrollback, without going through the sink
-void FXTerminalScreen::appendHistoryText(const FXString& text){
+void FXTerminalScreen::appendHistoryText(const FXString& text,FXTime stamp){
   FXint pos=0;
   FXint len=text.length();
   if(scrollcap<=0 || columns<=0) return;
@@ -1331,6 +1331,7 @@ void FXTerminalScreen::appendHistoryText(const FXString& text){
       if(pos<lineend && col>=columns) more=true;
       }
     row.wrapped=more;
+    row.stamp=stamp;
     scrollback.push_back(row);
     while((FXint)scrollback.size()>scrollcap) scrollback.pop_front();
     if(more) continue;

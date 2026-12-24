@@ -477,7 +477,7 @@ public:
   void clearScrollback();
 
   /// Append plain text lines to the scrollback; used to reopen session history
-  void appendHistoryText(const FXString& text);
+  void appendHistoryText(const FXString& text,FXTime stamp=0);
 
   /// Return true if the cell is a wide continuation
   FXbool isContinuation(FXint row,FXint col) const;

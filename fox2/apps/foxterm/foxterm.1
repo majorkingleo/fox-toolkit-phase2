@@ -133,8 +133,11 @@ strftime codes such as \fB%H:%M\fR), or a live \fBTab count\fR or
 \fBformat\fIN\fR; slots 0 to 8 are the left rail and slots 9 to 13 the bottom
 rail. The default left rail has \fBSYS STAT\fR running \fBtop\fR on POSIX
 systems, a time clock and a date clock; the default bottom rail shows the
-application banner, system and access captions, the tab count and the active
-profile.
+application banner, system captions, the tab count, the active profile and a
+\fBFooter\fR widget in the rightmost block. At the live terminal bottom it is
+blank; while the active terminal is scrolled back it shows the date and time
+of the visible history row. An empty Footer format uses the locale date
+and time format (strftime \fB%c\fR).
 .PP
 In LCARS mode on Wayland the top level window is borderless and asks the
 compositor for client-side decorations, so the desktop window manager draws no
