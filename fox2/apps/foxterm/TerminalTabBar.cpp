@@ -513,29 +513,35 @@ void TerminalTabBar::paintLcars(FXDCWindow& dc,FXEvent* event){
       FXint right=left+w;
       if(right>viewX && left<viewX+viewW && right>event->rect.x && left<event->rect.x+event->rect.w){
         FXbool active=(i==current);
-        FXColor face=active ? Lcars::black() : colors[i%ARRAYNUMBER(colors)];
+        FXColor face=colors[i%ARRAYNUMBER(colors)];
         if(!active && i==hover) face=Lcars::paleYellow();
         FXint pillx=left+px(this,2);
         FXint pillw=FXMAX(1,w-px(this,4));
         FXint radius=FXMIN(pillh/2,px(this,8));
-        if(active){
-          getApp()->getStyle()->drawRoundedRectangle(dc,pillx,inset,pillw,pillh,radius,Lcars::black(),Lcars::amber(),FXMAX(1,px(this,1)));
-          }
-        else{
+        if(!active){
           getApp()->getStyle()->drawRoundedRectangle(dc,pillx,inset,pillw,pillh,radius,face,face,0);
           }
-        FXint cross=px(this,3);
-        FXint cxp=right-px(this,12);
-        FXint cyp=inset+pillh/2;
         FXString caption=elideTitle(titles[i],f,FXMAX(0,pillw-px(this,28)));
         dc.setForeground(active ? Lcars::text() : Lcars::ink());
         if(!caption.empty()){
           dc.drawText(pillx+px(this,8),inset+(pillh+f->getFontAscent()-f->getFontDescent())/2,caption);
           }
-        if(active) dc.setForeground(Lcars::amber());
-        else dc.setForeground(Lcars::ink());
-        dc.drawLine(cxp-cross,cyp-cross,cxp+cross,cyp+cross);
-        dc.drawLine(cxp-cross,cyp+cross,cxp+cross,cyp-cross);
+        if(active){
+          // The active tab is plain title text with a vertical close pill
+          FXint closew=FXMAX(px(this,6),px(this,8));
+          FXint closex=right-px(this,15);
+          FXColor closeface=(i==hover) ? Lcars::paleYellow() : Lcars::peach();
+          FXint closeradius=FXMIN(px(this,3),FXMIN(closew,pillh)/2);
+          getApp()->getStyle()->drawRoundedRectangle(dc,closex,inset,closew,pillh,closeradius,closeface,closeface,0);
+          }
+        else{
+          FXint cross=px(this,3);
+          FXint cxp=right-px(this,12);
+          FXint cyp=inset+pillh/2;
+          dc.setForeground(Lcars::ink());
+          dc.drawLine(cxp-cross,cyp-cross,cxp+cross,cyp+cross);
+          dc.drawLine(cxp-cross,cyp+cross,cxp+cross,cyp-cross);
+          }
         }
       left=right;
       }
@@ -545,24 +551,13 @@ void TerminalTabBar::paintLcars(FXDCWindow& dc,FXEvent* event){
     barx+=px(this,6);
     FXint barend=viewX+viewW-px(this,4);
     if(barend-barx>px(this,24)){
-      static const FXint pattern[]={ 46,4,10,4,18,4,12,4,40,4,6 };
-      FXColor bars[]={ Lcars::gold(),Lcars::peach(),Lcars::purple(),Lcars::orange(),Lcars::gold(),Lcars::pink(),Lcars::blue() };
-      FXint total=0;
-      for(FXint i=0; i<(FXint)ARRAYNUMBER(pattern); i++) total+=pattern[i];
-      FXint avail=barend-barx;
-      FXint barh=FXMAX(px(this,4),pillh/3);
-      FXint bary=inset+(pillh-barh)/2;
-      FXint x0=barx;
-      FXint acc=0;
-      for(FXint i=0; i<(FXint)ARRAYNUMBER(pattern); i++){
-        FXint x1=barx+(acc+pattern[i])*avail/total;
-        if(i%2==0){
-          dc.setForeground(bars[(i/2)%ARRAYNUMBER(bars)]);
-          dc.fillRectangle(x0,bary,FXMAX(1,x1-x0),barh);
-          }
-        acc+=pattern[i];
-        x0=x1;
-        }
+      FXint bargap=FXMAX(px(this,2),px(this,3));
+      FXint goldh=FXMAX(px(this,4),(pillh-bargap)*2/3);
+      FXint orangeh=FXMAX(px(this,2),pillh-bargap-goldh);
+      dc.setForeground(Lcars::gold());
+      dc.fillRectangle(barx,inset,barend-barx,goldh);
+      dc.setForeground(Lcars::orange());
+      dc.fillRectangle(barx,inset+goldh+bargap,barend-barx,orangeh);
       }
     dc.setClipRectangle(oldclip);
     }
