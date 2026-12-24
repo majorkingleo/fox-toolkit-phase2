@@ -96,7 +96,7 @@ void LcarsFrame::defaultRailEntry(FXint slot,LcarsRailEntry& entry){
   if(slot==LCARS_RAIL_HEADER_SLOT){
     // Mandatory top-left corner of the header; configurable like a rail entry
     entry.type=LCARS_RAIL_LABEL;
-    entry.label="CONFIGURE";
+    entry.label=FXString::null;
     return;
     }
   if(slot<LCARS_RAIL_SLOTS){

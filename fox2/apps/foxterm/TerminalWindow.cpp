@@ -1976,6 +1976,10 @@ void TerminalWindow::loadRail(){
         e.type==LCARS_RAIL_FOOTER)){
       LcarsFrame::defaultRailEntry(i,e);
       }
+    // The header corner is blank by default; drop the old default caption
+    if(i==LCARS_RAIL_HEADER_SLOT && e.type==LCARS_RAIL_LABEL && e.label=="CONFIGURE"){
+      e.label=FXString::null;
+      }
     frame->setRailEntry(i,e);
     }
   frame->setLeftCount(reg.readIntEntry("LCARS_RAIL","leftcount",LCARS_RAIL_SLOTS));
