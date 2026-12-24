@@ -17,16 +17,20 @@
 
 namespace FX {
 
-/// What a left rail entry does
+/// What a rail entry does
 enum {
   LCARS_RAIL_LABEL=0,          /// Decorative text, no action
   LCARS_RAIL_COMMAND=1,        /// Opens a new tab running a command
   LCARS_RAIL_CLOCK=2,          /// Shows the current time, formatted with strftime
-  LCARS_RAIL_SLOTS=9           /// Number of entries on the left rail
+  LCARS_RAIL_TABS=3,           /// Shows the number of open tabs
+  LCARS_RAIL_PROFILE=4,        /// Shows the active profile name
+  LCARS_RAIL_SLOTS=9,          /// Number of entries on the left rail
+  LCARS_BOTTOM_SLOTS=5,        /// Number of entries on the bottom rail
+  LCARS_RAIL_TOTAL_SLOTS=LCARS_RAIL_SLOTS+LCARS_BOTTOM_SLOTS
   };
 
 
-/// Configuration of one left rail entry
+/// Configuration of one rail entry
 struct LcarsRailEntry {
   FXint    type;
   FXString label;              // Caption of a label or command entry
@@ -64,8 +68,8 @@ protected:
   FXWindow *railProfile;
   FXWindow *railMenu;
   FXComposite *railHome;
-  LcarsRailEntry railEntries[LCARS_RAIL_SLOTS];
-  FXString  railText[LCARS_RAIL_SLOTS];
+  LcarsRailEntry railEntries[LCARS_RAIL_TOTAL_SLOTS];
+  FXString  railText[LCARS_RAIL_TOTAL_SLOTS];
   FXObject *railTarget;
   FXSelector railRunSel;
   FXMenuPane *railPopup;
@@ -80,13 +84,14 @@ protected:
   FXint footerHeight() const;
   FXint leftRailWidth() const;
   FXint rightRailWidth() const;
-  FXbool buttonBounds(FXint which,FXint& x,FXint& y,FXint& w,FXint& h) const;
-  FXint buttonAt(FXint x,FXint y) const;
+  FXbool buttonBounds(FXint which,FXint& x,FXint& y,FXint& w,FXint& h);
+  FXint buttonAt(FXint x,FXint y);
   FXString railCaption(FXint slot) const;
   FXbool updateClocks();
   void startClock();
   void stopClock();
   FXint edgeAt(FXint x,FXint y) const;
+  void setResizeCursor(FXint edge);
   void paintHeader(FXDCWindow& dc,FXint w);
   void paintRails(FXDCWindow& dc,FXint w,FXint h);
   void paintFooter(FXDCWindow& dc,FXint w,FXint h);
@@ -122,15 +127,15 @@ public:
   /// in LCARS mode; they return to the home composite in normal mode
   void setRailButtons(FXWindow* profilebutton,FXWindow* menubutton,FXComposite* home);
 
-  /// Default configuration of a left rail entry
+  /// Default configuration of a rail entry (left slots then bottom slots)
   static void defaultRailEntry(FXint slot,LcarsRailEntry& entry);
 
-  /// Get or replace the configuration of one left rail entry
-  const LcarsRailEntry& getRailEntry(FXint slot) const { return railEntries[FXCLAMP(0,slot,LCARS_RAIL_SLOTS-1)]; }
+  /// Get or replace the configuration of one rail entry (left slots then bottom slots)
+  const LcarsRailEntry& getRailEntry(FXint slot) const { return railEntries[FXCLAMP(0,slot,LCARS_RAIL_TOTAL_SLOTS-1)]; }
   void setRailEntry(FXint slot,const LcarsRailEntry& entry);
 
-  /// Target and message of a command entry (the slot index is passed as the
-  /// pointer argument), and the popup shown by a right click on an entry
+  /// Target and message of a command entry (the unified slot index is passed as
+  /// the pointer argument), and the popup shown by a right click on an entry
   void setRailActions(FXObject* tgt,FXSelector runsel,FXMenuPane* popup);
 
   /// Slot the popup was opened for

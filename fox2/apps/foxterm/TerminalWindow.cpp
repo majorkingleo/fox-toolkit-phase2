@@ -1652,15 +1652,15 @@ void TerminalWindow::updateSkinMenu(){
   }
 
 
-// Load the left rail entries; missing keys keep the defaults
+// Load the rail entries; missing keys keep the defaults
 void TerminalWindow::loadRail(){
   FXRegistry& reg=getApp()->reg();
-  for(FXint i=0; i<LCARS_RAIL_SLOTS; i++){
+  for(FXint i=0; i<LCARS_RAIL_TOTAL_SLOTS; i++){
     LcarsRailEntry e;
     FXString key;
     LcarsFrame::defaultRailEntry(i,e);
     key.format("type%d",i);
-    e.type=FXCLAMP(LCARS_RAIL_LABEL,reg.readIntEntry("LCARS_RAIL",key.text(),e.type),LCARS_RAIL_CLOCK);
+    e.type=FXCLAMP(LCARS_RAIL_LABEL,reg.readIntEntry("LCARS_RAIL",key.text(),e.type),LCARS_RAIL_PROFILE);
     key.format("label%d",i);
     e.label=reg.readStringEntry("LCARS_RAIL",key.text(),e.label.text());
     key.format("command%d",i);
@@ -1672,10 +1672,10 @@ void TerminalWindow::loadRail(){
   }
 
 
-// Write the left rail entries
+// Write the rail entries
 void TerminalWindow::saveRail(){
   FXRegistry& reg=getApp()->reg();
-  for(FXint i=0; i<LCARS_RAIL_SLOTS; i++){
+  for(FXint i=0; i<LCARS_RAIL_TOTAL_SLOTS; i++){
     const LcarsRailEntry& e=frame->getRailEntry(i);
     FXString key;
     key.format("type%d",i);
@@ -1690,8 +1690,8 @@ void TerminalWindow::saveRail(){
   }
 
 
-// A command entry of the left rail was clicked: run the command in a new tab
-// of the active profile, through its shell
+// A command entry of the left or bottom rail was clicked: run the command in
+// a new tab of the active profile, through its shell
 long TerminalWindow::onCmdRailRun(FXObject*,FXSelector,void* ptr){
   FXint slot=(FXint)(FXival)ptr;
   const LcarsRailEntry& e=frame->getRailEntry(slot);
@@ -1723,7 +1723,7 @@ static void setupClockFormatHelp(FXDialogBox& dialog);
 // Edit the entry the popup was opened for
 long TerminalWindow::onCmdRailConfigure(FXObject*,FXSelector,void*){
   FXint slot=frame->getRailMenuSlot();
-  if(slot<0 || slot>=LCARS_RAIL_SLOTS) return 1;
+  if(slot<0 || slot>=LCARS_RAIL_TOTAL_SLOTS) return 1;
   LcarsRailEntry e=frame->getRailEntry(slot);
   FXDialogBox dialog(this,"Rail Entry");
   FXDialogBox formathelp(&dialog,"Clock Format Help",FXuint(DECOR_TITLE)|FXuint(DECOR_BORDER)|FXuint(DECOR_RESIZE)|FXuint(DECOR_CLOSE),0,0,720,560);
@@ -1737,7 +1737,9 @@ long TerminalWindow::onCmdRailConfigure(FXObject*,FXSelector,void*){
   typecombo->appendItem("Label");
   typecombo->appendItem("Command");
   typecombo->appendItem("Clock");
-  typecombo->setNumVisible(3);
+  typecombo->appendItem("Tab count");
+  typecombo->appendItem("Profile");
+  typecombo->setNumVisible(5);
   typecombo->setCurrentItem(e.type);
   row=new FXHorizontalFrame(body,LAYOUT_FILL_X);
   new FXLabel(row,"Caption:",nullptr,FXuint(LAYOUT_FIX_WIDTH)|FXuint(LAYOUT_CENTER_Y)|FXuint(JUSTIFY_RIGHT),0,0,110,0);
@@ -1752,7 +1754,7 @@ long TerminalWindow::onCmdRailConfigure(FXObject*,FXSelector,void*){
   FXTextField *formatfield=new FXTextField(row,30,nullptr,0,FXuint(TEXTFIELD_NORMAL)|FXuint(FRAME_SUNKEN)|FXuint(FRAME_THICK)|FXuint(LAYOUT_FILL_X)|FXuint(LAYOUT_CENTER_Y));
   formatfield->setText(e.format);
   new FXButton(row,"?\tClock format help",nullptr,this,ID_RAIL_FORMAT_HELP,FXuint(FRAME_RAISED)|FXuint(FRAME_THICK)|FXuint(LAYOUT_CENTER_Y)|FXuint(LAYOUT_FIX_WIDTH)|FXuint(LAYOUT_FIX_HEIGHT),0,0,26,22);
-  new FXLabel(body,"A command entry opens a new tab and runs the command through the shell\nof the active profile.  A clock uses strftime codes, e.g. %H:%M:%S or %a %d.%m.",nullptr,FXuint(LAYOUT_FILL_X)|FXuint(JUSTIFY_LEFT));
+  new FXLabel(body,"A command entry opens a new tab and runs the command through the shell\nof the active profile.  A clock uses strftime codes, e.g. %H:%M:%S or %a %d.%m.\nTab count and profile show the live figure of the window.",nullptr,FXuint(LAYOUT_FILL_X)|FXuint(JUSTIFY_LEFT));
   FXHorizontalFrame *buttons=new FXHorizontalFrame(body,FXuint(LAYOUT_FILL_X)|FXuint(PACK_UNIFORM_WIDTH));
   new FXButton(buttons,"&OK",nullptr,&dialog,FXDialogBox::ID_ACCEPT,FXuint(BUTTON_INITIAL)|FXuint(BUTTON_DEFAULT)|FXuint(FRAME_RAISED)|FXuint(FRAME_THICK)|FXuint(LAYOUT_RIGHT));
   new FXButton(buttons,"&Cancel",nullptr,&dialog,FXDialogBox::ID_CANCEL,FXuint(BUTTON_DEFAULT)|FXuint(FRAME_RAISED)|FXuint(FRAME_THICK)|FXuint(LAYOUT_RIGHT));
@@ -1761,7 +1763,7 @@ long TerminalWindow::onCmdRailConfigure(FXObject*,FXSelector,void*){
     return 1;
     }
   formathelpdialog=nullptr;
-  e.type=FXCLAMP(LCARS_RAIL_LABEL,typecombo->getCurrentItem(),LCARS_RAIL_CLOCK);
+  e.type=FXCLAMP(LCARS_RAIL_LABEL,typecombo->getCurrentItem(),LCARS_RAIL_PROFILE);
   e.label=labelfield->getText();
   e.command=commandfield->getText();
   e.format=formatfield->getText();
@@ -1845,7 +1847,7 @@ long TerminalWindow::onCmdRailFormatHelp(FXObject*,FXSelector,void*){
 // Reset the entry the popup was opened for to an empty label
 long TerminalWindow::onCmdRailClear(FXObject*,FXSelector,void*){
   FXint slot=frame->getRailMenuSlot();
-  if(slot<0 || slot>=LCARS_RAIL_SLOTS) return 1;
+  if(slot<0 || slot>=LCARS_RAIL_TOTAL_SLOTS) return 1;
   LcarsRailEntry e;
   frame->setRailEntry(slot,e);
   saveRail();
