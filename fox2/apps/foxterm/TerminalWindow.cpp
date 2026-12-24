@@ -690,11 +690,13 @@ void TerminalWindow::closeTab(FXint index,FXbool force){
   delete tab.view;
   if(tabs.empty()){
     saveGeometry();
-    if(sessionPersistence && !autostart) saveSession();
     islast=true;
     for(FXint i=0; i<(FXint)terminalwindows.size(); i++){
       if(terminalwindows[i]!=this && !terminalwindows[i]->tabs.empty()) islast=false;
       }
+    // When the last window closes on exit its tabs were already saved by
+    // onCmdClose; saving again here would overwrite them with an empty session
+    if(sessionPersistence && !autostart && !islast) saveSession();
     if(islast) getApp()->exit(0);
     else getApp()->addChore(this,FXWindow::ID_DELETE);
     return;
@@ -1442,6 +1444,10 @@ void TerminalWindow::terminateTabs(){
 // Close this window only; the application quits when its last tab is gone
 long TerminalWindow::onCmdClose(FXObject*,FXSelector,void*){
   if(!confirmCloseWindow()) return 1;
+  // Save the tabs before they are torn down so closing the window with the
+  // close button restores the session on the next start
+  saveGeometry();
+  if(sessionPersistence && !autostart) saveSession();
   while(!tabs.empty()) closeTab(0,true);
   return 1;
   }
