@@ -27,9 +27,10 @@ enum {
   LCARS_RAIL_TABS=3,           /// Shows the number of open tabs
   LCARS_RAIL_PROFILE=4,        /// Shows the active profile name
   LCARS_RAIL_FOOTER=5,         /// Footer history clock
-  LCARS_RAIL_SLOTS=9,          /// Number of entries on the left rail
-  LCARS_BOTTOM_SLOTS=5,        /// Number of entries on the bottom rail
-  LCARS_RAIL_TOTAL_SLOTS=LCARS_RAIL_SLOTS+LCARS_BOTTOM_SLOTS
+  LCARS_RAIL_SLOTS=9,          /// Maximum entries on the left rail
+  LCARS_BOTTOM_SLOTS=5,        /// Maximum entries on the bottom rail
+  LCARS_RAIL_HEADER_SLOT=LCARS_RAIL_SLOTS+LCARS_BOTTOM_SLOTS, /// Mandatory top-left corner entry
+  LCARS_RAIL_TOTAL_SLOTS=LCARS_RAIL_HEADER_SLOT+1
   };
 
 
@@ -84,6 +85,9 @@ protected:
   FXFont   *labelFont;
   FXFont   *railFont;
   FXint     titleFontDpi;
+  FXint     leftcount;          // Visible buttons on the left rail
+  FXint     bottomcount;        // Visible buttons on the bottom rail
+  FXint     leftwidth;          // Left rail width in logical pixels, 0 = automatic
 protected:
   LcarsFrame():content(nullptr),tabCount(0),lcars(false),hoverButton(0),pressedButton(0),dragging(false),resizing(false),dragx(0),dragy(0),resizeEdge(0),resizeX(0),resizeY(0),resizeW(0),resizeH(0),railProfile(nullptr),railMenu(nullptr),railHome(nullptr),tabBar(nullptr),railTarget(nullptr),railRunSel(0),railPopup(nullptr),railMenuSlot(-1),titleFont(nullptr),labelFont(nullptr),railFont(nullptr),titleFontDpi(0){}
   FXint sc(FXint value) const;
@@ -153,6 +157,14 @@ public:
   /// Get or replace the configuration of one rail entry (left slots then bottom slots)
   const LcarsRailEntry& getRailEntry(FXint slot) const { return railEntries[FXCLAMP(0,slot,LCARS_RAIL_TOTAL_SLOTS-1)]; }
   void setRailEntry(FXint slot,const LcarsRailEntry& entry);
+
+  /// Number of visible buttons on the left and bottom rail, and the left rail width (0 = automatic)
+  FXint getLeftCount() const { return leftcount; }
+  FXint getBottomCount() const { return bottomcount; }
+  FXint getLeftWidth() const { return leftwidth; }
+  void setLeftCount(FXint count);
+  void setBottomCount(FXint count);
+  void setLeftWidth(FXint width);
 
   /// Target and message of a command entry (the unified slot index is passed as
   /// the pointer argument), and the popup shown by a right click on an entry

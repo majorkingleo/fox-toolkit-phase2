@@ -275,8 +275,10 @@ public:
   long onCmdSettings(FXObject*,FXSelector,void*);
   long onCmdRailRun(FXObject*,FXSelector,void*);
   long onCmdRailConfigure(FXObject*,FXSelector,void*);
+  long onCmdRailConfigureRail(FXObject*,FXSelector,void*);
   long onCmdRailClear(FXObject*,FXSelector,void*);
   long onCmdRailFormatHelp(FXObject*,FXSelector,void*);
+  long onUpdRailClear(FXObject*,FXSelector,void*);
 
   /// Preview a font choice on the matching open tabs
   long onCmdFontPreview(FXObject*,FXSelector,void*);
@@ -442,6 +444,7 @@ public:
     ID_FONT_PREVIEW,
     ID_RAIL_RUN,
     ID_RAIL_CONFIGURE,
+    ID_RAIL_CONFIGURE_RAIL,
     ID_RAIL_CLEAR,
     ID_RAIL_FORMAT_HELP,
     ID_LAST

@@ -169,8 +169,10 @@ FXDEFMAP(TerminalWindow) TerminalWindowMap[]={
   FXMAPFUNC(SEL_COMMAND,TerminalWindow::ID_SETTINGS,TerminalWindow::onCmdSettings),
   FXMAPFUNC(SEL_COMMAND,TerminalWindow::ID_RAIL_RUN,TerminalWindow::onCmdRailRun),
   FXMAPFUNC(SEL_COMMAND,TerminalWindow::ID_RAIL_CONFIGURE,TerminalWindow::onCmdRailConfigure),
+  FXMAPFUNC(SEL_COMMAND,TerminalWindow::ID_RAIL_CONFIGURE_RAIL,TerminalWindow::onCmdRailConfigureRail),
   FXMAPFUNC(SEL_COMMAND,TerminalWindow::ID_RAIL_CLEAR,TerminalWindow::onCmdRailClear),
   FXMAPFUNC(SEL_COMMAND,TerminalWindow::ID_RAIL_FORMAT_HELP,TerminalWindow::onCmdRailFormatHelp),
+  FXMAPFUNC(SEL_UPDATE,TerminalWindow::ID_RAIL_CLEAR,TerminalWindow::onUpdRailClear),
   FXMAPFUNC(SEL_COMMAND,TerminalWindow::ID_FONT_PREVIEW,TerminalWindow::onCmdFontPreview),
   FXMAPFUNC(SEL_CHANGED,TerminalWindow::ID_FONT_PREVIEW,TerminalWindow::onCmdFontPreview),
   FXMAPFUNCS(SEL_COMMAND,TerminalWindow::ID_TRANSPARENCY0,TerminalWindow::ID_TRANSPARENCY_LAST,TerminalWindow::onCmdTransparency),
@@ -306,8 +308,9 @@ TerminalWindow::TerminalWindow(FXApp* a,const FXTerminalLaunch& l,const FXString
   frame->setRailButtons(profilebutton,menubutton,tabrow);
   frame->setTabBar(tabbar);
   railmenu=new FXMenuPane(this);
-  new FXMenuCommand(railmenu,"&Configure...",nullptr,this,ID_RAIL_CONFIGURE);
-  new FXMenuCommand(railmenu,"C&lear",nullptr,this,ID_RAIL_CLEAR);
+  new FXMenuCommand(railmenu,"&Configure Entry...",nullptr,this,ID_RAIL_CONFIGURE);
+  new FXMenuCommand(railmenu,"Configure &Rail...",nullptr,this,ID_RAIL_CONFIGURE_RAIL);
+  new FXMenuCommand(railmenu,"C&lear Entry",nullptr,this,ID_RAIL_CLEAR);
   frame->setRailActions(this,ID_RAIL_RUN,railmenu);
   loadRail();
 
@@ -1944,7 +1947,7 @@ void TerminalWindow::loadRail(){
     e.format=reg.readStringEntry("LCARS_RAIL",key.text(),e.format.text());
     // The rightmost footer block is the Footer widget; migrate old default
     // label or plain clock entries there to it
-    if(i==LCARS_RAIL_TOTAL_SLOTS-1 &&
+    if(i==LCARS_RAIL_SLOTS+LCARS_BOTTOM_SLOTS-1 &&
        ((e.type==LCARS_RAIL_LABEL && (e.label.empty() || e.label=="ACCESS 04")) ||
         e.type==LCARS_RAIL_CLOCK ||
         e.type==LCARS_RAIL_FOOTER)){
@@ -1952,6 +1955,9 @@ void TerminalWindow::loadRail(){
       }
     frame->setRailEntry(i,e);
     }
+  frame->setLeftCount(reg.readIntEntry("LCARS_RAIL","leftcount",LCARS_RAIL_SLOTS));
+  frame->setBottomCount(reg.readIntEntry("LCARS_RAIL","bottomcount",LCARS_BOTTOM_SLOTS));
+  frame->setLeftWidth(reg.readIntEntry("LCARS_RAIL","leftwidth",0));
   }
 
 
@@ -1970,6 +1976,9 @@ void TerminalWindow::saveRail(){
     key.format("format%d",i);
     reg.writeStringEntry("LCARS_RAIL",key.text(),e.format.text());
     }
+  reg.writeIntEntry("LCARS_RAIL","leftcount",frame->getLeftCount());
+  reg.writeIntEntry("LCARS_RAIL","bottomcount",frame->getBottomCount());
+  reg.writeIntEntry("LCARS_RAIL","leftwidth",frame->getLeftWidth());
   }
 
 
@@ -2136,10 +2145,92 @@ long TerminalWindow::onCmdRailFormatHelp(FXObject*,FXSelector,void*){
   }
 
 
+// Holds the spinners of the rail configuration dialog so its Reset button can
+// restore the default figures
+class RailConfigTarget : public FXObject {
+public:
+  enum { ID_RESET=1 };
+  FXSpinner *countspinner;
+  FXSpinner *widthspinner;
+  FXint defaultcount;
+  FXint defaultwidth;
+  RailConfigTarget():FXObject(),countspinner(nullptr),widthspinner(nullptr),defaultcount(0),defaultwidth(0){}
+  long handle(FXObject*,FXSelector sel,void*){
+    if(FXSELTYPE(sel)==SEL_COMMAND && FXSELID(sel)==ID_RESET){
+      if(countspinner) countspinner->setValue(defaultcount);
+      if(widthspinner) widthspinner->setValue(defaultwidth);
+      return 1;
+      }
+    return 0;
+    }
+  };
+
+
+// Configure the number of buttons (and the width) of the left or bottom rail
+long TerminalWindow::onCmdRailConfigureRail(FXObject*,FXSelector,void*){
+  FXint slot=frame->getRailMenuSlot();
+  if(slot<0 || slot>=LCARS_RAIL_TOTAL_SLOTS) return 1;
+  FXbool bottom=(slot>=LCARS_RAIL_SLOTS && slot<LCARS_RAIL_HEADER_SLOT);
+  FXDialogBox dialog(this,bottom ? "Configure Bottom Rail" : "Configure Left Rail",FXuint(DECOR_TITLE)|FXuint(DECOR_BORDER));
+  FXVerticalFrame *body=new FXVerticalFrame(&dialog,FXuint(LAYOUT_FILL_X)|FXuint(LAYOUT_FILL_Y),0,0,0,0,8,8,8,8,6,6);
+  FXHorizontalFrame *row;
+  RailConfigTarget configtarget;
+  row=new FXHorizontalFrame(body,LAYOUT_FILL_X);
+  new FXLabel(row,"Buttons:",nullptr,FXuint(LAYOUT_FIX_WIDTH)|FXuint(LAYOUT_CENTER_Y)|FXuint(JUSTIFY_RIGHT),0,0,110,0);
+  FXSpinner *countspinner=new FXSpinner(row,4,this,0,FXuint(FRAME_SUNKEN)|FXuint(FRAME_THICK)|FXuint(LAYOUT_FILL_X)|FXuint(LAYOUT_CENTER_Y));
+  countspinner->setRange(1,bottom ? LCARS_BOTTOM_SLOTS : LCARS_RAIL_SLOTS);
+  countspinner->setValue(bottom ? frame->getBottomCount() : frame->getLeftCount());
+  configtarget.countspinner=countspinner;
+  configtarget.defaultcount=bottom ? LCARS_BOTTOM_SLOTS : LCARS_RAIL_SLOTS;
+  FXSpinner *widthspinner=nullptr;
+  if(!bottom){
+    row=new FXHorizontalFrame(body,LAYOUT_FILL_X);
+    new FXLabel(row,"Width:",nullptr,FXuint(LAYOUT_FIX_WIDTH)|FXuint(LAYOUT_CENTER_Y)|FXuint(JUSTIFY_RIGHT),0,0,110,0);
+    widthspinner=new FXSpinner(row,4,this,0,FXuint(FRAME_SUNKEN)|FXuint(FRAME_THICK)|FXuint(LAYOUT_FILL_X)|FXuint(LAYOUT_CENTER_Y));
+    widthspinner->setRange(0,600);
+    widthspinner->setIncrement(4);
+    widthspinner->setValue(frame->getLeftWidth());
+    new FXLabel(row," pixels, 0 = automatic",nullptr,LAYOUT_CENTER_Y);
+    configtarget.widthspinner=widthspinner;
+    configtarget.defaultwidth=0;
+    }
+  FXHorizontalFrame *buttons=new FXHorizontalFrame(body,FXuint(LAYOUT_FILL_X)|FXuint(PACK_UNIFORM_WIDTH));
+  new FXButton(buttons,"&Reset",nullptr,&configtarget,RailConfigTarget::ID_RESET,FXuint(FRAME_RAISED)|FXuint(FRAME_THICK)|FXuint(LAYOUT_LEFT));
+  new FXButton(buttons,"&OK",nullptr,&dialog,FXDialogBox::ID_ACCEPT,FXuint(BUTTON_INITIAL)|FXuint(BUTTON_DEFAULT)|FXuint(FRAME_RAISED)|FXuint(FRAME_THICK)|FXuint(LAYOUT_RIGHT));
+  new FXButton(buttons,"&Cancel",nullptr,&dialog,FXDialogBox::ID_CANCEL,FXuint(BUTTON_DEFAULT)|FXuint(FRAME_RAISED)|FXuint(FRAME_THICK)|FXuint(LAYOUT_RIGHT));
+  if(!dialog.execute(PLACEMENT_OWNER)) return 1;
+  if(bottom){
+    frame->setBottomCount((FXint)countspinner->getValue());
+    }
+  else{
+    frame->setLeftCount((FXint)countspinner->getValue());
+    frame->setLeftWidth((FXint)widthspinner->getValue());
+    }
+  saveRail();
+  for(size_t i=0; i<terminalwindows.size(); i++){
+    if(terminalwindows[i]!=this) terminalwindows[i]->loadRail();
+    }
+  return 1;
+  }
+
+
+// The top-left corner and the bottom-left corner entry are always present
+static FXbool mandatoryRailSlot(FXint slot){
+  return slot==LCARS_RAIL_HEADER_SLOT || slot==LCARS_RAIL_SLOTS;
+  }
+
+
+// Clear is not offered for the mandatory corner entries
+long TerminalWindow::onUpdRailClear(FXObject* sender,FXSelector,void*){
+  return setEnabled(sender,this,!mandatoryRailSlot(frame->getRailMenuSlot()));
+  }
+
+
 // Reset the entry the popup was opened for to an empty label
 long TerminalWindow::onCmdRailClear(FXObject*,FXSelector,void*){
   FXint slot=frame->getRailMenuSlot();
   if(slot<0 || slot>=LCARS_RAIL_TOTAL_SLOTS) return 1;
+  if(mandatoryRailSlot(slot)) return 1;
   LcarsRailEntry e;
   frame->setRailEntry(slot,e);
   saveRail();

@@ -77,6 +77,9 @@ LcarsFrame::LcarsFrame(FXComposite* p,FXuint opts,FXint x,FXint y,FXint w,FXint 
   labelFont=nullptr;
   railFont=nullptr;
   titleFontDpi=0;
+  leftcount=LCARS_RAIL_SLOTS;
+  bottomcount=LCARS_BOTTOM_SLOTS;
+  leftwidth=0;
   flags|=FLAG_ENABLED|FLAG_SHOWN;
   }
 
@@ -90,6 +93,12 @@ void LcarsFrame::defaultRailEntry(FXint slot,LcarsRailEntry& entry){
     "LCARS // FOXTERM","SYS 742","TAB","PROFILE","FOOTER" };
   entry=LcarsRailEntry();
   if(slot<0 || slot>=LCARS_RAIL_TOTAL_SLOTS) return;
+  if(slot==LCARS_RAIL_HEADER_SLOT){
+    // Mandatory top-left corner of the header; configurable like a rail entry
+    entry.type=LCARS_RAIL_LABEL;
+    entry.label="CONFIGURE";
+    return;
+    }
   if(slot<LCARS_RAIL_SLOTS){
     entry.label=labels[slot];
     if(slot==7){
@@ -267,13 +276,15 @@ FXint LcarsFrame::footerHeight() const { return sc(LCARS_FOOTER); }
 // Width of the left rail: never narrower than the default, and wide enough
 // that the longest word of a left caption, command, label or clock fits
 FXint LcarsFrame::leftRailWidth(){
+  if(leftwidth>0) return sc(leftwidth);
   FXint railwidth=sc(LCARS_LEFT);
   FXFont *font=getLabelFont();
   if(!font) font=getApp()->getRoleFont(FONT_UI,getWindowDPI());
   if(!font) return railwidth;
   FXint padding=sc(8)+sc(3);
-  for(FXint i=0; i<LCARS_RAIL_SLOTS; i++){
-    FXString cap=railCaption(i);
+  FXint count=FXMIN(leftcount,LCARS_RAIL_SLOTS);
+  for(FXint i=0; i<=count; i++){
+    FXString cap=railCaption(i==count ? LCARS_RAIL_HEADER_SLOT : i);
     FXint n=cap.length();
     FXint pos=0;
     while(pos<n){
@@ -303,10 +314,12 @@ FXbool LcarsFrame::buttonBounds(FXint which,FXint& x,FXint& y,FXint& w,FXint& h)
     FXint top=headerHeight();
     FXint gap=sc(3);
     if(!lcars || width<=0 || height<=0) return false;
-    for(FXint k=0; k<LCARS_RAIL_SLOTS; k++) total+=slotweights[k];
-    for(FXint k=0; k<LCARS_RAIL_SLOTS; k++){
+    FXint count=FXMAX(1,FXMIN(leftcount,LCARS_RAIL_SLOTS));
+    if(which-101>=count) return false;
+    for(FXint k=0; k<count; k++) total+=slotweights[k];
+    for(FXint k=0; k<count; k++){
       FXint seg=FXMAX(sc(12),span*slotweights[k]/FXMAX(1,total));
-      if(k==LCARS_RAIL_SLOTS-1) seg=FXMAX(sc(12),height-footerHeight()-top);
+      if(k==count-1) seg=FXMAX(sc(12),height-footerHeight()-top);
       if(k==which-101){
         x=0;
         w=leftRailWidth();
@@ -318,25 +331,35 @@ FXbool LcarsFrame::buttonBounds(FXint which,FXint& x,FXint& y,FXint& w,FXint& h)
       }
     return false;
     }
+  if(which==301){
+    if(!lcars || width<=0 || height<=0) return false;
+    x=0;
+    y=0;
+    w=leftRailWidth();
+    h=headerHeight()-sc(3);
+    return w>0 && h>0;
+    }
   if(which>=201 && which<201+LCARS_BOTTOM_SLOTS){
     if(!lcars || width<=0 || height<=0) return false;
+    FXint count=FXMAX(1,FXMIN(bottomcount,LCARS_BOTTOM_SLOTS));
+    if(which-201>=count) return false;
     FXFont *font=getLabelFont();
     if(!font) font=getApp()->getRoleFont(FONT_UI,getWindowDPI());
     FXint fh=footerHeight();
     FXint lw=leftRailWidth();
     FXint corner=sc(LCARS_CORNER);
     FXint gap=sc(3);
-    FXint firstw=font ? FXMAX(lw,font->getTextWidth("LCARS // FOXTERM")+corner+sc(16)) : FXMAX(lw,sc(140));
+    FXint firstw=font ? FXMAX(lw,font->getTextWidth(railCaption(LCARS_RAIL_SLOTS))+corner+sc(16)) : FXMAX(lw,sc(140));
     FXint widths[LCARS_BOTTOM_SLOTS]={firstw,sc(90),sc(150),sc(140),0};
     FXint left=0;
-    for(FXint i=0; i<LCARS_BOTTOM_SLOTS; i++){
-      FXint ww=(i==LCARS_BOTTOM_SLOTS-1) ? width-left : widths[i];
+    for(FXint i=0; i<count; i++){
+      FXint ww=(i==count-1) ? width-left : widths[i];
       if(ww<=0 || left>=width) return false;
       if(left+ww>width) ww=width-left;
       if(i==which-201){
         x=left;
         y=height-fh+gap;
-        w=ww-((i==LCARS_BOTTOM_SLOTS-1)?0:gap);
+        w=ww-((i==count-1)?0:gap);
         h=fh-gap;
         return w>0 && h>0;
         }
@@ -371,6 +394,7 @@ FXint LcarsFrame::buttonAt(FXint x,FXint y){
   for(FXint which=1; which<=3; which++){
     if(buttonBounds(which,bx,by,bw,bh) && bx<=x && x<bx+bw && by<=y && y<by+bh) return which;
     }
+  if(buttonBounds(301,bx,by,bw,bh) && bx<=x && x<bx+bw && by<=y && y<by+bh) return 301;
   for(FXint which=101; which<101+LCARS_RAIL_SLOTS; which++){
     if(buttonBounds(which,bx,by,bw,bh) && bx<=x && x<bx+bw && by<=y && y<by+bh) return which;
     }
@@ -436,6 +460,34 @@ void LcarsFrame::setRailEntry(FXint slot,const LcarsRailEntry& entry){
         }
       update();
       }
+    }
+  }
+
+
+// Change the number of visible rail buttons or the left rail width
+void LcarsFrame::setLeftCount(FXint count){
+  count=FXMAX(1,FXMIN(count,LCARS_RAIL_SLOTS));
+  if(leftcount!=count){
+    leftcount=count;
+    if(lcars){ recalc(); layout(); update(); }
+    }
+  }
+
+
+void LcarsFrame::setBottomCount(FXint count){
+  count=FXMAX(1,FXMIN(count,LCARS_BOTTOM_SLOTS));
+  if(bottomcount!=count){
+    bottomcount=count;
+    if(lcars){ recalc(); layout(); update(); }
+    }
+  }
+
+
+void LcarsFrame::setLeftWidth(FXint width){
+  width=FXMAX(0,FXMIN(width,600));
+  if(leftwidth!=width){
+    leftwidth=width;
+    if(lcars){ recalc(); layout(); update(); }
     }
   }
 
@@ -543,7 +595,8 @@ long LcarsFrame::onRightBtnPress(FXObject*,FXSelector,void* ptr){
   if(!lcars || !railPopup) return 0;
   FXint which=buttonAt(event->win_x,event->win_y);
   FXint slot=-1;
-  if(which>=101 && which<101+LCARS_RAIL_SLOTS) slot=which-101;
+  if(which==301) slot=LCARS_RAIL_HEADER_SLOT;
+  else if(which>=101 && which<101+LCARS_RAIL_SLOTS) slot=which-101;
   else if(which>=201 && which<201+LCARS_BOTTOM_SLOTS) slot=LCARS_RAIL_SLOTS+(which-201);
   if(slot>=0){
     railMenuSlot=slot;
@@ -805,14 +858,17 @@ void LcarsFrame::paintHeader(FXDCWindow& dc,FXint w){
   dc.setForeground(Lcars::black());
   dc.fillRectangle(0,0,w,h);
 
-  // Left cap block with the active profile name; carries the top-left elbow
-  drawBlock(dc,0,0,lw,h-gap,Lcars::gold(),corner,0,0,0);
+  // Left cap block with the mandatory corner entry; carries the top-left elbow
+  FXbool hdown=(pressedButton==301 && hoverButton==301);
+  FXColor capface=hdown ? Lcars::ink() : (hoverButton==301) ? Lcars::text() : Lcars::gold();
+  FXColor capink=hdown ? Lcars::text() : Lcars::ink();
+  drawBlock(dc,0,0,lw,h-gap,capface,corner,0,0,0);
   if(capfont){
-    FXString cap=profile.empty() ? FXString("SYS 742") : profile.upper();
+    FXString cap=railCaption(LCARS_RAIL_HEADER_SLOT);
     FXRectangle old=dc.getClipRectangle();
     dc.setClipRectangle(old*FXRectangle(0,0,(FXshort)lw,(FXshort)h));
     dc.setFont(capfont);
-    dc.setForeground(Lcars::ink());
+    dc.setForeground(capink);
     FXint cw=capfont->getTextWidth(cap);
     dc.drawText(FXMAX(sc(4),lw-cw-sc(8)),h-gap-sc(6),cap);
     dc.setClipRectangle(old);
@@ -937,7 +993,8 @@ void LcarsFrame::paintRails(FXDCWindow& dc,FXint w,FXint h){
     Lcars::orange(),Lcars::gold(),Lcars::peach(),Lcars::paleYellow(),
     Lcars::blue(),Lcars::purple(),Lcars::pink(),Lcars::orange(),Lcars::gold()
     };
-  for(FXint i=0; i<LCARS_RAIL_SLOTS; i++){
+  FXint lcount=FXMAX(1,FXMIN(leftcount,LCARS_RAIL_SLOTS));
+  for(FXint i=0; i<lcount; i++){
     FXint sx,sy,sw,sh;
     if(!buttonBounds(101+i,sx,sy,sw,sh)) continue;
     FXbool active=(railEntries[i].type==LCARS_RAIL_COMMAND && !railEntries[i].command.empty());
@@ -993,7 +1050,8 @@ void LcarsFrame::paintFooter(FXDCWindow& dc,FXint w,FXint h){
   dc.setForeground(Lcars::black());
   dc.fillRectangle(0,y,w,fh);
   FXColor colors[LCARS_BOTTOM_SLOTS]={ Lcars::gold(),Lcars::peach(),Lcars::blue(),Lcars::purple(),Lcars::pink() };
-  for(FXint i=0; i<LCARS_BOTTOM_SLOTS; i++){
+  FXint bcount=FXMAX(1,FXMIN(bottomcount,LCARS_BOTTOM_SLOTS));
+  for(FXint i=0; i<bcount; i++){
     FXint sx,sy,sw,sh;
     if(!buttonBounds(201+i,sx,sy,sw,sh)) continue;
     FXint slot=LCARS_RAIL_SLOTS+i;
@@ -1004,7 +1062,8 @@ void LcarsFrame::paintFooter(FXDCWindow& dc,FXint w,FXint h){
     FXColor ink=Lcars::ink();
     if(down){ face=Lcars::ink(); ink=Lcars::text(); }
     else if(active && hoverButton==201+i) face=Lcars::text();
-    drawBlock(dc,sx,sy,sw,sh,face,0,0,(i==LCARS_BOTTOM_SLOTS-1)?corner:0,(i==0)?corner:0);
+    FXbool last=(i==bcount-1);
+    drawBlock(dc,sx,sy,sw,sh,face,0,0,last?corner:0,(i==0)?corner:0);
     FXString cap=railCaption(slot);
     if(font && !cap.empty()){
       FXRectangle old=dc.getClipRectangle();
@@ -1012,7 +1071,7 @@ void LcarsFrame::paintFooter(FXDCWindow& dc,FXint w,FXint h){
       dc.setFont(font);
       dc.setForeground(ink);
       FXint tw=font->getTextWidth(cap);
-      FXint tx=(i==LCARS_BOTTOM_SLOTS-1) ? sx+sw-corner-tw :
+      FXint tx=last ? sx+sw-corner-tw :
                (i==0) ? sx+corner*2/3 :
                sx+FXMAX(sc(4),(sw-tw)/2);
       dc.drawText(tx,sy+(sh+font->getFontAscent()-font->getFontDescent())/2,cap);
@@ -1111,7 +1170,8 @@ long LcarsFrame::onLeftBtnRelease(FXObject*,FXSelector,void* ptr){
   pressedButton=0;
   if(grabbed()) ungrab();
   FXint slot=-1;
-  if(which>=101 && which<101+LCARS_RAIL_SLOTS) slot=which-101;
+  if(which==301) slot=LCARS_RAIL_HEADER_SLOT;
+  else if(which>=101 && which<101+LCARS_RAIL_SLOTS) slot=which-101;
   else if(which>=201 && which<201+LCARS_BOTTOM_SLOTS) slot=LCARS_RAIL_SLOTS+(which-201);
   if(slot>=0 && which==buttonAt(event->win_x,event->win_y)){
     const LcarsRailEntry& e=railEntries[slot];
