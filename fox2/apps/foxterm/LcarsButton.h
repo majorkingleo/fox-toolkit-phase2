@@ -38,6 +38,8 @@ class LcarsPillMenuButton : public FXMenuButton {
   FXDECLARE(LcarsPillMenuButton)
 protected:
   FXbool  lcars;
+  FXbool  rail;
+  FXFont *railFont;
   FXColor pillColor;
 protected:
   LcarsPillMenuButton(){}
@@ -45,6 +47,12 @@ public:
   LcarsPillMenuButton(FXComposite* p,const FXString& text,FXIcon* ic=nullptr,FXPopup* pup=nullptr,FXuint opts=FXuint(JUSTIFY_NORMAL)|FXuint(ICON_BEFORE_TEXT)|FXuint(MENUBUTTON_DOWN),FXint x=0,FXint y=0,FXint w=0,FXint h=0,FXint pl=DEFAULT_PAD,FXint pr=DEFAULT_PAD,FXint pt=DEFAULT_PAD,FXint pb=DEFAULT_PAD);
   void setLcars(FXbool on);
   void setPillColor(FXColor color);
+
+  /// Paint as a flat vertical rail block that opens its popup to the left
+  void setRail(FXbool on);
+
+  /// Font for the rail label; null selects the UI font
+  void setRailFont(FXFont* f);
   long onPaint(FXObject*,FXSelector,void*);
   };
 

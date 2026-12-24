@@ -13,6 +13,7 @@
 #include "fx.h"
 #include "LcarsFrame.h"
 #include "LcarsPalette.h"
+#include "LcarsButton.h"
 
 using namespace FX;
 
@@ -56,6 +57,9 @@ LcarsFrame::LcarsFrame(FXComposite* p,FXuint opts,FXint x,FXint y,FXint w,FXint 
   resizeY=0;
   resizeW=0;
   resizeH=0;
+  railProfile=nullptr;
+  railMenu=nullptr;
+  railHome=nullptr;
   titleFont=nullptr;
   labelFont=nullptr;
   titleFontDpi=0;
@@ -141,6 +145,8 @@ FXFont* LcarsFrame::makeAntonio(FXint num,FXint den,FXuint weight){
 
 // Drop both Antonio fonts
 void LcarsFrame::releaseFonts(){
+  if(railProfile) ((LcarsPillMenuButton*)railProfile)->setRailFont(nullptr);
+  if(railMenu) ((LcarsPillMenuButton*)railMenu)->setRailFont(nullptr);
   if(titleFont){ titleFont->destroy(); delete titleFont; titleFont=nullptr; }
   if(labelFont){ labelFont->destroy(); delete labelFont; labelFont=nullptr; }
   titleFontDpi=0;
@@ -162,7 +168,11 @@ FXFont* LcarsFrame::getLabelFont(){
   FXint dpivalue=getWindowDPI();
   if(titleFontDpi!=dpivalue) releaseFonts();
   titleFontDpi=dpivalue;
-  if(!labelFont) labelFont=makeAntonio(11,10,FXFont::Normal);
+  if(!labelFont){
+    labelFont=makeAntonio(11,10,FXFont::Normal);
+    if(railProfile) ((LcarsPillMenuButton*)railProfile)->setRailFont(labelFont);
+    if(railMenu) ((LcarsPillMenuButton*)railMenu)->setRailFont(labelFont);
+    }
   return labelFont;
   }
 
@@ -186,26 +196,26 @@ FXint LcarsFrame::leftRailWidth() const { return sc(LCARS_LEFT); }
 FXint LcarsFrame::rightRailWidth() const { return sc(LCARS_RIGHT); }
 
 
-// The three window controls are blocks at the bottom of the right rail:
-// minimize, maximize and close from top to bottom
+// The right rail stacks, below the header cap: minimize, maximize, close and
+// the slots of the profile and menu buttons (4 and 5)
 FXbool LcarsFrame::buttonBounds(FXint which,FXint& x,FXint& y,FXint& w,FXint& h) const {
-  if(!lcars || width<=0 || height<=0 || which<1 || which>3) return false;
-  FXint weights[3]={52,52,92};
-  FXint total=sc(weights[0])+sc(weights[1])+sc(weights[2]);
+  if(!lcars || width<=0 || height<=0 || which<1 || which>5) return false;
+  FXint weights[5]={52,52,92,142,100};
+  FXint total=0;
+  for(FXint k=0; k<5; k++) total+=sc(weights[k]);
   FXint span=height-headerHeight()-footerHeight();
-  FXint top=height-footerHeight();
+  FXint top=headerHeight();
   FXint scale=FXMIN(100,FXMAX(40,span*100/FXMAX(1,total)));
-  FXint gap=sc(3);
-  for(FXint i=3; i>=which; i--){
+  for(FXint i=1; i<=5; i++){
     FXint bh=sc(weights[i-1])*scale/100;
-    top-=bh;
     if(i==which){
       x=width-rightRailWidth();
       w=rightRailWidth();
       y=top;
-      h=bh-gap;
+      h=bh-sc(3);
       return true;
       }
+    top+=bh;
     }
   return false;
   }
@@ -233,10 +243,38 @@ FXint LcarsFrame::edgeAt(FXint x,FXint y) const {
   }
 
 
+// Remember the buttons that live in the rail in LCARS mode
+void LcarsFrame::setRailButtons(FXWindow* profilebutton,FXWindow* menubutton,FXComposite* home){
+  railProfile=profilebutton;
+  railMenu=menubutton;
+  railHome=home;
+  }
+
+
 // Switch the frame skin
 void LcarsFrame::setLcars(FXbool on){
   if(lcars!=on){
     lcars=on;
+    if(railProfile && railMenu && railHome){
+      LcarsPillMenuButton *pb=(LcarsPillMenuButton*)railProfile;
+      LcarsPillMenuButton *mb=(LcarsPillMenuButton*)railMenu;
+      if(on){
+        pb->reparent(this);
+        mb->reparent(this);
+        }
+      else{
+        pb->reparent(railHome);
+        mb->reparent(railHome);
+        railHome->recalc();
+        }
+      pb->setRail(on);
+      mb->setRail(on);
+      if(on){
+        FXFont *lf=getLabelFont();
+        pb->setRailFont(lf);
+        mb->setRailFont(lf);
+        }
+      }
     hoverButton=0;
     pressedButton=0;
     dragging=false;
@@ -298,6 +336,15 @@ void LcarsFrame::layout(){
   if(content && content->shown()){
     content->position(cx,cy,cw,ch);
     content->layout();
+    }
+  FXint bx,by,bw,bh;
+  if(railProfile && buttonBounds(4,bx,by,bw,bh)){
+    railProfile->position(bx,by,bw,bh);
+    railProfile->show();
+    }
+  if(railMenu && buttonBounds(5,bx,by,bw,bh)){
+    railMenu->position(bx,by,bw,bh);
+    railMenu->show();
     }
   if(shell) shell->setCornerRadius(sc(LCARS_CORNER),0,0,width,height);
   flags&=~FLAG_DIRTY;
@@ -487,23 +534,16 @@ void LcarsFrame::paintRails(FXDCWindow& dc,FXint w,FXint h){
     if(y>=h-bottom) break;
     }
 
-  // Right rail: decorative blocks above the window controls
+  // Right rail: window controls, the profile and menu buttons (real widgets
+  // placed by layout), then a SUBSYSTEM block for the remaining height
   FXint bx,by,bw,bh;
+  FXint decoStart=top;
+  if(buttonBounds(5,bx,by,bw,bh)) decoStart=by+bh+gap;
   FXint decoEnd=h-bottom;
-  if(buttonBounds(1,bx,by,bw,bh)) decoEnd=by-gap;
-  FXint decoSpan=decoEnd+gap-top;
+  FXint decoSpan=decoEnd+gap-decoStart;
   if(decoSpan>=sc(20)){
-    static const FXchar* rlabels[]={ "SECTOR","SUBSYSTEM" };
-    FXColor rcolors[]={ Lcars::peach(),Lcars::orange() };
-    FXint rcount=(decoSpan>=sc(110)) ? 2 : 1;
-    FXint firstseg=(rcount==2) ? decoSpan*2/5 : decoSpan;
-    FXint ry=top;
-    for(FXint i=0; i<rcount; i++){
-      FXint seg=(i==0) ? firstseg : decoEnd+gap-ry;
-      drawBlock(dc,w-rw,ry,rw,seg-gap,rcolors[i],0,0,0,0);
-      drawVerticalText(dc,w-rw,ry+sc(2),seg-gap-sc(4),rlabels[i],Lcars::ink());
-      ry+=seg;
-      }
+    drawBlock(dc,w-rw,decoStart,rw,decoSpan-gap,Lcars::orange(),0,0,0,0);
+    drawVerticalText(dc,w-rw,decoStart+sc(2),decoSpan-gap-sc(4),"SUBSYSTEM",Lcars::ink());
     }
   paintButtons(dc,w);
   }
