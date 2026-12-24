@@ -217,7 +217,7 @@ FXint FXPopup::getDefaultWidth(){
       }
     }
   if(!(options&POPUP_HORIZONTAL)) wcum=wmax;
-  return wcum+(border<<1)+(shadowMargin()<<1);
+  return wcum+(surfaceInset()<<1);
   }
 
 
@@ -245,7 +245,7 @@ FXint FXPopup::getDefaultHeight(){
       }
     }
   if(options&POPUP_HORIZONTAL) hcum=hmax;
-  return hcum+(border<<1)+(shadowMargin()<<1);
+  return hcum+(surfaceInset()<<1);
   }
 
 
@@ -262,7 +262,7 @@ void FXPopup::layout(){
   FXint inset=0;
 
   // Children sit inside the border and inside the margin the shadow needs
-  inset=shadowMargin()+border;
+  inset=surfaceInset();
 
   // Horizontal
   if(options&POPUP_HORIZONTAL){
@@ -481,6 +481,17 @@ void FXPopup::drawFrame(FXDCWindow& dc,FXint x,FXint y,FXint w,FXint h){
 // draw one, which keeps the classic chrome exactly as it was
 FXint FXPopup::shadowMargin() const {
   return getApp()->getStyle()->shadowMargin(getDisplayScale());
+  }
+
+
+// Space between the window edge and the children: the shadow margin plus the
+// border, and for a rounded surface enough to keep the rows off the corner
+// arcs, which would otherwise be painted over by the row backgrounds
+FXint FXPopup::surfaceInset() const {
+  FXint radius=getApp()->getTheme()->metric(METRIC_CORNER_RADIUS,getDisplayScale());
+  FXint inset=border;
+  if(0<radius) inset=FXMAX(inset,(radius*3+9)/10);
+  return shadowMargin()+inset;
   }
 
 

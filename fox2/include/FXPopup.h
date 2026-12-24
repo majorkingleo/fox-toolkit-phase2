@@ -76,6 +76,7 @@ protected:
   void drawFrame(FXDCWindow& dc,FXint x,FXint y,FXint w,FXint h);
   void shapePopup();
   FXint shadowMargin() const;
+  FXint surfaceInset() const;
 private:
   FXPopup(const FXPopup&);
   FXPopup &operator=(const FXPopup&);
