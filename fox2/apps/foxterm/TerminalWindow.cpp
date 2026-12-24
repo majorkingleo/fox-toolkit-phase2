@@ -26,10 +26,22 @@
 #include "LcarsButton.h"
 #include "HistoryDialog.h"
 #include "icons.h"
+#include <time.h>
 
 using namespace FX;
 
 /*******************************************************************************/
+
+// Format a scrollback row timestamp with the locale date and time format
+static FXString formatHistoryTime(FXTime stamp){
+  FXchar buffer[128];
+  if(stamp<=0) return FXString::null;
+  time_t when=(time_t)(stamp/1000000000LL);
+  struct tm local=*localtime(&when);
+  if(strftime(buffer,sizeof(buffer),"%c",&local)<=0) return FXString::null;
+  return FXString(buffer);
+  }
+
 
 static FXint settingInt(FXApp* app,const FXchar* key,FXint fallback){
   FXint value=app->reg().readIntEntry("WINDOW",key,fallback);
@@ -161,7 +173,7 @@ FXIMPLEMENT(TerminalWindow,FXMainWindow,TerminalWindowMap,ARRAYNUMBER(TerminalWi
 
 
 // Construct
-TerminalWindow::TerminalWindow(FXApp* a,const FXTerminalLaunch& l,const FXString& active,FXbool withtab,FXbool withrestore):FXMainWindow(a,"FoxTerm",nullptr,nullptr,DECOR_ALL,settingInt(a,"x",80),settingInt(a,"y",80),settingInt(a,"w",900),settingInt(a,"h",620)),frame(nullptr),launch(l),activeprofile(active),current(-1),contexttab(-1),themePreset(0),autostart(withtab),skin(SKIN_NORMAL),transparencyMode(TRANSPARENCY_OFF),backgroundOpacity(100),fontZoom(0),restore(withrestore),showTimestamps(true),idleGapSeconds(300),historydialog(nullptr),formathelpdialog(nullptr),bigicon(nullptr),smallicon(nullptr){
+TerminalWindow::TerminalWindow(FXApp* a,const FXTerminalLaunch& l,const FXString& active,FXbool withtab,FXbool withrestore):FXMainWindow(a,"FoxTerm",nullptr,nullptr,DECOR_ALL,settingInt(a,"x",80),settingInt(a,"y",80),settingInt(a,"w",900),settingInt(a,"h",620)),frame(nullptr),launch(l),activeprofile(active),current(-1),contexttab(-1),themePreset(0),autostart(withtab),skin(SKIN_NORMAL),transparencyMode(TRANSPARENCY_OFF),backgroundOpacity(100),fontZoom(0),restore(withrestore),showTimestamps(true),idleGapSeconds(300),statusmessage(false),historydialog(nullptr),formathelpdialog(nullptr),bigicon(nullptr),smallicon(nullptr){
   {
     FXRegistry& reg=a->reg();
     const FXchar* skinname=reg.readStringEntry("APPEARANCE","skin","normal");
@@ -1099,6 +1111,7 @@ void TerminalWindow::updateLcarsTitle(){
       }
     frame->setHistoryTime(history);
     }
+  updateFooter();
   }
 
 
@@ -1222,8 +1235,32 @@ void TerminalWindow::saveSession(){
   }
 
 
+// Show or hide the scrollback timestamp in the normal-skin footer line
+void TerminalWindow::updateFooter(){
+  FXString text;
+  if(!status || statusmessage) return;
+  if(skin!=SKIN_LCARS && 0<=current && current<(FXint)tabs.size() && tabs[current].view){
+    if(!tabs[current].view->isFollowOutput()) text=formatHistoryTime(tabs[current].view->getVisibleHistoryTime());
+    }
+  if(!text.empty()){
+    if(status->getText()!=text) status->setText(text);
+    if(!status->shown()){
+      status->show();
+      contents->recalc();
+      layout();
+      }
+    }
+  else if(status->shown()){
+    status->hide();
+    contents->recalc();
+    layout();
+    }
+  }
+
+
 // Show the status line; a transient text hides itself again after a while
 void TerminalWindow::showStatus(const FXString& text,FXbool transient){
+  statusmessage=true;
   status->setText(text);
   if(!status->shown()){
     status->show();
@@ -1235,14 +1272,11 @@ void TerminalWindow::showStatus(const FXString& text,FXbool transient){
   }
 
 
-// Hide the status line
+// Hide the status line, then fall back to the scrollback timestamp if needed
 void TerminalWindow::hideStatus(){
+  statusmessage=false;
   getApp()->removeTimeout(this,ID_STATUSHIDE);
-  if(status->shown()){
-    status->hide();
-    contents->recalc();
-    layout();
-    }
+  updateFooter();
   }
 
 

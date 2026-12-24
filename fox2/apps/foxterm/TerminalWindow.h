@@ -116,6 +116,7 @@ protected:
   FXTerminalLogOptions logoptions;     // session log settings
   FXbool            showTimestamps;    // history view shows timestamps
   FXint             idleGapSeconds;    // idle gap threshold for history view
+  FXbool            statusmessage;     // footer line shows a status message
   HistoryDialog    *historydialog;     // non-modal session history window
   FXDialogBox      *formathelpdialog;  // currently open non-modal clock format help
   FXIcon           *bigicon;           // application window icon
@@ -162,6 +163,8 @@ protected:
   void updateSkinMenu();
   void showStatus(const FXString& text,FXbool transient=true);
   void hideStatus();
+  /// Show or hide the scrollback timestamp in the normal-skin footer line
+  void updateFooter();
   const TerminalProfile& tabProfile(FXint index) const;
   FXbool confirmCloseTab(FXint index);
   FXbool confirmQuit();

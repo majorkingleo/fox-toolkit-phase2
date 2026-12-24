@@ -137,7 +137,8 @@ application banner, system captions, the tab count, the active profile and a
 \fBFooter\fR widget in the rightmost block. At the live terminal bottom it is
 blank; while the active terminal is scrolled back it shows the date and time
 of the visible history row. An empty Footer format uses the locale date
-and time format (strftime \fB%c\fR).
+and time format (strftime \fB%c\fR). The normal skin shows the same
+timestamp in its bottom status line while scrolled back.
 .PP
 In LCARS mode on Wayland the top level window is borderless and asks the
 compositor for client-side decorations, so the desktop window manager draws no
