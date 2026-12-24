@@ -133,7 +133,9 @@ static void scanWsl(std::vector<ShellCandidate>& shells){
       FXString subkey=FXString("Software\\Microsoft\\Windows\\CurrentVersion\\Lxss\\")+subname;
       FXString distro=readRegString(HKEY_CURRENT_USER,subkey.text(),"DistributionName",0);
       if(distro.empty()) continue;
-      FXString command="wsl.exe -d \""+distro+"\"";
+      // wsl.exe takes the distribution name unquoted; quotes are kept as
+      // part of the name and fail with WSL_E_DISTRO_NOT_FOUND
+      FXString command="wsl.exe -d "+distro;
       addWslCandidate(shells,"WSL "+distro,command);
       count++;
       }

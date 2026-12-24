@@ -1961,6 +1961,11 @@ void TerminalWindow::loadRail(){
     e.label=reg.readStringEntry("LCARS_RAIL",key.text(),e.label.text());
     key.format("command%d",i);
     e.command=reg.readStringEntry("LCARS_RAIL",key.text(),e.command.text());
+    // Old scans quoted the WSL distribution name, which wsl.exe does not accept
+    if(e.command.length()>13 && e.command.left(11)=="wsl.exe -d " && e.command[11]=='"' && e.command[e.command.length()-1]=='"'){
+      FXString distro=e.command.mid(12,e.command.length()-13);
+      if(distro.find(' ')<0) e.command="wsl.exe -d "+distro;
+      }
     key.format("format%d",i);
     e.format=reg.readStringEntry("LCARS_RAIL",key.text(),e.format.text());
     // The rightmost footer block is the Footer widget; migrate old default
