@@ -495,6 +495,15 @@ FXbool FXTopWindow::startDrag(){
   }
 
 
+// Start an interactive resize, driven by the compositor
+FXbool FXTopWindow::startResize(FXint edge){
+  if(edge<=0 || (edge&~15)!=0) return false;
+  if((edge&(RESIZE_EDGE_TOP|RESIZE_EDGE_BOTTOM))==(RESIZE_EDGE_TOP|RESIZE_EDGE_BOTTOM)) return false;
+  if((edge&(RESIZE_EDGE_LEFT|RESIZE_EDGE_RIGHT))==(RESIZE_EDGE_LEFT|RESIZE_EDGE_RIGHT)) return false;
+  return fxwaylandStartResize(fxwayland(getApp()->getDisplay()),xid,edge);
+  }
+
+
 // Request for toplevel window resize
 void FXTopWindow::resize(FXint w,FXint h){
   FXWindow::resize(w,h);

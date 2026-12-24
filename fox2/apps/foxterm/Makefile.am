@@ -12,6 +12,12 @@ foxterm_LDFLAGS = -mwindows
 endif
 
 foxterm_SOURCES = \
+LcarsButton.h \
+LcarsButton.cpp \
+LcarsFrame.h \
+LcarsFrame.cpp \
+LcarsPalette.h \
+LcarsPalette.cpp \
 Profiles.h \
 Profiles.cpp \
 TerminalTabBar.h \

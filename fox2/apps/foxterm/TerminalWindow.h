@@ -35,6 +35,9 @@
 
 namespace FX {
 class TerminalTabBar;
+class LcarsFrame;
+class LcarsPillButton;
+class LcarsPillMenuButton;
 }
 
 
@@ -57,13 +60,14 @@ struct TerminalTab {
 class TerminalWindow : public FXMainWindow {
   FXDECLARE(TerminalWindow)
 protected:
+  FX::LcarsFrame    *frame;
   FXVerticalFrame *contents;
   FXHorizontalFrame *tabrow;
   FX::TerminalTabBar *tabbar;
-  FXButton         *newbutton;
-  FXMenuButton     *profilebutton;
+  FX::LcarsPillButton *newbutton;
+  FX::LcarsPillMenuButton *profilebutton;
   FXMenuPane       *profilemenu;
-  FXMenuButton     *menubutton;
+  FX::LcarsPillMenuButton *menubutton;
   FXMenuPane       *mainmenu;
   FXMenuPane       *contextmenu;
   FXMenuPane       *encodingmenu;
@@ -71,12 +75,15 @@ protected:
   FXMenuPane       *transparencymenu;
   FXMenuPane       *bgopacitymenu;
   FXMenuPane       *thememenu;
+  FXMenuPane       *skinmenu;
   FXMenuRadio      *classicTheme;
   FXMenuRadio      *darkTheme;
   FXMenuRadio      *breezeTheme;
   FXMenuRadio      *breezeDarkTheme;
   FXMenuRadio      *breezeDarkLayanTheme;
   FXMenuRadio      *bonaFidesDarkTheme;
+  FXMenuRadio      *normalSkin;
+  FXMenuRadio      *lcarsSkin;
   FXCanvas         *rule;
   FXSwitcher       *switcher;
   FXLabel          *status;
@@ -91,6 +98,7 @@ protected:
   FXint             contexttab;        // tab the tab strip menu belongs to
   FXuint            themePreset;       // THEME_PRESET_xxx of the theme in use
   FXbool            autostart;
+  FXint             skin;              // SKIN_NORMAL or SKIN_LCARS
   FXint             transparencyMode;  // requested transparency mode
   FXint             backgroundOpacity; // 0..100
   FXint             fontZoom;          // font size steps, remembered between runs
@@ -114,6 +122,8 @@ protected:
   void updateThemeMenu();
   void terminateTabs();
   void applyTransparency();
+  void applySkin();
+  void updateSkinMenu();
   void showStatus(const FXString& text,FXbool transient=true);
   void hideStatus();
   const TerminalProfile& tabProfile(FXint index) const;
@@ -295,6 +305,15 @@ public:
   /// Switch the application theme and remember it in the registry
   long onTheme(FXObject*,FXSelector sel,void*);
 
+  /// Switch the foxterm skin (normal or LCARS)
+  long onSkin(FXObject*,FXSelector sel,void*);
+
+  /// Set the global skin on every open window and save it
+  void setSkinSettings(FXint value);
+
+  /// Return the skin setting of this window
+  FXint getSkinSetting() const { return skin; }
+
   /// Show About
   long onCmdAbout(FXObject*,FXSelector,void*);
 public:
@@ -341,6 +360,8 @@ public:
     ID_THEME_BREEZE_DARK,
     ID_THEME_BREEZE_DARK_LAYAN,
     ID_THEME_BONAFIDES_DARK,
+    ID_SKIN_NORMAL,
+    ID_SKIN_LCARS,
     ID_ABOUT,
     ID_QUIT,
     ID_FONT_PREVIEW,

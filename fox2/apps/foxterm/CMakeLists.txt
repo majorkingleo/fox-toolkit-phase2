@@ -1,4 +1,7 @@
 add_executable(foxterm
+  LcarsButton.cpp
+  LcarsFrame.cpp
+  LcarsPalette.cpp
   Profiles.cpp
   TerminalTabBar.cpp
   TerminalWindow.cpp

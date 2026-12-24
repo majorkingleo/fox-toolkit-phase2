@@ -1072,12 +1072,13 @@ static FXbool resizeStore(FXWaylandSurface* s,FXint w,FXint h){
   }
 
 
-// Ask the compositor to resize a toplevel from its bottom right corner
-FXbool fxwaylandStartResize(FXWaylandApp* app,FXID window){
+// Ask the compositor to resize a toplevel from an edge or corner
+FXbool fxwaylandStartResize(FXWaylandApp* app,FXID window,FXint edge){
   FXWaylandSurface* s;
   if(!app || !app->seat || !app->pointerserial) return false;
   if((s=fxwaylandShellSurface(app,window))==nullptr || !s->toplevel) return false;
-  xdg_toplevel_resize(s->toplevel,app->seat,app->pointerserial,XDG_TOPLEVEL_RESIZE_EDGE_BOTTOM_RIGHT);
+  if(edge<=0 || (edge&~15)!=0) return false;
+  xdg_toplevel_resize(s->toplevel,app->seat,app->pointerserial,(uint32_t)edge);
   fxwaylandTrace("resize window %u with serial %u\n",(unsigned int)window,app->pointerserial);
   return true;
   }

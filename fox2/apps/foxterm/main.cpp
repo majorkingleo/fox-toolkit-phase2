@@ -50,7 +50,8 @@ static void usage(const FXchar* program){
   printf("Usage: %s [--profile NAME] [--term vt100|xterm]\n",program);
   printf("       [--working-directory DIR] [--opacity PERCENT]\n");
   printf("       [--transparency off|window|background]\n");
-  printf("       [--background-opacity PERCENT] [--execute COMMAND [ARG...]]\n");
+  printf("       [--background-opacity PERCENT] [--skin normal|lcars]\n");
+  printf("       [--execute COMMAND [ARG...]]\n");
   printf("\n");
   printf("  --profile NAME              select a profile (default)\n");
   printf("  --term vt100|xterm          select the emulation profile\n");
@@ -58,6 +59,7 @@ static void usage(const FXchar* program){
   printf("  --opacity PERCENT           set whole-window opacity (0..100)\n");
   printf("  --transparency MODE         off, window or background\n");
   printf("  --background-opacity PCT    background opacity (0..100)\n");
+  printf("  --skin normal|lcars         select the window skin\n");
   printf("  --execute COMMAND           run COMMAND directly without a shell\n");
   printf("  --help                      show this help\n");
   printf("  --version                   show the FOX version\n");
@@ -75,6 +77,7 @@ int main(int argc,char* argv[]){
   FXint opacity=-1;
   FXint transparency=-1;
   FXint backgroundopacity=-1;
+  FXint skin=-1;
   FXint kind=TERMINAL_XTERM;
   FXApp application("FoxTerm");
   TerminalWindow *window;
@@ -126,6 +129,16 @@ int main(int argc,char* argv[]){
       backgroundopacity=FXCLAMP(0,parsed,100);
       continue;
       }
+    if(strcmp(argv[i],"--skin")==0 && i+1<argc){
+      FXString name(argv[++i]);
+      if(name=="normal") skin=0;
+      else if(name=="lcars") skin=1;
+      else{
+        fprintf(stderr,"%s: unknown skin %s\n",argv[0],name.text());
+        return 2;
+        }
+      continue;
+      }
     if(strcmp(argv[i],"--working-directory")==0 && i+1<argc){
       directory=argv[++i];
       continue;
@@ -174,6 +187,7 @@ int main(int argc,char* argv[]){
   application.addSignal(SIGINT,window,TerminalWindow::ID_QUIT);
   new FXToolTip(&application,0);
   application.create();
+  if(skin>=0) window->setSkinSettings(skin);
   if(opacity>=0 || transparency>=0 || backgroundopacity>=0){
     FXint mode=window->getTransparencyModeSetting();
     FXint bgopacity=window->getBackgroundOpacitySetting();

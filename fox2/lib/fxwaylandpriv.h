@@ -374,8 +374,8 @@ void fxwaylandSetCursor(FXWaylandApp* app,FXWindow* window,FXWindow* grabwindow)
 /// compositor is told again
 void fxwaylandCursorChanged(FXWindow* window);
 
-/// Ask the compositor to resize a toplevel with the corner under the pointer
-FXbool fxwaylandStartResize(FXWaylandApp* app,FXID window);
+/// Ask the compositor to resize a toplevel from the given edge or corner
+FXbool fxwaylandStartResize(FXWaylandApp* app,FXID window,FXint edge=2|8);
 
 /// Title of a shell, as shown in a client side title bar
 void fxwaylandSetTitle(FXWaylandSurface* surf,const FXString& title);

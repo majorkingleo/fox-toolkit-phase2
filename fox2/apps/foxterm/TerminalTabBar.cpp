@@ -20,6 +20,7 @@
 ********************************************************************************/
 #include "fx.h"
 #include "TerminalTabBar.h"
+#include "LcarsPalette.h"
 
 using namespace FX;
 
@@ -81,6 +82,7 @@ TerminalTabBar::TerminalTabBar(FXComposite* p,FXObject* tgt,FXSelector sel,FXuin
   viewX=0;
   viewW=0;
   lastWidth=0;
+  lcars=false;
   overflow=false;
   scrollBack=false;
   scrollForward=false;
@@ -113,8 +115,8 @@ void TerminalTabBar::applyTheme(FXTheme* theme){
   font=getApp()->retargetRoleFont(font,FONT_UI,getWindowDPI());
   setPadLeft(px(this,2));
   setPadRight(px(this,2));
-  setPadTop(px(this,2));
-  setPadBottom(px(this,2));
+  setPadTop(px(this,lcars ? 3 : 2));
+  setPadBottom(px(this,lcars ? 3 : 2));
   recalc();
   layout();
   update();
@@ -123,7 +125,23 @@ void TerminalTabBar::applyTheme(FXTheme* theme){
 
 // Default height
 FXint TerminalTabBar::getDefaultHeight(){
-  return font ? font->getFontHeight()+getPadTop()+getPadBottom() : 24;
+  FXint h=font ? font->getFontHeight()+getPadTop()+getPadBottom() : 24;
+  return lcars ? FXMAX(h,px(this,26)) : h;
+  }
+
+
+// Switch the LCARS strip skin
+void TerminalTabBar::setLcars(FXbool on){
+  if(lcars!=on){
+    lcars=on;
+    setPadLeft(px(this,2));
+    setPadRight(px(this,2));
+    setPadTop(px(this,lcars ? 3 : 2));
+    setPadBottom(px(this,lcars ? 3 : 2));
+    recalc();
+    layout();
+    update();
+    }
   }
 
 
@@ -385,6 +403,42 @@ void TerminalTabBar::paintButtons(FXDCWindow& dc){
   FXPoint points[3];
   FXint x,y,w,h,cx,cy,a;
   if(hotButton && !underCursor()) hotButton=0;
+  if(lcars){
+    FXColor colors[3]={ Lcars::blue(),Lcars::purple(),Lcars::gold() };
+    for(FXint which=1; which<=3; which++){
+      FXbool enabled;
+      FXColor face;
+      if(!buttonBounds(which,x,y,w,h)) continue;
+      enabled=(which==1) ? scrollBack : (which==2) ? scrollForward : true;
+      face=colors[(which-1)%3];
+      if(!enabled) face=Lcars::dim();
+      else if(hotButton==which) face=Lcars::peach();
+      FXint inset=px(this,2);
+      getApp()->getStyle()->drawRoundedRectangle(dc,x+inset,inset,w-2*inset,FXMAX(1,height-2*inset),FXMIN(height/2,w/2),face,face,0);
+      dc.setForeground(Lcars::ink());
+      cx=x+w/2;
+      cy=height/2;
+      a=FXMAX(px(this,3),buttonSize/5);
+      if(a>(height-4)/2) a=FXMAX(2,(height-4)/2);
+      if(which==1){
+        points[0].x=(FXshort)(cx+a); points[0].y=(FXshort)(cy-a);
+        points[1].x=(FXshort)(cx+a); points[1].y=(FXshort)(cy+a);
+        points[2].x=(FXshort)(cx-a); points[2].y=(FXshort)(cy);
+        }
+      else if(which==2){
+        points[0].x=(FXshort)(cx-a); points[0].y=(FXshort)(cy-a);
+        points[1].x=(FXshort)(cx-a); points[1].y=(FXshort)(cy+a);
+        points[2].x=(FXshort)(cx+a); points[2].y=(FXshort)(cy);
+        }
+      else{
+        points[0].x=(FXshort)(cx-a); points[0].y=(FXshort)(cy-a/2);
+        points[1].x=(FXshort)(cx+a); points[1].y=(FXshort)(cy-a/2);
+        points[2].x=(FXshort)(cx);   points[2].y=(FXshort)(cy+a/2);
+        }
+      dc.fillPolygon(points,3);
+      }
+    return;
+    }
   for(FXint which=1; which<=3; which++){
     FXbool enabled;
     FXColor color;
@@ -420,9 +474,68 @@ void TerminalTabBar::paintButtons(FXDCWindow& dc){
   }
 
 
+// Paint the LCARS strip: dark background, black active tab with an amber
+// outline, colored inactive pills and matching overflow buttons.
+void TerminalTabBar::paintLcars(FXDCWindow& dc,FXEvent* event){
+  FXColor colors[]={ Lcars::orange(),Lcars::peach(),Lcars::blue(),Lcars::purple(),Lcars::pink(),Lcars::gold(),Lcars::red() };
+  FXint tabheight=this->height;
+  dc.setForeground(Lcars::black());
+  dc.fillRectangle(event->rect.x,event->rect.y,event->rect.w,event->rect.h);
+  if(!font) return;
+  if(widths.size()!=titles.size()) layout();
+  FXint inset=px(this,3);
+  FXint pillh=FXMAX(1,tabheight-2*inset);
+  if(0<viewW && !widths.empty()){
+    FXRectangle oldclip=dc.getClipRectangle();
+    FXRectangle viewrect((FXshort)viewX,0,(FXshort)viewW,(FXshort)height);
+    dc.setClipRectangle(oldclip*viewrect);
+    dc.setFont(font);
+    FXint left=viewX+shift;
+    for(FXint i=0; i<(FXint)titles.size(); i++){
+      FXint w=widths[i];
+      FXint right=left+w;
+      if(right>viewX && left<viewX+viewW && right>event->rect.x && left<event->rect.x+event->rect.w){
+        FXbool active=(i==current);
+        FXColor face=active ? Lcars::black() : colors[i%ARRAYNUMBER(colors)];
+        if(!active && i==hover) face=Lcars::paleYellow();
+        FXint pillx=left+px(this,2);
+        FXint pillw=FXMAX(1,w-px(this,4));
+        FXint radius=FXMIN(pillh/2,px(this,8));
+        if(active){
+          getApp()->getStyle()->drawRoundedRectangle(dc,pillx,inset,pillw,pillh,radius,Lcars::black(),Lcars::amber(),FXMAX(1,px(this,1)));
+          }
+        else{
+          getApp()->getStyle()->drawRoundedRectangle(dc,pillx,inset,pillw,pillh,radius,face,face,0);
+          }
+        FXint cross=px(this,3);
+        FXint cxp=right-px(this,12);
+        FXint cyp=inset+pillh/2;
+        FXString caption=elideTitle(titles[i],font,FXMAX(0,pillw-px(this,28)));
+        dc.setForeground(active ? Lcars::text() : Lcars::ink());
+        if(!caption.empty()){
+          dc.drawText(pillx+px(this,8),inset+(pillh+font->getFontAscent()-font->getFontDescent())/2,caption);
+          }
+        if(active) dc.setForeground(Lcars::amber());
+        else dc.setForeground(Lcars::ink());
+        dc.drawLine(cxp-cross,cyp-cross,cxp+cross,cyp+cross);
+        dc.drawLine(cxp-cross,cyp+cross,cxp+cross,cyp-cross);
+        }
+      left=right;
+      }
+    dc.setClipRectangle(oldclip);
+    }
+  paintButtons(dc);
+  }
+
+
 // Paint the strip
 long TerminalTabBar::onPaint(FXObject*,FXSelector,void* ptr){
   FXEvent* event=(FXEvent*)ptr;
+  if(lcars){
+    FXDCWindow dc(this,event);
+    paintLcars(dc,event);
+    return 1;
+    }
   FXDCWindow dc(this,event);
   FXTheme* theme=getApp()->getTheme();
   FXint tabheight=this->height;
