@@ -20,11 +20,11 @@ using namespace FX;
 
 namespace FX {
 
-#define LCARS_HEADER   34
+#define LCARS_HEADER   40
 #define LCARS_FOOTER   28
 #define LCARS_LEFT     72
 #define LCARS_RIGHT    40
-#define LCARS_CORNER   14
+#define LCARS_CORNER   40
 #define LCARS_GAP      3
 #define LCARS_CONTROL_W 24
 
@@ -58,6 +58,7 @@ LcarsFrame::LcarsFrame(FXComposite* p,FXuint opts,FXint x,FXint y,FXint w,FXint 
   resizeW=0;
   resizeH=0;
   titleFont=nullptr;
+  labelFont=nullptr;
   titleFontDpi=0;
   flags|=FLAG_ENABLED|FLAG_SHOWN;
   }
@@ -111,22 +112,15 @@ static FXbool ensureLcarsTitleFontLoaded(){
   }
 
 
-// Return the Antonio title font for the current monitor DPI
-FXFont* LcarsFrame::getTitleFont(){
-  FXint dpivalue=getWindowDPI();
-  if(titleFont && titleFontDpi==dpivalue) return titleFont;
-  if(titleFont){
-    titleFont->destroy();
-    delete titleFont;
-    titleFont=nullptr;
-    }
-  titleFontDpi=dpivalue;
+// Create an Antonio font scaled relative to the UI font; null when missing
+FXFont* LcarsFrame::makeAntonio(FXint num,FXint den,FXuint weight){
   if(!ensureLcarsTitleFontLoaded()) return nullptr;
-  FXFont *base=getApp()->getRoleFont(FONT_UI,dpivalue);
+  FXFont *base=getApp()->getRoleFont(FONT_UI,getWindowDPI());
   if(!base) return nullptr;
   FXFontDesc desc=base->getFontDesc();
   fxstrlcpy(desc.face,"Antonio",sizeof(desc.face));
-  desc.weight=FXFont::Bold;
+  desc.size=(FXushort)(desc.size*num/den);
+  desc.weight=(FXushort)weight;
   desc.flags=(desc.flags&~(FXFont::Mono|FXFont::Cell|FXFont::Fixed))|FXFont::Swiss|FXFont::Scalable;
   FXFont *font=new FXFont(getApp(),desc);
   try{
@@ -142,20 +136,42 @@ FXFont* LcarsFrame::getTitleFont(){
     delete font;
     return nullptr;
     }
-  titleFont=font;
+  return font;
+  }
+
+
+// Drop both Antonio fonts
+void LcarsFrame::releaseFonts(){
+  if(titleFont){ titleFont->destroy(); delete titleFont; titleFont=nullptr; }
+  if(labelFont){ labelFont->destroy(); delete labelFont; labelFont=nullptr; }
+  titleFontDpi=0;
+  }
+
+
+// Large Antonio font for header text, rebuilt when the monitor DPI changes
+FXFont* LcarsFrame::getTitleFont(){
+  FXint dpivalue=getWindowDPI();
+  if(titleFontDpi!=dpivalue) releaseFonts();
+  titleFontDpi=dpivalue;
+  if(!titleFont) titleFont=makeAntonio(17,10,FXFont::Bold);
   return titleFont;
   }
 
 
-// Re-apply theme; the title font follows the new UI font size
+// Small Antonio font for rail and footer labels
+FXFont* LcarsFrame::getLabelFont(){
+  FXint dpivalue=getWindowDPI();
+  if(titleFontDpi!=dpivalue) releaseFonts();
+  titleFontDpi=dpivalue;
+  if(!labelFont) labelFont=makeAntonio(11,10,FXFont::Normal);
+  return labelFont;
+  }
+
+
+// Re-apply theme; the Antonio fonts follow the new UI font size
 void LcarsFrame::applyTheme(FXTheme* theme){
   FXComposite::applyTheme(theme);
-  if(titleFont){
-    titleFont->destroy();
-    delete titleFont;
-    titleFont=nullptr;
-    }
-  titleFontDpi=0;
+  releaseFonts();
   }
 
 
@@ -177,7 +193,7 @@ FXbool LcarsFrame::buttonBounds(FXint which,FXint& x,FXint& y,FXint& w,FXint& h)
   w=sc(LCARS_CONTROL_W);
   h=FXMAX(sc(16),headerHeight()-sc(10));
   y=(headerHeight()-h)/2;
-  FXint right=width-sc(5);
+  FXint right=width-rightRailWidth()-sc(8);
   if(which==3) x=right-w;
   else if(which==2) x=right-2*w-sc(4);
   else if(which==1) x=right-3*w-2*sc(4);
@@ -279,6 +295,35 @@ void LcarsFrame::layout(){
   }
 
 
+// Draw a block whose corners are individually rounded (radius 0 = square).
+// The corner squares are cleared to black first so elbows read as cut-outs.
+void LcarsFrame::drawBlock(FXDCWindow& dc,FXint x,FXint y,FXint w,FXint h,FXColor face,FXint tl,FXint tr,FXint br,FXint bl){
+  if(w<=0 || h<=0) return;
+  FXint maxr=FXMIN(w,h)/2;
+  FXint radii[4]={tl,tr,br,bl};
+  FXint big=0;
+  for(FXint i=0; i<4; i++){
+    radii[i]=FXMIN(radii[i],maxr);
+    big=FXMAX(big,radii[i]);
+    }
+  dc.setForeground(face);
+  dc.fillRectangle(x,y,w,h);
+  if(big<=0) return;
+  FXRectangle old=dc.getClipRectangle();
+  for(FXint i=0; i<4; i++){
+    FXint r=radii[i];
+    if(r<=0) continue;
+    FXint cx=(i==0||i==3) ? x : x+w-r;
+    FXint cy=(i==0||i==1) ? y : y+h-r;
+    dc.setClipRectangle(old*FXRectangle((FXshort)cx,(FXshort)cy,(FXshort)r,(FXshort)r));
+    dc.setForeground(Lcars::black());
+    dc.fillRectangle(cx,cy,r,r);
+    getApp()->getStyle()->drawRoundedRectangle(dc,x,y,w,h,r,face,face,0);
+    }
+  dc.setClipRectangle(old);
+  }
+
+
 // Draw one rounded pill or bar
 void LcarsFrame::drawPill(FXDCWindow& dc,FXint x,FXint y,FXint w,FXint h,FXint radius,FXColor face,FXint pad){
   if(w<=0 || h<=0) return;
@@ -289,9 +334,10 @@ void LcarsFrame::drawPill(FXDCWindow& dc,FXint x,FXint y,FXint w,FXint h,FXint r
 
 // Vertical text centered in a narrow rail column
 void LcarsFrame::drawVerticalText(FXDCWindow& dc,FXint x,FXint y,FXint h,const FXString& text,FXColor color){
-  FXFont *font=getApp()->getRoleFont(FONT_UI,getWindowDPI());
+  FXFont *font=getLabelFont();
+  if(!font) font=getApp()->getRoleFont(FONT_UI,getWindowDPI());
   if(!font || text.empty() || h<=0) return;
-  FXint fh=font->getFontHeight();
+  FXint fh=font->getFontHeight()-sc(3);
   FXint count=FXMIN((FXint)text.length(),FXMAX(0,h/fh));
   FXint start=y+FXMAX(0,(h-count*fh)/2);
   dc.setFont(font);
@@ -299,48 +345,57 @@ void LcarsFrame::drawVerticalText(FXDCWindow& dc,FXint x,FXint y,FXint h,const F
   for(FXint i=0; i<count; i++){
     FXchar ch=text[i];
     FXint cw=font->getTextWidth(&ch,1);
-    dc.drawText(x+(rightRailWidth()-cw)/2,start+i*fh+font->getFontAscent(),&ch,1);
+    dc.drawText(x+(rightRailWidth()-cw)/2,start+i*fh+font->getFontAscent()-sc(1),&ch,1);
     }
   }
 
 
-// Header band: dark text field with LCARS bars, the profile cap and the
-// window controls.  The text sits on black rather than on the amber band.
+// Header band: black field with the Antonio title, a long gold bar and the
+// window controls.  The left cap and right cap are rail blocks with the outer
+// window elbows.
 void LcarsFrame::paintHeader(FXDCWindow& dc,FXint w){
   FXFont *font=getApp()->getRoleFont(FONT_UI,getWindowDPI());
   FXFont *titlefont=getTitleFont();
+  FXFont *labelfont=getLabelFont();
+  FXFont *drawfont=titlefont ? titlefont : font;
+  FXFont *capfont=labelfont ? labelfont : font;
   FXint h=headerHeight();
   FXint lw=leftRailWidth();
-  FXint controls=sc(LCARS_CONTROL_W)*3+sc(4)*2+sc(6);
-  FXint tx=lw+sc(12);
-  FXint limit=w-controls-sc(8);
-  FXint ty=font ? (h+font->getFontAscent()-font->getFontDescent())/2 : h/2;
+  FXint rrw=rightRailWidth();
+  FXint corner=sc(LCARS_CORNER);
+  FXint gap=sc(3);
+  FXint controls=sc(LCARS_CONTROL_W)*3+sc(4)*2+sc(8);
+  FXint tx=lw+sc(14);
+  FXint limit=w-rrw-controls-sc(8);
   dc.setForeground(Lcars::black());
   dc.fillRectangle(0,0,w,h);
 
-  // Left cap block with the active profile name
-  drawPill(dc,0,0,lw-h/4+sc(2),h,sc(8),Lcars::gold());
-  if(font){
+  // Left cap block with the active profile name; carries the top-left elbow
+  drawBlock(dc,0,0,lw,h-gap,Lcars::gold(),corner,0,0,0);
+  if(capfont){
     FXString cap=profile.empty() ? FXString("SYS 742") : profile.upper();
     FXRectangle old=dc.getClipRectangle();
-    dc.setClipRectangle(0,0,lw,h);
-    dc.setFont(font);
+    dc.setClipRectangle(old*FXRectangle(0,0,(FXshort)lw,(FXshort)h));
+    dc.setFont(capfont);
     dc.setForeground(Lcars::ink());
-    FXint cw=font->getTextWidth(cap);
-    dc.drawText(FXMAX(sc(4),(lw-cw)/2),ty,cap);
+    FXint cw=capfont->getTextWidth(cap);
+    dc.drawText(FXMAX(sc(4),lw-cw-sc(8)),h-gap-sc(6),cap);
     dc.setClipRectangle(old);
     }
 
+  // Right cap block with the top-right elbow
+  drawBlock(dc,w-rrw,0,rrw,h-gap,Lcars::gold(),0,corner,0,0);
+
   // Right cap text, when the window has room for it
   FXint capx=limit;
-  if(font && w>sc(620)){
+  if(drawfont && w>sc(700)){
     FXString cap="LCARS-FOXTERM";
-    FXint cw=font->getTextWidth(cap);
-    capx=w-controls-cw-sc(12);
-    if(capx>tx+sc(90)){
-      dc.setFont(font);
+    FXint cw=drawfont->getTextWidth(cap);
+    capx=limit-cw;
+    if(capx>tx+sc(160)){
+      dc.setFont(drawfont);
       dc.setForeground(Lcars::gold());
-      dc.drawText(capx,ty,cap);
+      dc.drawText(capx,(h+drawfont->getFontAscent()-drawfont->getFontDescent())/2,cap);
       }
     else{
       capx=limit;
@@ -348,25 +403,22 @@ void LcarsFrame::paintHeader(FXDCWindow& dc,FXint w){
     }
 
   // Title on the black field; a long LCARS bar fills the space to its right
-  if(limit>tx){
-    FXFont *drawfont=titlefont ? titlefont : font;
-    if(drawfont){
-      FXString title="LCARS FOXTERM // TERMINAL // SUB-SYSTEM 47";
-      FXint tw=drawfont->getTextWidth(title);
-      FXint titlety=(h+drawfont->getFontAscent()-drawfont->getFontDescent())/2;
-      FXRectangle old=dc.getClipRectangle();
-      dc.setClipRectangle(tx,0,FXMAX(1,limit-tx),h);
-      dc.setFont(drawfont);
-      dc.setForeground(Lcars::gold());
-      dc.drawText(tx,titlety,title);
-      dc.setClipRectangle(old);
-      FXint barx=tx+tw+sc(12);
-      FXint barend=capx-sc(12);
-      if(barx+sc(16)<barend){
-        FXint barh=sc(10);
-        FXint bary=(h-barh)/2;
-        getApp()->getStyle()->drawRoundedRectangle(dc,barx,bary,barend-barx,barh,barh/2,Lcars::gold(),Lcars::gold(),0);
-        }
+  if(limit>tx && drawfont){
+    FXString title="LCARS FOXTERM // TERMINAL // SUB-SYSTEM 47";
+    FXint tw=drawfont->getTextWidth(title);
+    FXint titlety=(h+drawfont->getFontAscent()-drawfont->getFontDescent())/2;
+    FXRectangle old=dc.getClipRectangle();
+    dc.setClipRectangle(old*FXRectangle((FXshort)tx,0,(FXshort)FXMAX(1,limit-tx),(FXshort)h));
+    dc.setFont(drawfont);
+    dc.setForeground(Lcars::gold());
+    dc.drawText(tx,titlety,title);
+    dc.setClipRectangle(old);
+    FXint barx=tx+tw+sc(12);
+    FXint barend=capx-sc(12);
+    if(barx+sc(16)<barend){
+      FXint barh=sc(14);
+      FXint bary=(h-barh)/2;
+      drawBlock(dc,barx,bary,barend-barx,barh,Lcars::gold(),0,0,0,0);
       }
     }
   paintButtons(dc,w);
@@ -400,12 +452,13 @@ void LcarsFrame::paintButtons(FXDCWindow& dc,FXint){
   }
 
 
-// Left and right rails with LCARS blocks
+// Left and right rails: contiguous LCARS blocks separated by thin gaps
 void LcarsFrame::paintRails(FXDCWindow& dc,FXint w,FXint h){
   FXint lw=leftRailWidth();
   FXint rw=rightRailWidth();
   FXint top=headerHeight();
   FXint bottom=footerHeight();
+  FXint gap=sc(3);
   FXint span=FXMAX(1,h-top-bottom);
   static const FXchar* labels[]={
     "SYS STAT","VT100","FILE SYS","BASH LOG","LOGS 01-05","PROCESS","NET/COM","08:41","34-2114"
@@ -418,23 +471,21 @@ void LcarsFrame::paintRails(FXDCWindow& dc,FXint w,FXint h){
   FXint weights[]={12,8,9,8,9,8,9,10,10};
   FXint total=0;
   for(FXint i=0; i<count; i++) total+=weights[i];
-  FXFont *font=getApp()->getRoleFont(FONT_UI,getWindowDPI());
-  FXint gap=sc(3);
+  FXFont *font=getLabelFont();
+  if(!font) font=getApp()->getRoleFont(FONT_UI,getWindowDPI());
   FXint y=top;
   for(FXint i=0; i<count; i++){
-    FXint seg=FXMAX(sc(8),span*weights[i]/FXMAX(1,total));
-    if(i==count-1) seg=FXMAX(sc(8),h-bottom-y);
-    FXint ww=FXMAX(4,lw-sc(2));
-    drawPill(dc,sc(1),y,ww,seg-sc(1),sc(8),colors[i%ARRAYNUMBER(colors)]);
-    if(font && seg>font->getFontHeight()+sc(4)){
+    FXint seg=FXMAX(sc(12),span*weights[i]/FXMAX(1,total));
+    if(i==count-1) seg=FXMAX(sc(12),h-bottom-y);
+    drawBlock(dc,0,y,lw,seg-gap,colors[i%ARRAYNUMBER(colors)],0,0,0,0);
+    if(font && seg-gap>font->getFontHeight()){
       FXString cap=labels[i];
       FXRectangle old=dc.getClipRectangle();
-      dc.setClipRectangle(sc(2),y,ww,gap>0?seg:seg);
+      dc.setClipRectangle(old*FXRectangle(0,(FXshort)y,(FXshort)lw,(FXshort)(seg-gap)));
       dc.setFont(font);
       dc.setForeground(Lcars::ink());
       FXint tw=font->getTextWidth(cap);
-      FXint tx=FXMAX(sc(3),sc(1)+(ww-tw)/2);
-      dc.drawText(tx,y+(seg+font->getFontAscent()-font->getFontDescent())/2,cap.left(FXMAX(1,ww/sc(4))));
+      dc.drawText(FXMAX(sc(3),lw-tw-sc(8)),y+seg-gap-sc(5),cap);
       dc.setClipRectangle(old);
       }
     y+=seg;
@@ -442,64 +493,62 @@ void LcarsFrame::paintRails(FXDCWindow& dc,FXint w,FXint h){
     }
 
   // Right rail: stacked colored blocks and vertical labels
-  static const FXchar* rlabels[]={ "LCARS","SUBSYSTEM","ACCESS 04","47" };
-  FXColor rcolors[]={ Lcars::blue(),Lcars::purple(),Lcars::pink(),Lcars::orange() };
+  static const FXchar* rlabels[]={ "SECTOR","SUBSYSTEM","ACCESS 04","47" };
+  FXColor rcolors[]={ Lcars::peach(),Lcars::orange(),Lcars::purple(),Lcars::gold() };
   FXint rcount=ARRAYNUMBER(rlabels);
   FXint rweights[]={12,18,16,8};
   FXint rtotal=0;
   for(FXint i=0; i<rcount; i++) rtotal+=rweights[i];
   FXint ry=top;
   for(FXint i=0; i<rcount; i++){
-    FXint seg=FXMAX(sc(10),span*rweights[i]/FXMAX(1,rtotal));
-    if(i==rcount-1) seg=FXMAX(sc(10),h-bottom-ry);
-    FXint rx=w-rw+sc(1);
-    FXint rw2=FXMAX(4,rw-sc(2));
-    drawPill(dc,rx,ry,rw2,seg-sc(1),sc(8),rcolors[i]);
-    drawVerticalText(dc,rx,ry+sc(2),seg-sc(4),rlabels[i],Lcars::ink());
+    FXint seg=FXMAX(sc(14),span*rweights[i]/FXMAX(1,rtotal));
+    if(i==rcount-1) seg=FXMAX(sc(14),h-bottom-ry);
+    drawBlock(dc,w-rw,ry,rw,seg-gap,rcolors[i],0,0,0,0);
+    drawVerticalText(dc,w-rw,ry+sc(2),seg-gap-sc(4),rlabels[i],Lcars::ink());
     ry+=seg;
     if(ry>=h-bottom) break;
     }
   }
 
 
-// Footer blocks with live tab/profile figures
+// Footer blocks with live tab/profile figures; the outer blocks carry the
+// bottom elbows
 void LcarsFrame::paintFooter(FXDCWindow& dc,FXint w,FXint h){
-  FXFont *font=getApp()->getRoleFont(FONT_UI,getWindowDPI());
+  FXFont *font=getLabelFont();
+  if(!font) font=getApp()->getRoleFont(FONT_UI,getWindowDPI());
   FXint fh=footerHeight();
   FXint y=h-fh;
   FXint lw=leftRailWidth();
-  FXint rw=rightRailWidth();
-  dc.setForeground(Lcars::orange());
-  dc.fillRectangle(0,y,w,fh);
+  FXint corner=sc(LCARS_CORNER);
   FXint gap=sc(3);
-  FXint x=0;
-  FXint firstw=font ? FXMAX(lw,font->getTextWidth("LCARS // FOXTERM")+sc(18)) : FXMAX(lw,sc(140));
-  drawPill(dc,x,y+sc(2),firstw-gap,fh-sc(4),sc(7),Lcars::gold());
-  FXColor colors[]={ Lcars::peach(),Lcars::blue(),Lcars::purple(),Lcars::pink(),Lcars::gold() };
+  dc.setForeground(Lcars::black());
+  dc.fillRectangle(0,y,w,fh);
+  FXint firstw=font ? FXMAX(lw,font->getTextWidth("LCARS // FOXTERM")+corner+sc(16)) : FXMAX(lw,sc(140));
+  FXColor colors[]={ Lcars::gold(),Lcars::peach(),Lcars::blue(),Lcars::purple(),Lcars::pink() };
   FXString captions[5];
   captions[0]="LCARS // FOXTERM";
   captions[1]="SYS 742";
-  captions[2]="TAB";
+  captions[2].format("TAB %d",tabCount);
   captions[3]=profile.empty() ? FXString("DEFAULT") : profile.upper();
   captions[4]="ACCESS 04";
-  FXint widths[]={firstw,sc(80),sc(150),sc(140),FXMAX(rw,sc(110))};
+  FXint widths[]={firstw,sc(90),sc(150),sc(140),0};
+  FXint x=0;
   for(FXint i=0; i<5; i++){
-    FXint ww=(i==4) ? FXMAX(sc(90),w-x) : widths[i];
-    if(x+ww>w) ww=FXMAX(1,w-x);
-    if(i>0) drawPill(dc,x,y+sc(2),ww-gap,fh-sc(4),sc(7),colors[(i-1)%ARRAYNUMBER(colors)]);
-    if(font && ww>sc(12)){
-      FXString cap=captions[i];
-      if(i==2) cap.format("TAB %d",tabCount);
+    FXint ww=(i==4) ? w-x : widths[i];
+    if(ww<=0 || x>=w) break;
+    if(x+ww>w) ww=w-x;
+    drawBlock(dc,x,y+gap,ww-((i==4)?0:gap),fh-gap,colors[i],0,0,(i==4)?corner:0,(i==0)?corner:0);
+    if(font){
       FXRectangle old=dc.getClipRectangle();
-      dc.setClipRectangle(x,y,ww,fh);
+      dc.setClipRectangle(old*FXRectangle((FXshort)x,(FXshort)y,(FXshort)ww,(FXshort)fh));
       dc.setFont(font);
       dc.setForeground(Lcars::ink());
-      FXint tw=font->getTextWidth(cap);
-      dc.drawText(x+FXMAX(sc(4),(ww-tw)/2),y+(fh+font->getFontAscent()-font->getFontDescent())/2,cap);
+      FXint tw=font->getTextWidth(captions[i]);
+      FXint tx=(i==4) ? x+ww-corner-tw : (i==0) ? x+corner*2/3 : x+FXMAX(sc(4),(ww-gap-tw)/2);
+      dc.drawText(tx,y+gap+(fh-gap+font->getFontAscent()-font->getFontDescent())/2,captions[i]);
       dc.setClipRectangle(old);
       }
     x+=ww;
-    if(x>=w) break;
     }
   }
 
@@ -525,7 +574,7 @@ long LcarsFrame::onPaint(FXObject*,FXSelector,void* ptr){
   FXint cuty=headerHeight();
   FXint cutw=FXMAX(1,w-cutx-rightRailWidth());
   FXint cuth=FXMAX(1,h-cuty-footerHeight());
-  FXint radius=sc(LCARS_CORNER)/2;
+  FXint radius=sc(8);
   getApp()->getStyle()->drawRoundedRectangle(dc,cutx,cuty,cutw,cuth,FXMIN(radius,FXMIN(cutw,cuth)/2),Lcars::black(),Lcars::black(),0);
 
   paintHeader(dc,w);
@@ -657,11 +706,7 @@ long LcarsFrame::onDoubleClick(FXObject*,FXSelector,void* ptr){
 
 
 LcarsFrame::~LcarsFrame(){
-  if(titleFont){
-    titleFont->destroy();
-    delete titleFont;
-    titleFont=nullptr;
-    }
+  releaseFonts();
   content=nullptr;
   }
 

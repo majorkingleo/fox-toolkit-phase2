@@ -522,6 +522,31 @@ void TerminalTabBar::paintLcars(FXDCWindow& dc,FXEvent* event){
         }
       left=right;
       }
+    // Decorative LCARS bars fill the free strip after the last tab
+    FXint barx=viewX+shift;
+    for(FXint i=0; i<(FXint)widths.size(); i++) barx+=widths[i];
+    barx+=px(this,6);
+    FXint barend=viewX+viewW-px(this,4);
+    if(barend-barx>px(this,24)){
+      static const FXint pattern[]={ 46,4,10,4,18,4,12,4,40,4,6 };
+      FXColor bars[]={ Lcars::gold(),Lcars::peach(),Lcars::purple(),Lcars::orange(),Lcars::gold(),Lcars::pink(),Lcars::blue() };
+      FXint total=0;
+      for(FXint i=0; i<(FXint)ARRAYNUMBER(pattern); i++) total+=pattern[i];
+      FXint avail=barend-barx;
+      FXint barh=FXMAX(px(this,4),pillh/3);
+      FXint bary=inset+(pillh-barh)/2;
+      FXint x0=barx;
+      FXint acc=0;
+      for(FXint i=0; i<(FXint)ARRAYNUMBER(pattern); i++){
+        FXint x1=barx+(acc+pattern[i])*avail/total;
+        if(i%2==0){
+          dc.setForeground(bars[(i/2)%ARRAYNUMBER(bars)]);
+          dc.fillRectangle(x0,bary,FXMAX(1,x1-x0),barh);
+          }
+        acc+=pattern[i];
+        x0=x1;
+        }
+      }
     dc.setClipRectangle(oldclip);
     }
   paintButtons(dc);

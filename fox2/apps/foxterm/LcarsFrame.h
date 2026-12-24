@@ -43,9 +43,10 @@ protected:
   FXint     resizeW;
   FXint     resizeH;
   FXFont   *titleFont;
+  FXFont   *labelFont;
   FXint     titleFontDpi;
 protected:
-  LcarsFrame():content(nullptr),tabCount(0),lcars(false),hoverButton(0),pressedButton(0),dragging(false),resizing(false),dragx(0),dragy(0),resizeEdge(0),resizeX(0),resizeY(0),resizeW(0),resizeH(0),titleFont(nullptr),titleFontDpi(0){}
+  LcarsFrame():content(nullptr),tabCount(0),lcars(false),hoverButton(0),pressedButton(0),dragging(false),resizing(false),dragx(0),dragy(0),resizeEdge(0),resizeX(0),resizeY(0),resizeW(0),resizeH(0),titleFont(nullptr),labelFont(nullptr),titleFontDpi(0){}
   FXint sc(FXint value) const;
   FXint headerHeight() const;
   FXint footerHeight() const;
@@ -60,7 +61,11 @@ protected:
   void paintButtons(FXDCWindow& dc,FXint w);
   void drawPill(FXDCWindow& dc,FXint x,FXint y,FXint w,FXint h,FXint radius,FXColor face,FXint pad=0);
   void drawVerticalText(FXDCWindow& dc,FXint x,FXint y,FXint h,const FXString& text,FXColor color);
+  FXFont* makeAntonio(FXint num,FXint den,FXuint weight);
   FXFont* getTitleFont();
+  FXFont* getLabelFont();
+  void releaseFonts();
+  void drawBlock(FXDCWindow& dc,FXint x,FXint y,FXint w,FXint h,FXColor face,FXint tl,FXint tr,FXint br,FXint bl);
 public:
   enum {
     ID_MINIMIZE=FXComposite::ID_LAST,
