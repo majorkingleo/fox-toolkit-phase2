@@ -227,6 +227,7 @@ struct FXCornerRadius {
   FXint radius;
   FXint x,y,w,h;
   FXint offx,offy;      // Non-client offset the region was last built with
+  FXbool region;        // True when a window region carries the shape
   };
 
 #define FXCORNERRADIUSPROP TEXT("FOXCornerRadius")
@@ -244,6 +245,13 @@ static void clearCornerRadius(HWND window){
   }
 
 
+// A shell that presents its own per-pixel alpha bitmap rounds its corners in
+// the bitmap; a window region would cut them with hard pixel steps
+static FXbool alphaMasksCorners(HWND window){
+  return GetAncestor(window,GA_ROOT)==window && fxwin32AlphaActive((FXID)window);
+  }
+
+
 // Build the window region from the client-space rounded rectangle and the
 // current non-client offset
 static void applyCornerRadius(HWND window,FXCornerRadius *cr){
@@ -252,22 +260,44 @@ static void applyCornerRadius(HWND window,FXCornerRadius *cr){
   fxclientOffset(window,dx,dy);
   cr->offx=dx;
   cr->offy=dy;
+  if(alphaMasksCorners(window)){
+    cr->region=false;
+    SetWindowRgn(window,nullptr,false);
+    return;
+    }
+  cr->region=true;
   // SetWindowRgn takes ownership of the region
   SetWindowRgn(window,CreateRoundRectRgn(dx+cr->x,dy+cr->y,dx+cr->x+cr->w+1,dy+cr->y+cr->h+1,r<<1,r<<1),false);
   }
 
 
 // Rebuild the window region when the non-client offset changed since it was
-// set, for instance when the decorations change after the region was created
+// set, for instance when the decorations change after the region was created,
+// or when the shell started or stopped presenting per-pixel alpha
 void fxwin32SyncRegion(FXID window){
   HWND hwnd=(HWND)window;
   FXCornerRadius *cr;
   FXint dx,dy;
+  FXbool wantregion;
   if(!hwnd || !IsWindow(hwnd)) return;
   cr=getCornerRadius(hwnd);
   if(!cr) return;
   fxclientOffset(hwnd,dx,dy);
-  if(dx!=cr->offx || dy!=cr->offy) applyCornerRadius(hwnd,cr);
+  wantregion=!alphaMasksCorners(hwnd);
+  if(dx!=cr->offx || dy!=cr->offy || wantregion!=cr->region) applyCornerRadius(hwnd,cr);
+  }
+
+
+// Return the client-space rounded rectangle of a window, if it has one
+FXbool fxwin32GetCornerRadius(FXID window,FXint& radius,FXint& x,FXint& y,FXint& w,FXint& h){
+  FXCornerRadius *cr=getCornerRadius((HWND)window);
+  if(!cr) return false;
+  radius=cr->radius;
+  x=cr->x;
+  y=cr->y;
+  w=cr->w;
+  h=cr->h;
+  return true;
   }
 
 

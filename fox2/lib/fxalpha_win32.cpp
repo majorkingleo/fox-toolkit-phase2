@@ -91,6 +91,12 @@ struct FXAlphaShell {
   FXint        offy;
   FXint        depth;
   FXbool       presenting;
+  HDC          showdc;          // Copy of the frame with the rounded outline cut, for presentation
+  HBITMAP      showbitmap;
+  HBITMAP      showoldbitmap;
+  FXColor*     showpixels;
+  FXint        showwidth;
+  FXint        showheight;
   FXAlphaFrame frames[64];
   };
 
@@ -203,6 +209,107 @@ void opaqueWindow(FXAlphaShell* s,FXint ox,FXint oy,FXint width,FXint height,con
   }
 
 
+// Coverage of a pixel by the disc that rounds a corner, sampled 4x4; the same
+// sampling the Wayland mask uses, so the drawn corner and the mask agree
+static FXuint cornerCoverage(FXint px,FXint py,FXint cx,FXint cy,FXint radius){
+  const FXint samples=4;
+  FXdouble rr=(FXdouble)radius*(FXdouble)radius;
+  FXint inside=0;
+  FXint sx,sy;
+  for(sy=0; sy<samples; sy++){
+    FXdouble fy=py+(sy+0.5)/samples-cy;
+    for(sx=0; sx<samples; sx++){
+      FXdouble fx=px+(sx+0.5)/samples-cx;
+      if(fx*fx+fy*fy<=rr) inside++;
+      }
+    }
+  return (FXuint)((inside*255+samples*samples/2)/(samples*samples));
+  }
+
+
+// Cut the rounded outline of the shell out of the presented frame: outside the
+// rectangle the pixels are cleared, and the corner squares take the disc
+// coverage so the outline blends with what is behind the window
+static void maskWindowCorners(FXColor* pixels,FXint width,FXint height,FXint radius,FXint x,FXint y,FXint w,FXint h){
+  FXint r=FXMIN(radius,FXMIN(w,h)/2);
+  FXint cx[4],cy[4],ox[4],oy[4];
+  FXint x0,y0,x1,y1;
+  if(r<=0 || w<=0 || h<=0) return;
+  x0=FXMAX(x,0);
+  y0=FXMAX(y,0);
+  x1=FXMIN(x+w,width);
+  y1=FXMIN(y+h,height);
+  for(FXint py=0; py<y0; py++) clearElms(pixels+(FXuval)py*width,width);
+  for(FXint py=y1; py<height; py++) clearElms(pixels+(FXuval)py*width,width);
+  for(FXint py=y0; py<y1; py++){
+    FXColor* row=pixels+(FXuval)py*width;
+    for(FXint px=0; px<x0; px++) row[px]=0;
+    for(FXint px=x1; px<width; px++) row[px]=0;
+    }
+  cx[0]=cx[2]=x+r;
+  cx[1]=cx[3]=x+w-r;
+  cy[0]=cy[1]=y+r;
+  cy[2]=cy[3]=y+h-r;
+  ox[0]=ox[2]=x;
+  ox[1]=ox[3]=x+w-r;
+  oy[0]=oy[1]=y;
+  oy[2]=oy[3]=y+h-r;
+  for(FXint i=0; i<4; i++){
+    for(FXint py=0; py<r; py++){
+      FXint sy=oy[i]+py;
+      FXColor* row;
+      if(sy<0 || sy>=height) continue;
+      row=pixels+(FXuval)sy*width;
+      for(FXint px=0; px<r; px++){
+        FXint sx=ox[i]+px;
+        FXuint cov;
+        FXColor c;
+        if(sx<0 || sx>=width) continue;
+        cov=cornerCoverage(sx,sy,cx[i],cy[i],r);
+        if(cov>=255) continue;
+        c=row[sx];
+        // The buffer is premultiplied, so every channel scales with the coverage
+        row[sx]=((((FXuint)c>>24)*cov/255)<<24)|
+                (((FXuint)((c>>16)&255)*cov/255)<<16)|
+                (((FXuint)((c>>8)&255)*cov/255)<<8)|
+                ((FXuint)(c&255)*cov/255);
+        }
+      }
+    }
+  }
+
+
+// Second buffer for the presented frame: the shell bitmap keeps the unmasked
+// pixels, so masking does not compound on every present
+static FXbool resizePresentBuffer(FXAlphaShell* s){
+  BITMAPINFO info;
+  if(s->showbitmap && s->showwidth==s->width && s->showheight==s->height) return true;
+  if(s->showbitmap){
+    SelectObject(s->showdc,s->showoldbitmap);
+    DeleteObject(s->showbitmap);
+    s->showbitmap=nullptr;
+    s->showpixels=nullptr;
+    }
+  if(!s->showdc){
+    s->showdc=CreateCompatibleDC(nullptr);
+    if(!s->showdc) return false;
+    }
+  clearElms(&info,1);
+  info.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);
+  info.bmiHeader.biWidth=s->width;
+  info.bmiHeader.biHeight=-s->height;
+  info.bmiHeader.biPlanes=1;
+  info.bmiHeader.biBitCount=32;
+  info.bmiHeader.biCompression=BI_RGB;
+  s->showbitmap=CreateDIBSection(s->showdc,&info,DIB_RGB_COLORS,(void**)&s->showpixels,nullptr,0);
+  if(!s->showbitmap) return false;
+  s->showoldbitmap=(HBITMAP)SelectObject(s->showdc,s->showbitmap);
+  s->showwidth=s->width;
+  s->showheight=s->height;
+  return true;
+  }
+
+
 void presentAlphaShell(FXAlphaShell* s){
   POINT src;
   POINT dst;
@@ -239,6 +346,15 @@ void presentAlphaShell(FXAlphaShell* s){
     c=s->pixels[i];
     if((c&0xff000000u)==0) s->pixels[i]=0x01000000u;
     }
+  // A rounded shell is cut to its outline here, antialiased; the window region
+  // stays rectangular while per-pixel alpha is presented
+  FXint crradius,crx,cry,crw,crh;
+  HDC presentdc=s->dc;
+  if(fxwin32GetCornerRadius((FXID)s->shell,crradius,crx,cry,crw,crh) && resizePresentBuffer(s)){
+    memcpy(s->showpixels,s->pixels,count*sizeof(FXColor));
+    maskWindowCorners(s->showpixels,s->width,s->height,crradius,crx+s->offx,cry+s->offy,crw,crh);
+    presentdc=s->showdc;
+    }
   GetWindowRect(s->shell,&wr);
   dst.x=wr.left;
   dst.y=wr.top;
@@ -250,7 +366,7 @@ void presentAlphaShell(FXAlphaShell* s){
   blend.BlendFlags=0;
   blend.SourceConstantAlpha=255;
   blend.AlphaFormat=AC_SRC_ALPHA;
-  UpdateLayeredWindow(s->shell,nullptr,&dst,&size,s->dc,&src,0,&blend,ULW_ALPHA);
+  UpdateLayeredWindow(s->shell,nullptr,&dst,&size,presentdc,&src,0,&blend,ULW_ALPHA);
   }
 
 
@@ -260,6 +376,11 @@ void destroyAlphaShell(FXAlphaShell* s){
     if(s->bitmap) SelectObject(s->dc,s->oldbitmap);
     if(s->bitmap) DeleteObject(s->bitmap);
     DeleteDC(s->dc);
+    }
+  if(s->showdc){
+    if(s->showbitmap) SelectObject(s->showdc,s->showoldbitmap);
+    if(s->showbitmap) DeleteObject(s->showbitmap);
+    DeleteDC(s->showdc);
     }
   delete s;
   }
@@ -316,6 +437,7 @@ void fxwin32AlphaSetWidget(FXID window,FXbool on){
     if(!s->dc){ delete s; return; }
     if(!resizeAlphaShell(s)){ destroyAlphaShell(s); return; }
     SetProp(shell,FXALPHASHELLPROP,(HANDLE)s);
+    fxwin32SyncRegion(shell);       // A rounded shell is cut in the bitmap, not by a region
 
     // Whole-window opacity (SetLayeredWindowAttributes) and UpdateLayeredWindow exclude each other:
     // drop the layered state of the window opacity mode before the shell presents its own bitmap
@@ -327,6 +449,7 @@ void fxwin32AlphaSetWidget(FXID window,FXbool on){
     RemoveProp(shell,FXALPHASHELLPROP);
     SetWindowLongPtr(shell,GWL_EXSTYLE,GetWindowLongPtr(shell,GWL_EXSTYLE)&~WS_EX_LAYERED);
     destroyAlphaShell(s);
+    fxwin32SyncRegion(shell);
     RedrawWindow(shell,nullptr,nullptr,RDW_INVALIDATE|RDW_ALLCHILDREN|RDW_UPDATENOW);
     }
   }
@@ -460,6 +583,7 @@ void fxwin32AlphaDestroyWindow(FXID window){
       RemoveProp(shell,FXALPHASHELLPROP);
       SetWindowLongPtr(shell,GWL_EXSTYLE,GetWindowLongPtr(shell,GWL_EXSTYLE)&~WS_EX_LAYERED);
       destroyAlphaShell(s);
+      fxwin32SyncRegion(shell);
       RedrawWindow(shell,nullptr,nullptr,RDW_INVALIDATE|RDW_ALLCHILDREN);
       }
     }
