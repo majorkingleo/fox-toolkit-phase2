@@ -29,6 +29,7 @@ class LcarsFrame : public FXComposite {
 protected:
   FXWindow *content;
   FXString  profile;
+  FXString  headerTitle;
   FXint     tabCount;
   FXbool    lcars;
   FXint     hoverButton;
@@ -93,6 +94,9 @@ public:
   /// Give the frame the profile and menu buttons that move into the right rail
   /// in LCARS mode; they return to the home composite in normal mode
   void setRailButtons(FXWindow* profilebutton,FXWindow* menubutton,FXComposite* home);
+
+  /// Set the header title; the LCARS header shows the last three path parts
+  void setDirectory(const FXString& path);
 
   /// Set the active profile name shown in the header
   void setProfileName(const FXString& name);

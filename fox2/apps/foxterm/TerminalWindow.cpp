@@ -138,6 +138,7 @@ FXDEFMAP(TerminalWindow) TerminalWindowMap[]={
   FXMAPFUNC(SEL_COMMAND,TerminalWindow::ID_LOG_SESSION,TerminalWindow::onCmdLogSession),
   FXMAPFUNC(SEL_UPDATE,TerminalWindow::ID_LOG_SESSION,TerminalWindow::onUpdLogSession),
   FXMAPFUNC(SEL_COMMAND,TerminalWindow::ID_SESSION_HISTORY,TerminalWindow::onCmdHistory),
+  FXMAPFUNC(SEL_TIMEOUT,TerminalWindow::ID_TITLEPOLL,TerminalWindow::onTitlePoll),
   FXMAPFUNCS(SEL_COMMAND,TerminalWindow::ID_THEME_CLASSIC,TerminalWindow::ID_THEME_BONAFIDES_DARK,TerminalWindow::onTheme),
   FXMAPFUNC(SEL_COMMAND,TerminalWindow::ID_SKIN_NORMAL,TerminalWindow::onSkin),
   FXMAPFUNC(SEL_COMMAND,TerminalWindow::ID_SKIN_LCARS,TerminalWindow::onSkin),
@@ -395,6 +396,8 @@ void TerminalWindow::create(){
   tabmenu->create();
   show(PLACEMENT_SCREEN);
   raise();
+  updateLcarsTitle();
+  getApp()->addTimeout(this,FXSEL(SEL_TIMEOUT,ID_TITLEPOLL),FXTime(500000000LL));
   if(autostart && tabs.empty()){
     FXint active=0;
     if(restore && loadRestoredTabs(active)){
@@ -532,6 +535,7 @@ FXbool TerminalWindow::addTab(FXTerminalLaunch l,FXString profileid,const FXStri
     return false;
     }
   startTabLog((FXint)tabs.size()-1);
+  updateLcarsTitle();
   return true;
   }
 
@@ -567,6 +571,7 @@ void TerminalWindow::selectTab(FXint index){
   for(FXint i=0; i<(FXint)tabs.size(); i++) tabs[i].view->setDefault(i==index);
   tabs[index].view->setFocus();
   setTitle(FXString("FoxTerm - ")+tabs[index].title);
+  updateLcarsTitle();
   if(frame){
     frame->setTabCount((FXint)tabs.size());
     frame->update();
@@ -621,6 +626,7 @@ long TerminalWindow::onCmdTitle(FXObject* sender,FXSelector,void*){
       tabs[index].directory=directory;
       tabs[index].launch.directory=directory;
       }
+    if(index==current) updateLcarsTitle();
     updateTabTitle(index);
     }
   return 1;
@@ -994,6 +1000,31 @@ long TerminalWindow::onCmdHistory(FXObject*,FXSelector,void*){
     return 1;
     }
   historydialog->showHistory();
+  return 1;
+  }
+
+
+// Refresh the LCARS header title from the active tab's working directory
+void TerminalWindow::updateLcarsTitle(){
+  FXString dir;
+  if(!frame) return;
+  if(0<=current && current<(FXint)tabs.size()){
+    TerminalTab& tab=tabs[current];
+    if(tab.view){
+      if(tab.view->isRunning()) dir=tab.view->getProcessWorkingDirectory();
+      if(dir.empty() || !FXStat::isDirectory(dir)) dir=tab.view->getWorkingDirectory();
+      if(dir.empty() || !FXStat::isDirectory(dir)) dir=tab.directory;
+      }
+    if(dir.empty() || !FXStat::isDirectory(dir)) dir=tab.launch.directory;
+    }
+  if(dir.empty() || !FXStat::isDirectory(dir)) dir=FXSystem::getHomeDirectory();
+  frame->setDirectory(dir);
+  }
+
+
+long TerminalWindow::onTitlePoll(FXObject*,FXSelector,void*){
+  updateLcarsTitle();
+  getApp()->addTimeout(this,FXSEL(SEL_TIMEOUT,ID_TITLEPOLL),FXTime(500000000LL));
   return 1;
   }
 
@@ -1661,6 +1692,7 @@ void TerminalWindow::applySkin(){
   if(frame){
     frame->setTabCount((FXint)tabs.size());
     frame->setProfileName(profilebutton ? profilebutton->getText() : FXString::null);
+    updateLcarsTitle();
     frame->recalc();
     frame->update();
     }

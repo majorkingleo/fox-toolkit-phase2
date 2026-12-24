@@ -139,6 +139,8 @@ protected:
   void updateThemeMenu();
   void terminateTabs();
   void loadLogOptions();
+  /// Update the LCARS header title from the active tab directory
+  void updateLcarsTitle();
   /// Start the session log of one tab when logging is enabled for it
   FXbool startTabLog(FXint index,FXbool force=false);
   /// Flush, finish and detach the session log of one tab
@@ -191,6 +193,9 @@ public:
 
   /// Hide the transient status line
   long onStatusTimeout(FXObject*,FXSelector,void*);
+
+  /// Refresh the LCARS header title from the active tab directory
+  long onTitlePoll(FXObject*,FXSelector,void*);
 
   /// Report a blocked clipboard request
   long onCmdClipboard(FXObject*,FXSelector,void*);
@@ -391,6 +396,7 @@ public:
     ID_ENCODING_LAST=ID_ENCODING0+31,
     ID_LOG_SESSION,
     ID_SESSION_HISTORY,
+    ID_TITLEPOLL,
     ID_DUP_TAB,
     ID_RENAME_TAB,
     ID_TABMENU_DETACH,

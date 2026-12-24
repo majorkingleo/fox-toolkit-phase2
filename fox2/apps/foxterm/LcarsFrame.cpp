@@ -44,6 +44,7 @@ FXIMPLEMENT(LcarsFrame,FXComposite,LcarsFrameMap,ARRAYNUMBER(LcarsFrameMap))
 LcarsFrame::LcarsFrame(FXComposite* p,FXuint opts,FXint x,FXint y,FXint w,FXint h):FXComposite(p,opts,x,y,w,h){
   content=nullptr;
   profile=FXString::null;
+  headerTitle=FXString::null;
   tabCount=0;
   lcars=false;
   hoverButton=0;
@@ -300,6 +301,41 @@ void LcarsFrame::setLcars(FXbool on){
   }
 
 
+// Build a short title from the last three components of a directory path
+static FXString shortDirectoryTitle(const FXString& path){
+  FXString parts[3];
+  FXint count=0;
+  FXint i=path.length();
+  while(i>0 && count<3){
+    while(i>0 && (path[i-1]=='/' || path[i-1]=='\\')) i--;
+    if(i<=0) break;
+    FXint end=i;
+    while(i>0 && path[i-1]!='/' && path[i-1]!='\\') i--;
+    if(end>i){
+      if(count<3) parts[count++]=path.mid(i,end-i);
+      }
+    }
+  if(count==0) return path.empty() ? FXString("/") : path;
+  FXString result;
+  for(FXint n=count; n>0; n--){
+    if(!result.empty()) result+=" // ";
+    result+=parts[n-1];
+    }
+  result.upper();
+  return result;
+  }
+
+
+// Set the header title from the active working directory
+void LcarsFrame::setDirectory(const FXString& path){
+  FXString title=shortDirectoryTitle(path);
+  if(headerTitle!=title){
+    headerTitle=title;
+    if(lcars) update();
+    }
+  }
+
+
 // Set the profile name drawn in the header
 void LcarsFrame::setProfileName(const FXString& name){
   if(profile!=name){
@@ -475,7 +511,7 @@ void LcarsFrame::paintHeader(FXDCWindow& dc,FXint w){
 
   // Title on the black field; a long LCARS bar fills the space to its right
   if(limit>tx && drawfont){
-    FXString title="LCARS FOXTERM // TERMINAL // SUB-SYSTEM 47";
+    FXString title=headerTitle.empty() ? FXString("LCARS FOXTERM // TERMINAL // SUB-SYSTEM 47") : headerTitle;
     FXint tw=drawfont->getTextWidth(title);
     FXint titlety=(h+drawfont->getFontAscent()-drawfont->getFontDescent())/2;
     FXRectangle old=dc.getClipRectangle();
