@@ -532,9 +532,115 @@ FXString FXPty::getWorkingDirectory() const {
   }
 
 
-// Return the command line of the foreground process when available
+// Read the command line of another process from its PEB process parameters
+static FXString readRemoteCommandLine(HANDLE process){
+#if defined(_WIN64)
+  const FXint pebparams=0x20;    // PEB.ProcessParameters
+  const FXint cmdlineoff=0x70;   // RTL_USER_PROCESS_PARAMETERS.CommandLine
+#else
+  const FXint pebparams=0x10;
+  const FXint cmdlineoff=0x40;
+#endif
+  struct PROCESSBASICINFO {
+    LONG      ExitStatus;
+    PVOID     PebBaseAddress;
+    ULONG_PTR AffinityMask;
+    LONG      BasePriority;
+    ULONG_PTR UniqueProcessId;
+    ULONG_PTR InheritedFromUniqueProcessId;
+    };
+  struct UNICODESTRING {
+    USHORT Length;
+    USHORT MaximumLength;
+    PVOID  Buffer;
+    };
+  HMODULE ntdll;
+  PFNNtQueryInformationProcess query;
+  PROCESSBASICINFO pbi;
+  UNICODESTRING name;
+  PVOID params;
+  std::wstring text;
+  FXString result;
+  FXint count;
+  ntdll=GetModuleHandleA("ntdll.dll");
+  if(!ntdll) return FXString();
+  query=loadFunction<PFNNtQueryInformationProcess>(ntdll,"NtQueryInformationProcess");
+  if(!query) return FXString();
+  memset(&pbi,0,sizeof(pbi));
+  if(query(process,0,&pbi,sizeof(pbi),nullptr)!=0 || !pbi.PebBaseAddress) return FXString();
+  params=nullptr;
+  if(!ReadProcessMemory(process,(const FXchar*)pbi.PebBaseAddress+pebparams,&params,sizeof(params),nullptr) || !params) return FXString();
+  memset(&name,0,sizeof(name));
+  if(!ReadProcessMemory(process,(const FXchar*)params+cmdlineoff,&name,sizeof(name),nullptr)) return FXString();
+  if(name.Length==0 || !name.Buffer) return FXString();
+  text.resize(name.Length/sizeof(wchar_t));
+  if(!ReadProcessMemory(process,name.Buffer,&text[0],name.Length,nullptr)) return FXString();
+  count=WideCharToMultiByte(CP_UTF8,0,text.data(),(int)text.size(),nullptr,0,nullptr,nullptr);
+  if(count<=0) return FXString();
+  result.length(count);
+  WideCharToMultiByte(CP_UTF8,0,text.data(),(int)text.size(),result.text(),count,nullptr,nullptr);
+  return result;
+  }
+
+
+// Return the command line of a descendant process, preferring ssh
 FXString FXPty::getForegroundCommand() const {
-  return FXString();
+  struct PROCESSNODE {
+    DWORD pid;
+    DWORD ppid;
+    FXbool ssh;
+    };
+  std::vector<PROCESSNODE> nodes;
+  HANDLE snapshot;
+  PROCESSENTRY32W entry;
+  HANDLE process;
+  FXString result;
+  DWORD bestpid=0;
+  FXbool bestssh=false;
+  if(!priv->process || WaitForSingleObject(priv->process,0)!=WAIT_TIMEOUT) return FXString();
+  snapshot=CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS,0);
+  if(snapshot==INVALID_HANDLE_VALUE) return FXString();
+  entry.dwSize=sizeof(entry);
+  if(Process32FirstW(snapshot,&entry)){
+    do{
+      PROCESSNODE node;
+      node.pid=entry.th32ProcessID;
+      node.ppid=entry.th32ParentProcessID;
+      node.ssh=(wcsstr(entry.szExeFile,L"ssh")!=nullptr);
+      nodes.push_back(node);
+      }
+    while(Process32NextW(snapshot,&entry));
+    }
+  CloseHandle(snapshot);
+  for(size_t i=0; i<nodes.size(); i++){
+    DWORD parent=nodes[i].ppid;
+    FXint depth=0;
+    while(parent && parent!=(DWORD)priv->pid && depth<32){
+      FXbool found=false;
+      for(size_t k=0; k<nodes.size(); k++){
+        if(nodes[k].pid==parent){
+          parent=nodes[k].ppid;
+          found=true;
+          break;
+          }
+        }
+      if(!found) break;
+      depth++;
+      }
+    if(parent!=(DWORD)priv->pid || nodes[i].pid==(DWORD)priv->pid) continue;
+    if(nodes[i].ssh){
+      bestpid=nodes[i].pid;
+      bestssh=true;
+      break;
+      }
+    if(!bestssh && bestpid==0) bestpid=nodes[i].pid;
+    }
+  if(!bestpid) return FXString();
+  process=OpenProcess(PROCESS_QUERY_INFORMATION|PROCESS_VM_READ,FALSE,bestpid);
+  if(!process) return FXString();
+  result=readRemoteCommandLine(process);
+  CloseHandle(process);
+  return result;
   }
 
 

@@ -63,6 +63,7 @@ static FXString sshDestination(const FXString& command){
     }
   if(args.empty()) return FXString::null;
   exe=args[0];
+  if(exe.length()>=2 && exe[0]=='"' && exe[exe.length()-1]=='"') exe=exe.mid(1,exe.length()-2);
   slash=FXMAX(exe.rfind('/'),exe.rfind('\\'));
   if(slash>=0) exe=exe.mid(slash+1,exe.length()-slash-1);
   if(FXString::comparecase(exe,"ssh")!=0 && FXString::comparecase(exe,"ssh.exe")!=0) return FXString::null;
