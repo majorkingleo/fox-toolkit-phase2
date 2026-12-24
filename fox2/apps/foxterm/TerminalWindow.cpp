@@ -1180,23 +1180,23 @@ void TerminalWindow::updateLcarsTitle(){
 void TerminalWindow::updateSshTitles(){
   for(FXint i=0; i<(FXint)tabs.size(); i++){
     TerminalTab& tab=tabs[i];
-    FXString target;
+    FXString destination;
     if(tab.view && tab.view->isRunning()){
-      target=sshDestination(tab.view->getForegroundCommand());
+      destination=sshDestination(tab.view->getForegroundCommand());
       }
-    if(target==tab.sshtarget) continue;
-    if(tab.sshtarget.empty() && !target.empty()){
+    if(destination==tab.sshtarget) continue;
+    if(tab.sshtarget.empty() && !destination.empty()){
       tab.sshsavedtitle=tab.title;
-      tab.title=target;
+      tab.title=destination;
       }
-    else if(!tab.sshtarget.empty() && target.empty()){
+    else if(!tab.sshtarget.empty() && destination.empty()){
       if(!tab.exited) tab.title=tab.sshsavedtitle.empty() ? FXString("Terminal") : tab.sshsavedtitle;
       tab.sshsavedtitle=FXString::null;
       }
-    else if(!target.empty()){
-      tab.title=target;
+    else if(!destination.empty()){
+      tab.title=destination;
       }
-    tab.sshtarget=target;
+    tab.sshtarget=destination;
     updateTabTitle(i);
     }
   }
