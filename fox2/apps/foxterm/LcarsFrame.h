@@ -17,6 +17,8 @@
 
 namespace FX {
 
+class TerminalTabBar;
+
 /// What a rail entry does
 enum {
   LCARS_RAIL_LABEL=0,          /// Decorative text, no action
@@ -71,6 +73,7 @@ protected:
   FXWindow *railProfile;
   FXWindow *railMenu;
   FXComposite *railHome;
+  TerminalTabBar *tabBar;
   LcarsRailEntry railEntries[LCARS_RAIL_TOTAL_SLOTS];
   FXString  railText[LCARS_RAIL_TOTAL_SLOTS];
   FXObject *railTarget;
@@ -82,7 +85,7 @@ protected:
   FXFont   *railFont;
   FXint     titleFontDpi;
 protected:
-  LcarsFrame():content(nullptr),tabCount(0),lcars(false),hoverButton(0),pressedButton(0),dragging(false),resizing(false),dragx(0),dragy(0),resizeEdge(0),resizeX(0),resizeY(0),resizeW(0),resizeH(0),railProfile(nullptr),railMenu(nullptr),railHome(nullptr),railTarget(nullptr),railRunSel(0),railPopup(nullptr),railMenuSlot(-1),titleFont(nullptr),labelFont(nullptr),railFont(nullptr),titleFontDpi(0){}
+  LcarsFrame():content(nullptr),tabCount(0),lcars(false),hoverButton(0),pressedButton(0),dragging(false),resizing(false),dragx(0),dragy(0),resizeEdge(0),resizeX(0),resizeY(0),resizeW(0),resizeH(0),railProfile(nullptr),railMenu(nullptr),railHome(nullptr),tabBar(nullptr),railTarget(nullptr),railRunSel(0),railPopup(nullptr),railMenuSlot(-1),titleFont(nullptr),labelFont(nullptr),railFont(nullptr),titleFontDpi(0){}
   FXint sc(FXint value) const;
   FXint headerHeight() const;
   FXint footerHeight() const;
@@ -131,6 +134,9 @@ public:
   /// Give the frame the profile and menu buttons that move into the right rail
   /// in LCARS mode; they return to the home composite in normal mode
   void setRailButtons(FXWindow* profilebutton,FXWindow* menubutton,FXComposite* home);
+
+  /// Give the frame the tab strip that uses the LCARS title font
+  void setTabBar(TerminalTabBar* bar);
 
   /// Set the header title directly
   void setHeaderTitle(const FXString& title);

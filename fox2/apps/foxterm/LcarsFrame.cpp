@@ -14,6 +14,7 @@
 #include <time.h>
 #include <vector>
 #include "LcarsFrame.h"
+#include "TerminalTabBar.h"
 #include "LcarsPalette.h"
 #include "LcarsButton.h"
 
@@ -66,6 +67,7 @@ LcarsFrame::LcarsFrame(FXComposite* p,FXuint opts,FXint x,FXint y,FXint w,FXint 
   railProfile=nullptr;
   railMenu=nullptr;
   railHome=nullptr;
+  tabBar=nullptr;
   railTarget=nullptr;
   railRunSel=0;
   railPopup=nullptr;
@@ -200,6 +202,7 @@ FXFont* LcarsFrame::makeAntonio(FXint num,FXint den,FXuint weight,FXint angle){
 void LcarsFrame::releaseFonts(){
   if(railProfile) ((LcarsPillMenuButton*)railProfile)->setRailFont(nullptr);
   if(railMenu) ((LcarsPillMenuButton*)railMenu)->setRailFont(nullptr);
+  if(tabBar) tabBar->setTitleFont(nullptr);
   if(titleFont){ titleFont->destroy(); delete titleFont; titleFont=nullptr; }
   if(labelFont){ labelFont->destroy(); delete labelFont; labelFont=nullptr; }
   if(railFont){ railFont->destroy(); delete railFont; railFont=nullptr; }
@@ -212,7 +215,10 @@ FXFont* LcarsFrame::getTitleFont(){
   FXint dpivalue=getWindowDPI();
   if(titleFontDpi!=dpivalue) releaseFonts();
   titleFontDpi=dpivalue;
-  if(!titleFont) titleFont=makeAntonio(17,10,FXFont::Bold);
+  if(!titleFont){
+    titleFont=makeAntonio(17,10,FXFont::Bold);
+    if(tabBar) tabBar->setTitleFont(titleFont);
+    }
   return titleFont;
   }
 
@@ -553,6 +559,16 @@ void LcarsFrame::setRailButtons(FXWindow* profilebutton,FXWindow* menubutton,FXC
   railProfile=profilebutton;
   railMenu=menubutton;
   railHome=home;
+  }
+
+
+// Remember the tab strip so it can share the LCARS title font
+void LcarsFrame::setTabBar(TerminalTabBar* bar){
+  tabBar=bar;
+  if(tabBar){
+    if(lcars) tabBar->setTitleFont(getTitleFont());
+    else tabBar->setTitleFont(nullptr);
+    }
   }
 
 

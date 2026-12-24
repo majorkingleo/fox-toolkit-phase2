@@ -304,6 +304,7 @@ TerminalWindow::TerminalWindow(FXApp* a,const FXTerminalLaunch& l,const FXString
   new FXMenuCommand(mainmenu,"&Quit\tCtl-Q",nullptr,this,ID_QUIT);
   menubutton=new LcarsPillMenuButton(tabrow,"Menu",nullptr,mainmenu,FXuint(JUSTIFY_NORMAL)|FXuint(ICON_BEFORE_TEXT)|FXuint(FRAME_RAISED)|FXuint(FRAME_THICK)|FXuint(LAYOUT_RIGHT)|FXuint(LAYOUT_CENTER_Y)|FXuint(MENUBUTTON_DOWN));
   frame->setRailButtons(profilebutton,menubutton,tabrow);
+  frame->setTabBar(tabbar);
   railmenu=new FXMenuPane(this);
   new FXMenuCommand(railmenu,"&Configure...",nullptr,this,ID_RAIL_CONFIGURE);
   new FXMenuCommand(railmenu,"C&lear",nullptr,this,ID_RAIL_CLEAR);

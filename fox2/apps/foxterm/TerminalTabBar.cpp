@@ -73,6 +73,7 @@ FXIMPLEMENT(TerminalTabBar,FXPacker,TerminalTabBarMap,ARRAYNUMBER(TerminalTabBar
 // Construct
 TerminalTabBar::TerminalTabBar(FXComposite* p,FXObject* tgt,FXSelector sel,FXuint opts,FXint x,FXint y,FXint w,FXint h,FXint pl,FXint pr,FXint pt,FXint pb):FXPacker(p,opts,x,y,w,h,pl,pr,pt,pb){
   font=getApp()->getRoleFont(FONT_UI);
+  titleFont=nullptr;
   current=0;
   hover=-1;
   hotButton=0;
@@ -125,7 +126,8 @@ void TerminalTabBar::applyTheme(FXTheme* theme){
 
 // Default height
 FXint TerminalTabBar::getDefaultHeight(){
-  FXint h=font ? font->getFontHeight()+getPadTop()+getPadBottom() : 24;
+  FXFont *f=getBarFont();
+  FXint h=f ? f->getFontHeight()+getPadTop()+getPadBottom() : 24;
   return lcars ? FXMAX(h,px(this,26)) : h;
   }
 
@@ -147,10 +149,24 @@ void TerminalTabBar::setLcars(FXbool on){
 
 // Natural width of one tab
 FXint TerminalTabBar::tabWidth(FXint index) const {
+  FXFont *f=getBarFont();
   FXint w;
-  if(index<0 || index>=(FXint)titles.size() || !font) return 80;
-  w=font->getTextWidth(titles[index])+px(this,32);
+  if(index<0 || index>=(FXint)titles.size() || !f) return 80;
+  w=f->getTextWidth(titles[index])+px(this,32);
   return FXCLAMP(px(this,70),w,px(this,220));
+  }
+
+
+// Use a borrowed font for LCARS tab captions
+void TerminalTabBar::setTitleFont(FXFont* f){
+  if(titleFont!=f){
+    titleFont=f;
+    if(lcars){
+      recalc();
+      layout();
+      update();
+      }
+    }
   }
 
 
@@ -479,9 +495,10 @@ void TerminalTabBar::paintButtons(FXDCWindow& dc){
 void TerminalTabBar::paintLcars(FXDCWindow& dc,FXEvent* event){
   FXColor colors[]={ Lcars::orange(),Lcars::peach(),Lcars::blue(),Lcars::purple(),Lcars::pink(),Lcars::gold(),Lcars::red() };
   FXint tabheight=this->height;
+  FXFont *f=getBarFont();
   dc.setForeground(Lcars::black());
   dc.fillRectangle(event->rect.x,event->rect.y,event->rect.w,event->rect.h);
-  if(!font) return;
+  if(!f) return;
   if(widths.size()!=titles.size()) layout();
   FXint inset=px(this,3);
   FXint pillh=FXMAX(1,tabheight-2*inset);
@@ -489,7 +506,7 @@ void TerminalTabBar::paintLcars(FXDCWindow& dc,FXEvent* event){
     FXRectangle oldclip=dc.getClipRectangle();
     FXRectangle viewrect((FXshort)viewX,0,(FXshort)viewW,(FXshort)height);
     dc.setClipRectangle(oldclip*viewrect);
-    dc.setFont(font);
+    dc.setFont(f);
     FXint left=viewX+shift;
     for(FXint i=0; i<(FXint)titles.size(); i++){
       FXint w=widths[i];
@@ -510,10 +527,10 @@ void TerminalTabBar::paintLcars(FXDCWindow& dc,FXEvent* event){
         FXint cross=px(this,3);
         FXint cxp=right-px(this,12);
         FXint cyp=inset+pillh/2;
-        FXString caption=elideTitle(titles[i],font,FXMAX(0,pillw-px(this,28)));
+        FXString caption=elideTitle(titles[i],f,FXMAX(0,pillw-px(this,28)));
         dc.setForeground(active ? Lcars::text() : Lcars::ink());
         if(!caption.empty()){
-          dc.drawText(pillx+px(this,8),inset+(pillh+font->getFontAscent()-font->getFontDescent())/2,caption);
+          dc.drawText(pillx+px(this,8),inset+(pillh+f->getFontAscent()-f->getFontDescent())/2,caption);
           }
         if(active) dc.setForeground(Lcars::amber());
         else dc.setForeground(Lcars::ink());
@@ -746,6 +763,7 @@ TerminalTabBar::~TerminalTabBar(){
   delete overflowMenu;
   overflowMenu=nullptr;
   font=(FXFont*)-1L;
+  titleFont=nullptr;
   }
 
 }

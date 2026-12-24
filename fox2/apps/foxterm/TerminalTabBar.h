@@ -43,6 +43,7 @@ class TerminalTabBar : public FXPacker {
   FXDECLARE(TerminalTabBar)
 protected:
   FXFont              *font;
+  FXFont              *titleFont;
   std::vector<FXString> titles;
   std::vector<FXint>    widths;
   FXint                current;
@@ -61,7 +62,8 @@ protected:
   FXbool               reveal;
   FXMenuPane          *overflowMenu;
 protected:
-  TerminalTabBar():font(nullptr),current(0),hover(-1),hotButton(0),shift(0),scrollStep(0),buttonSize(0),viewX(0),viewW(0),lastWidth(0),lcars(false),overflow(false),scrollBack(false),scrollForward(false),reveal(true),overflowMenu(nullptr){}
+  TerminalTabBar():font(nullptr),titleFont(nullptr),current(0),hover(-1),hotButton(0),shift(0),scrollStep(0),buttonSize(0),viewX(0),viewW(0),lastWidth(0),lcars(false),overflow(false),scrollBack(false),scrollForward(false),reveal(true),overflowMenu(nullptr){}
+  FXFont* getBarFont() const { return (lcars && titleFont) ? titleFont : font; }
   FXint tabWidth(FXint index) const;
   FXint tabAt(FXint x) const;
   FXbool closeAt(FXint index,FXint x) const;
@@ -123,6 +125,9 @@ public:
 
   /// Switch between the ordinary strip and the LCARS skin
   void setLcars(FXbool on);
+
+  /// Use a borrowed font for LCARS tab captions (null uses the UI font)
+  void setTitleFont(FXFont* f);
 
   /// Return true when the LCARS strip is active
   FXbool isLcars() const { return lcars; }
