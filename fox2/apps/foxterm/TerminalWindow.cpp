@@ -2017,9 +2017,9 @@ long TerminalWindow::onCmdRailConfigure(FXObject*,FXSelector,void*){
   commandfield->setText(e.command);
   row=new FXHorizontalFrame(body,LAYOUT_FILL_X);
   new FXLabel(row,"Clock format:",nullptr,FXuint(LAYOUT_FIX_WIDTH)|FXuint(LAYOUT_CENTER_Y)|FXuint(JUSTIFY_RIGHT),0,0,110,0);
-  FXTextField *formatfield=new FXTextField(row,30,nullptr,0,FXuint(TEXTFIELD_NORMAL)|FXuint(FRAME_SUNKEN)|FXuint(FRAME_THICK)|FXuint(LAYOUT_FILL_X)|FXuint(LAYOUT_CENTER_Y));
+  FXTextField *formatfield=new FXTextField(row,30,nullptr,0,FXuint(TEXTFIELD_NORMAL)|FXuint(FRAME_SUNKEN)|FXuint(FRAME_THICK)|FXuint(LAYOUT_FILL_X)|FXuint(LAYOUT_FILL_Y));
   formatfield->setText(e.format);
-  new FXButton(row,"?\tClock format help",nullptr,this,ID_RAIL_FORMAT_HELP,FXuint(FRAME_RAISED)|FXuint(FRAME_THICK)|FXuint(LAYOUT_CENTER_Y)|FXuint(LAYOUT_FIX_WIDTH)|FXuint(LAYOUT_FIX_HEIGHT),0,0,26,22);
+  new FXButton(row,"?\tClock format help",nullptr,this,ID_RAIL_FORMAT_HELP,FXuint(FRAME_RAISED)|FXuint(FRAME_THICK)|FXuint(LAYOUT_FILL_Y)|FXuint(LAYOUT_FIX_WIDTH),0,0,26,0);
   new FXLabel(body,"A command entry opens a new tab and runs the command through the shell\nof the active profile.  A clock uses strftime codes, e.g. %H:%M:%S or %a %d.%m.\nTab count and profile show the live figure of the window.",nullptr,FXuint(LAYOUT_FILL_X)|FXuint(JUSTIFY_LEFT));
   FXHorizontalFrame *buttons=new FXHorizontalFrame(body,FXuint(LAYOUT_FILL_X)|FXuint(PACK_UNIFORM_WIDTH));
   new FXButton(buttons,"&OK",nullptr,&dialog,FXDialogBox::ID_ACCEPT,FXuint(BUTTON_INITIAL)|FXuint(BUTTON_DEFAULT)|FXuint(FRAME_RAISED)|FXuint(FRAME_THICK)|FXuint(LAYOUT_RIGHT));
