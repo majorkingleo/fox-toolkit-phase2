@@ -116,6 +116,8 @@ protected:
   FXint             idleGapSeconds;    // idle gap threshold for history view
   HistoryDialog    *historydialog;     // non-modal session history window
   FXDialogBox      *formathelpdialog;  // currently open non-modal clock format help
+  FXIcon           *bigicon;           // application window icon
+  FXIcon           *smallicon;         // application mini window icon
 protected:
   TerminalWindow(){}
   void saveGeometry();

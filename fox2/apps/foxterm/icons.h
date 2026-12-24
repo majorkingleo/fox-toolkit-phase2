@@ -1,0 +1,47 @@
+#ifndef FOXTERM_ICONS_H
+#define FOXTERM_ICONS_H
+
+static const unsigned char lcars_icon_svg[]=
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\" width=\"256\" "
+  "height=\"256\">\n"
+  "  \n"
+  "  <rect x=\"8\" y=\"8\" width=\"240\" height=\"240\" rx=\"44\" fill=\"#000000\" "
+  "/>\n"
+  "\n"
+  "  \n"
+  "  <path d=\"M 32,96\n"
+  "           A 64,64 0 0 1 96,32\n"
+  "           L 176,32\n"
+  "           L 176,68\n"
+  "           L 104,68\n"
+  "           A 24,24 0 0 0 80,92\n"
+  "           L 80,148\n"
+  "           L 32,148 Z\" fill=\"#FF9900\" />\n"
+  "\n"
+  "  \n"
+  "  <rect x=\"184\" y=\"32\" width=\"40\" height=\"36\" rx=\"18\" fill=\"#CC99CC\""
+  " />\n"
+  "\n"
+  "  \n"
+  "  <rect x=\"32\" y=\"156\" width=\"48\" height=\"32\" fill=\"#FF9966\" />\n"
+  "  <rect x=\"32\" y=\"196\" width=\"48\" height=\"28\" rx=\"14\" fill=\"#9999FF\""
+  " />\n"
+  "\n"
+  "  \n"
+  "  <rect x=\"88\" y=\"206\" width=\"96\" height=\"18\" rx=\"9\" fill=\"#FFCC66\" "
+  "/>\n"
+  "  <rect x=\"192\" y=\"206\" width=\"32\" height=\"18\" rx=\"9\" fill=\"#FF9900\""
+  " />\n"
+  "\n"
+  "  \n"
+  "  <path d=\"M 106,108 L 146,136 L 106,164\" fill=\"none\" stroke=\"#FFCC66\" str"
+  "oke-width=\"18\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />\n"
+  "\n"
+  "  \n"
+  "  <rect x=\"162\" y=\"148\" width=\"46\" height=\"18\" rx=\"4\" fill=\"#99CCFF\""
+  " />\n"
+  "</svg>"
+  ;
+
+
+#endif

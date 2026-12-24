@@ -25,6 +25,7 @@
 #include "LcarsFrame.h"
 #include "LcarsButton.h"
 #include "HistoryDialog.h"
+#include "icons.h"
 
 using namespace FX;
 
@@ -159,13 +160,17 @@ FXIMPLEMENT(TerminalWindow,FXMainWindow,TerminalWindowMap,ARRAYNUMBER(TerminalWi
 
 
 // Construct
-TerminalWindow::TerminalWindow(FXApp* a,const FXTerminalLaunch& l,const FXString& active,FXbool withtab,FXbool withrestore):FXMainWindow(a,"FoxTerm",nullptr,nullptr,DECOR_ALL,settingInt(a,"x",80),settingInt(a,"y",80),settingInt(a,"w",900),settingInt(a,"h",620)),frame(nullptr),launch(l),activeprofile(active),current(-1),contexttab(-1),themePreset(0),autostart(withtab),skin(SKIN_NORMAL),transparencyMode(TRANSPARENCY_OFF),backgroundOpacity(100),fontZoom(0),restore(withrestore),showTimestamps(true),idleGapSeconds(300),historydialog(nullptr),formathelpdialog(nullptr){
+TerminalWindow::TerminalWindow(FXApp* a,const FXTerminalLaunch& l,const FXString& active,FXbool withtab,FXbool withrestore):FXMainWindow(a,"FoxTerm",nullptr,nullptr,DECOR_ALL,settingInt(a,"x",80),settingInt(a,"y",80),settingInt(a,"w",900),settingInt(a,"h",620)),frame(nullptr),launch(l),activeprofile(active),current(-1),contexttab(-1),themePreset(0),autostart(withtab),skin(SKIN_NORMAL),transparencyMode(TRANSPARENCY_OFF),backgroundOpacity(100),fontZoom(0),restore(withrestore),showTimestamps(true),idleGapSeconds(300),historydialog(nullptr),formathelpdialog(nullptr),bigicon(nullptr),smallicon(nullptr){
   {
     FXRegistry& reg=a->reg();
     const FXchar* skinname=reg.readStringEntry("APPEARANCE","skin","normal");
     if(skinname && strcmp(skinname,"lcars")==0) skin=SKIN_LCARS;
   }
   if(skin==SKIN_LCARS) applySkinTheme(a,skin);
+  bigicon=new FXSVGIcon(a,(const FXuchar*)lcars_icon_svg,FXRGB(0,0,0),0,32,32);
+  smallicon=new FXSVGIcon(a,(const FXuchar*)lcars_icon_svg,FXRGB(0,0,0),0,16,16);
+  setIcon(bigicon);
+  setMiniIcon(smallicon);
   frame=new LcarsFrame(this,FXuint(LAYOUT_FILL_X)|FXuint(LAYOUT_FILL_Y)|FXuint(FRAME_NONE),0,0,0,0);
   contents=new FXVerticalFrame(frame,FXuint(LAYOUT_FILL_X)|FXuint(LAYOUT_FILL_Y)|FXuint(FRAME_NONE),0,0,0,0,0,0,0,0,0,0);
   frame->setContent(contents);
@@ -1942,5 +1947,7 @@ TerminalWindow::~TerminalWindow(){
   delete bgopacitymenu;
   delete profilemenu;
   delete mainmenu;
+  delete smallicon;
+  delete bigicon;
   }
 

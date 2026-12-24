@@ -1,4 +1,5 @@
 add_executable(foxterm
+  icons.h
   HistoryDialog.cpp
   HistoryView.cpp
   LcarsButton.cpp
