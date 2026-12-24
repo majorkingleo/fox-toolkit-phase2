@@ -75,7 +75,25 @@ FXIMPLEMENT(LcarsPillMenuButton,FXMenuButton,LcarsPillMenuButtonMap,ARRAYNUMBER(
 
 LcarsPillMenuButton::LcarsPillMenuButton(FXComposite* p,const FXString& text,FXIcon* ic,FXPopup* pup,FXuint opts,FXint x,FXint y,FXint w,FXint h,FXint pl,FXint pr,FXint pt,FXint pb):FXMenuButton(p,text,ic,pup,opts,x,y,w,h,pl,pr,pt,pb){
   lcars=false;
+  rail=false;
+  railFont=nullptr;
   pillColor=Lcars::blue();
+  }
+
+
+void LcarsPillMenuButton::setRail(FXbool on){
+  if(rail!=on){
+    rail=on;
+    setPopupStyle(on ? MENUBUTTON_LEFT : MENUBUTTON_DOWN);
+    recalc();
+    update();
+    }
+  }
+
+
+void LcarsPillMenuButton::setRailFont(FXFont* f){
+  railFont=f;
+  if(rail) update();
   }
 
 
@@ -98,6 +116,35 @@ long LcarsPillMenuButton::onPaint(FXObject* sender,FXSelector sel,void* ptr){
   if(!isEnabled()) face=Lcars::dim();
   else if(state) face=Lcars::gold();
   else if(underCursor()) face=Lcars::peach();
+  if(rail){
+    // Flat block with a small arrow on top and the label as stacked capitals
+    FXFont *rf=railFont ? railFont : f;
+    dc.setForeground(Lcars::black());
+    dc.fillRectangle(0,0,width,height);
+    dc.setForeground(face);
+    dc.fillRectangle(0,0,width,height);
+    dc.setForeground(Lcars::ink());
+    FXint aw=FXMAX(5,width/4);
+    FXint ay=FXMAX(3,width/6);
+    FXPoint pts[3];
+    pts[0].x=(FXshort)(width/2-aw/2); pts[0].y=(FXshort)ay;
+    pts[1].x=(FXshort)(width/2+aw/2); pts[1].y=(FXshort)ay;
+    pts[2].x=(FXshort)(width/2);      pts[2].y=(FXshort)(ay+aw/2);
+    dc.fillPolygon(pts,3);
+    if(rf && !label.empty()){
+      FXString text=label.upper();
+      FXint fh=FXMAX(1,rf->getFontHeight()-FXMAX(1,width/14));
+      FXint top=ay+aw/2+FXMAX(3,width/8);
+      FXint count=FXMIN((FXint)text.length(),FXMAX(0,(height-top-2)/fh));
+      dc.setFont(rf);
+      for(FXint i=0; i<count; i++){
+        FXchar ch=text[i];
+        FXint cw=rf->getTextWidth(&ch,1);
+        dc.drawText((width-cw)/2,top+i*fh+rf->getFontAscent()-1,&ch,1);
+        }
+      }
+    return 1;
+    }
   FXint r=FXMIN(width,height)/2;
   getApp()->getStyle()->drawRoundedRectangle(dc,0,0,width,height,r,face,face,0);
   if(f && !label.empty()){
