@@ -135,7 +135,9 @@ void* FXFont::match(const FXString& wantfamily,const FXString& wantforge,FXuint 
   // Now fill in the fields
   lf.lfHeight=-MulDiv(wantsize,res,720);
   lf.lfWidth=0;
-  if(wanthints&FXFont::Rotatable){
+  // Rotate the font whenever an angle was set, like the raster backend; the
+  // Rotatable hint alone must not be needed to get an angled font
+  if(angle!=0 || (wanthints&FXFont::Rotatable)){
     lf.lfEscapement=(angle*10)/64;
     lf.lfOrientation=(angle*10)/64;
     }
@@ -536,6 +538,7 @@ struct FXWinFallback {
   LONG                   height;
   LONG                   weight;
   BYTE                   italic;
+  LONG                   escapement;
   std::vector<HFONT>     fonts;
   std::vector<FXwchar>   misses;
   };
@@ -590,13 +593,14 @@ static HFONT winFallbackFont(HFONT primary,FXwchar ch){
   if(!winScratch) winScratch=CreateCompatibleDC(nullptr);
   if(!winScratch) return nullptr;
   for(i=0; i<winFallbacks.size(); i++){
-    if(winFallbacks[i]->height==lf.lfHeight && winFallbacks[i]->weight==lf.lfWeight && winFallbacks[i]->italic==lf.lfItalic){ entry=winFallbacks[i]; break; }
+    if(winFallbacks[i]->height==lf.lfHeight && winFallbacks[i]->weight==lf.lfWeight && winFallbacks[i]->italic==lf.lfItalic && winFallbacks[i]->escapement==lf.lfEscapement){ entry=winFallbacks[i]; break; }
     }
   if(!entry){
     entry=new FXWinFallback;
     entry->height=lf.lfHeight;
     entry->weight=lf.lfWeight;
     entry->italic=lf.lfItalic;
+    entry->escapement=lf.lfEscapement;
     winFallbacks.push_back(entry);
     }
   for(i=0; i<entry->fonts.size(); i++){
