@@ -41,8 +41,12 @@ protected:
   FXbool  rail;
   FXFont *railFont;
   FXColor pillColor;
+  FXIcon *railArrow;
+  FXint   railArrowW;
+  FXint   railArrowH;
 protected:
-  LcarsPillMenuButton(){}
+  LcarsPillMenuButton():lcars(false),rail(false),railFont(nullptr),pillColor(0),railArrow(nullptr),railArrowW(0),railArrowH(0){}
+  FXIcon* getRailArrow(FXint w,FXint h);
 public:
   LcarsPillMenuButton(FXComposite* p,const FXString& text,FXIcon* ic=nullptr,FXPopup* pup=nullptr,FXuint opts=FXuint(JUSTIFY_NORMAL)|FXuint(ICON_BEFORE_TEXT)|FXuint(MENUBUTTON_DOWN),FXint x=0,FXint y=0,FXint w=0,FXint h=0,FXint pl=DEFAULT_PAD,FXint pr=DEFAULT_PAD,FXint pt=DEFAULT_PAD,FXint pb=DEFAULT_PAD);
   void setLcars(FXbool on);
@@ -54,6 +58,7 @@ public:
   /// Font for the rail label; null selects the UI font
   void setRailFont(FXFont* f);
   long onPaint(FXObject*,FXSelector,void*);
+  virtual ~LcarsPillMenuButton();
   };
 
 }

@@ -78,6 +78,51 @@ LcarsPillMenuButton::LcarsPillMenuButton(FXComposite* p,const FXString& text,FXI
   rail=false;
   railFont=nullptr;
   pillColor=Lcars::blue();
+  railArrow=nullptr;
+  railArrowW=0;
+  railArrowH=0;
+  }
+
+
+LcarsPillMenuButton::~LcarsPillMenuButton(){
+  delete railArrow;
+  railArrow=nullptr;
+  }
+
+
+// Build the left-pointing rail arrow with supersampled alpha coverage
+FXIcon* LcarsPillMenuButton::getRailArrow(FXint w,FXint h){
+  if(railArrow && railArrowW==w && railArrowH==h) return railArrow;
+  if(railArrow){
+    delete railArrow;
+    railArrow=nullptr;
+    }
+  railArrowW=w;
+  railArrowH=h;
+  if(w<=0 || h<=0) return nullptr;
+  railArrow=new FXIcon(getApp(),nullptr,0,IMAGE_OWNED,w,h);
+  FXColor ink=Lcars::ink();
+  FXint r=FXREDVAL(ink),g=FXGREENVAL(ink),b=FXBLUEVAL(ink);
+  const FXint samples=8;
+  for(FXint y=0; y<h; y++){
+    for(FXint x=0; x<w; x++){
+      FXint hits=0;
+      for(FXint sy=0; sy<samples; sy++){
+        FXdouble py=y+(sy+0.5)/samples;
+        FXdouble dy=py-h*0.5;
+        for(FXint sx=0; sx<samples; sx++){
+          FXdouble px=x+(sx+0.5)/samples;
+          FXdouble half=(h*0.5)*px/w;
+          if(FXABS(dy)<=half) hits++;
+          }
+        }
+      FXuint alpha=(FXuint)((hits*255+samples*samples/2)/(samples*samples));
+      railArrow->setPixel(x,y,FXRGBA(r,g,b,alpha));
+      }
+    }
+  railArrow->create();
+  railArrow->render();
+  return railArrow;
   }
 
 
@@ -125,22 +170,44 @@ long LcarsPillMenuButton::onPaint(FXObject* sender,FXSelector sel,void* ptr){
     dc.fillRectangle(0,0,width,height);
     dc.setForeground(Lcars::ink());
     FXint aw=FXMAX(5,width/4);
+    FXint ah=FXMAX(5,aw);
     FXint ay=FXMAX(3,width/6);
-    FXPoint pts[3];
-    pts[0].x=(FXshort)(width/2-aw/2); pts[0].y=(FXshort)ay;
-    pts[1].x=(FXshort)(width/2+aw/2); pts[1].y=(FXshort)ay;
-    pts[2].x=(FXshort)(width/2);      pts[2].y=(FXshort)(ay+aw/2);
-    dc.fillPolygon(pts,3);
+    // The rail popups open to the left, so the arrow points left
+    FXIcon *arrow=getRailArrow(aw,ah);
+    if(arrow){
+      dc.drawIcon(arrow,width/2-aw/2,ay);
+      }
+    else{
+      FXPoint pts[3];
+      pts[0].x=(FXshort)(width/2+aw/2); pts[0].y=(FXshort)ay;
+      pts[1].x=(FXshort)(width/2+aw/2); pts[1].y=(FXshort)(ay+ah);
+      pts[2].x=(FXshort)(width/2-aw/2); pts[2].y=(FXshort)(ay+ah/2);
+      dc.fillPolygon(pts,3);
+      }
     if(rf && !label.empty()){
       FXString text=label.upper();
-      FXint fh=FXMAX(1,rf->getFontHeight()-FXMAX(1,width/14));
-      FXint top=ay+aw/2+FXMAX(3,width/8);
-      FXint count=FXMIN((FXint)text.length(),FXMAX(0,(height-top-2)/fh));
-      dc.setFont(rf);
-      for(FXint i=0; i<count; i++){
-        FXchar ch=text[i];
-        FXint cw=rf->getTextWidth(&ch,1);
-        dc.drawText((width-cw)/2,top+i*fh+rf->getFontAscent()-1,&ch,1);
+      FXint top=ay+ah+FXMAX(3,width/8);
+      if(rf->getAngle()!=0){
+        FXint tw=rf->getTextWidth(text);
+        FXint asc=rf->getFontAscent();
+        FXint desc=rf->getFontDescent();
+        FXint penx=(width-asc+desc)/2;
+        FXint peny=top+FXMAX(0,(height-top-2-tw)/2);
+        FXRectangle old=dc.getClipRectangle();
+        dc.setClipRectangle(old*FXRectangle(0,(FXshort)top,(FXshort)width,(FXshort)FXMAX(0,height-top-2)));
+        dc.setFont(rf);
+        dc.drawText(penx,peny,text);
+        dc.setClipRectangle(old);
+        }
+      else{
+        FXint fh=FXMAX(1,rf->getFontHeight()-FXMAX(1,width/14));
+        FXint count=FXMIN((FXint)text.length(),FXMAX(0,(height-top-2)/fh));
+        dc.setFont(rf);
+        for(FXint i=0; i<count; i++){
+          FXchar ch=text[i];
+          FXint cw=rf->getTextWidth(&ch,1);
+          dc.drawText((width-cw)/2,top+i*fh+rf->getFontAscent()-1,&ch,1);
+          }
         }
       }
     return 1;

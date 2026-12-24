@@ -62,6 +62,7 @@ LcarsFrame::LcarsFrame(FXComposite* p,FXuint opts,FXint x,FXint y,FXint w,FXint 
   railHome=nullptr;
   titleFont=nullptr;
   labelFont=nullptr;
+  railFont=nullptr;
   titleFontDpi=0;
   flags|=FLAG_ENABLED|FLAG_SHOWN;
   }
@@ -116,7 +117,7 @@ static FXbool ensureLcarsTitleFontLoaded(){
 
 
 // Create an Antonio font scaled relative to the UI font; null when missing
-FXFont* LcarsFrame::makeAntonio(FXint num,FXint den,FXuint weight){
+FXFont* LcarsFrame::makeAntonio(FXint num,FXint den,FXuint weight,FXint angle){
   if(!ensureLcarsTitleFontLoaded()) return nullptr;
   FXFont *base=getApp()->getRoleFont(FONT_UI,getWindowDPI());
   if(!base) return nullptr;
@@ -126,6 +127,7 @@ FXFont* LcarsFrame::makeAntonio(FXint num,FXint den,FXuint weight){
   desc.weight=(FXushort)weight;
   desc.flags=(desc.flags&~(FXFont::Mono|FXFont::Cell|FXFont::Fixed))|FXFont::Swiss|FXFont::Scalable;
   FXFont *font=new FXFont(getApp(),desc);
+  if(angle) font->setAngle(angle);
   try{
     font->create();
     }
@@ -149,6 +151,7 @@ void LcarsFrame::releaseFonts(){
   if(railMenu) ((LcarsPillMenuButton*)railMenu)->setRailFont(nullptr);
   if(titleFont){ titleFont->destroy(); delete titleFont; titleFont=nullptr; }
   if(labelFont){ labelFont->destroy(); delete labelFont; labelFont=nullptr; }
+  if(railFont){ railFont->destroy(); delete railFont; railFont=nullptr; }
   titleFontDpi=0;
   }
 
@@ -168,12 +171,22 @@ FXFont* LcarsFrame::getLabelFont(){
   FXint dpivalue=getWindowDPI();
   if(titleFontDpi!=dpivalue) releaseFonts();
   titleFontDpi=dpivalue;
-  if(!labelFont){
-    labelFont=makeAntonio(11,10,FXFont::Normal);
-    if(railProfile) ((LcarsPillMenuButton*)railProfile)->setRailFont(labelFont);
-    if(railMenu) ((LcarsPillMenuButton*)railMenu)->setRailFont(labelFont);
-    }
+  if(!labelFont) labelFont=makeAntonio(11,10,FXFont::Normal);
   return labelFont;
+  }
+
+
+// Small Antonio font rotated for vertical right rail text
+FXFont* LcarsFrame::getRailFont(){
+  FXint dpivalue=getWindowDPI();
+  if(titleFontDpi!=dpivalue) releaseFonts();
+  titleFontDpi=dpivalue;
+  if(!railFont){
+    railFont=makeAntonio(11,10,FXFont::Normal,-90*64);
+    if(railProfile) ((LcarsPillMenuButton*)railProfile)->setRailFont(railFont);
+    if(railMenu) ((LcarsPillMenuButton*)railMenu)->setRailFont(railFont);
+    }
+  return railFont;
   }
 
 
@@ -270,9 +283,9 @@ void LcarsFrame::setLcars(FXbool on){
       pb->setRail(on);
       mb->setRail(on);
       if(on){
-        FXFont *lf=getLabelFont();
-        pb->setRailFont(lf);
-        mb->setRailFont(lf);
+        FXFont *rf=getRailFont();
+        pb->setRailFont(rf);
+        mb->setRailFont(rf);
         }
       }
     hoverButton=0;
@@ -388,21 +401,24 @@ void LcarsFrame::drawPill(FXDCWindow& dc,FXint x,FXint y,FXint w,FXint h,FXint r
   }
 
 
-// Vertical text centered in a narrow rail column
+// Vertical text centered in a narrow right rail column, rotated 90 degrees
+// clockwise so it reads from top to bottom
 void LcarsFrame::drawVerticalText(FXDCWindow& dc,FXint x,FXint y,FXint h,const FXString& text,FXColor color){
-  FXFont *font=getLabelFont();
-  if(!font) font=getApp()->getRoleFont(FONT_UI,getWindowDPI());
-  if(!font || text.empty() || h<=0) return;
-  FXint fh=font->getFontHeight()-sc(3);
-  FXint count=FXMIN((FXint)text.length(),FXMAX(0,h/fh));
-  FXint start=y+FXMAX(0,(h-count*fh)/2);
+  FXFont *font=getRailFont();
+  if(!font) return;
+  if(text.empty() || h<=0) return;
+  FXint rw=rightRailWidth();
+  FXint tw=font->getTextWidth(text);
+  FXint asc=font->getFontAscent();
+  FXint desc=font->getFontDescent();
+  FXint penx=x+(rw-asc+desc)/2;
+  FXint peny=y+FXMAX(0,(h-tw)/2);
+  FXRectangle old=dc.getClipRectangle();
+  dc.setClipRectangle(old*FXRectangle((FXshort)x,(FXshort)y,(FXshort)rw,(FXshort)h));
   dc.setFont(font);
   dc.setForeground(color);
-  for(FXint i=0; i<count; i++){
-    FXchar ch=text[i];
-    FXint cw=font->getTextWidth(&ch,1);
-    dc.drawText(x+(rightRailWidth()-cw)/2,start+i*fh+font->getFontAscent()-sc(1),&ch,1);
-    }
+  dc.drawText(penx,peny,text);
+  dc.setClipRectangle(old);
   }
 
 
@@ -684,7 +700,12 @@ long LcarsFrame::onLeftBtnRelease(FXObject*,FXSelector,void* ptr){
       if(top->isMaximized()) top->restore();
       else top->maximize();
       }
-    else if(which==3) top->close(true);
+    else if(which==3){
+      // Deliver the close request through the window handler, like a
+      // compositor close; FXTopWindow::close() without a target would skip
+      // the application's quit path and its session save
+      if(!top->handle(this,FXSEL(SEL_CLOSE,0),nullptr)) top->close(true);
+      }
     }
   update();
   return which?1:0;
