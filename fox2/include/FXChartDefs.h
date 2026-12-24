@@ -24,10 +24,6 @@
 
 /********************************  Definitions  ********************************/
 
-// The chart classes are part of libFOX, so they share its export macro
-#define FXCHARTAPI FXAPI
-
-
 namespace FXCHART {
 
 

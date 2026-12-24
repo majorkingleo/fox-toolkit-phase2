@@ -36,7 +36,7 @@ typedef FXObjectListOf<FXCurve> FXCurveList;
 
 
 /// Two-dimensional X-Y Plot widget
-class FXCHARTAPI FX2DPlot : public FX2DChart {
+class FXAPI FX2DPlot : public FX2DChart {
   FXDECLARE(FX2DPlot)
 protected:
   FXCurveList curves;   // List of curves

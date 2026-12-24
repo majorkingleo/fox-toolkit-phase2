@@ -25,7 +25,7 @@ namespace FXCHART {
 
 
 /// Storage for one channel of curve samples
-class FXCHARTAPI FXData {
+class FXAPI FXData {
 protected:
   FXdouble *data;               // Sample values
   FXint     size;               // Number of samples

@@ -70,7 +70,7 @@ typedef FXString (*FXAxisNumberFormat)(FXdouble value,FXdouble spacing,void* con
 
 
 // Describe a plot axis
-class FXCHARTAPI FXAxis {
+class FXAPI FXAxis {
 private:
   FXChart    *chart;            // Backlink to chart
 protected:

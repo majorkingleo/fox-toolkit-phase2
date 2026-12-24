@@ -35,7 +35,7 @@ class FX2DPlot;
 
 
 /// Describe how curve is done
-class FXCHARTAPI FXCurve : public FXObject {
+class FXAPI FXCurve : public FXObject {
   FXDECLARE(FXCurve)
 protected:
   FX2DPlot *plot;       // Plot control
