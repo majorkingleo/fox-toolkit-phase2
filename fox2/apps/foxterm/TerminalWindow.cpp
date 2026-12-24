@@ -1424,20 +1424,9 @@ long TerminalWindow::onPaintRule(FXObject*,FXSelector,void* ptr){
   }
 
 
-// Ask once for the running sessions of this window
+// Close the window without asking again about its running sessions
 FXbool TerminalWindow::confirmCloseWindow(){
-  FXint running=0;
-  FXint asked=0;
-  for(FXint i=0; i<(FXint)tabs.size(); i++){
-    if(tabs[i].view && tabs[i].view->hasForegroundJob()){
-      running++;
-      if(tabProfile(i).confirmClose) asked++;
-      }
-    }
-  if(asked==0) return true;
-  FXString prompt;
-  prompt.format("%d session%s still running.\nClose this window anyway?",running,running==1 ? " is" : "s are");
-  return FXMessageBox::question(this,MBOX_OK_CANCEL,"Close Window","%s",prompt.text())==MBOX_CLICKED_OK;
+  return true;
   }
 
 
