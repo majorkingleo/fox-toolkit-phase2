@@ -46,6 +46,7 @@ namespace FX {
 typedef HRESULT (WINAPI *PFNCREATEPSEUDOCONSOLE)(COORD,HANDLE,HANDLE,DWORD,HPCON*);
 typedef HRESULT (WINAPI *PFNRESIZEPSEUDOCONSOLE)(HPCON,COORD);
 typedef void (WINAPI *PFNCLOSEPSEUDOCONSOLE)(HPCON);
+typedef LONG (NTAPI *PFNNtQueryInformationProcess)(HANDLE,ULONG,PVOID,ULONG,PULONG);
 
 
 // Platform state; no OS type crosses the seam header
@@ -475,9 +476,59 @@ FXint FXPty::getProcessID() const {
   }
 
 
-// Return the live working directory of the child; ConPTY has no direct query
+// Return the live working directory of the child; ConPTY has no direct query,
+// but the shell's cd builtin updates CurrentDirectory in its process parameters
 FXString FXPty::getWorkingDirectory() const {
-  return FXString();
+#if defined(_WIN64)
+  const FXint pebparams=0x20;    // PEB.ProcessParameters
+  const FXint curdiroff=0x38;    // RTL_USER_PROCESS_PARAMETERS.CurrentDirectory
+#else
+  const FXint pebparams=0x10;
+  const FXint curdiroff=0x24;
+#endif
+  struct PROCESSBASICINFO {
+    LONG      ExitStatus;
+    PVOID     PebBaseAddress;
+    ULONG_PTR AffinityMask;
+    LONG      BasePriority;
+    ULONG_PTR UniqueProcessId;
+    ULONG_PTR InheritedFromUniqueProcessId;
+    };
+  struct UNICODESTRING {
+    USHORT Length;
+    USHORT MaximumLength;
+    PVOID  Buffer;
+    };
+  HMODULE ntdll;
+  PFNNtQueryInformationProcess query;
+  PROCESSBASICINFO pbi;
+  UNICODESTRING name;
+  PVOID params;
+  std::wstring path;
+  FXString result;
+  FXint count;
+  if(!priv->process) return FXString();
+  if(WaitForSingleObject(priv->process,0)!=WAIT_TIMEOUT) return FXString();
+  ntdll=GetModuleHandleA("ntdll.dll");
+  if(!ntdll) return FXString();
+  query=loadFunction<PFNNtQueryInformationProcess>(ntdll,"NtQueryInformationProcess");
+  if(!query) return FXString();
+  memset(&pbi,0,sizeof(pbi));
+  if(query(priv->process,0,&pbi,sizeof(pbi),nullptr)!=0 || !pbi.PebBaseAddress) return FXString();
+  params=nullptr;
+  if(!ReadProcessMemory(priv->process,(const FXchar*)pbi.PebBaseAddress+pebparams,&params,sizeof(params),nullptr) || !params) return FXString();
+  memset(&name,0,sizeof(name));
+  if(!ReadProcessMemory(priv->process,(const FXchar*)params+curdiroff,&name,sizeof(name),nullptr)) return FXString();
+  if(name.Length==0 || !name.Buffer) return FXString();
+  path.resize(name.Length/sizeof(wchar_t));
+  if(!ReadProcessMemory(priv->process,name.Buffer,&path[0],name.Length,nullptr)) return FXString();
+  count=WideCharToMultiByte(CP_UTF8,0,path.data(),(int)path.size(),nullptr,0,nullptr,nullptr);
+  if(count<=0) return FXString();
+  result.length(count);
+  WideCharToMultiByte(CP_UTF8,0,path.data(),(int)path.size(),result.text(),count,nullptr,nullptr);
+  // The stored path ends with a separator except at a drive root
+  if(result.length()>3 && (result[result.length()-1]=='\\' || result[result.length()-1]=='/')) result=result.left(result.length()-1);
+  return result;
   }
 
 
