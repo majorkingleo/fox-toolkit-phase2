@@ -122,11 +122,25 @@ LCARS styled tab, profile, plus and menu pills. The terminal uses an LCARS
 palette: black background, pale amber text, tuned ANSI colours, orange cursor
 and blue selection.
 .PP
+The nine blocks of the left rail and the five blocks of the bottom rail are
+configurable. A right click on a block opens a popup with \fBConfigure...\fR
+and \fBClear\fR. A block is a \fBLabel\fR (decoration only), a \fBCommand\fR
+(a click opens a new tab of the active profile that runs the command through
+the profile shell), a \fBClock\fR (shows the current time, formatted with
+strftime codes such as \fB%H:%M\fR), or a live \fBTab count\fR or
+\fBProfile\fR figure. The entries are shared by all windows and stored in
+\fB[LCARS_RAIL]\fR as \fBtype\fIN\fR, \fBlabel\fIN\fR, \fBcommand\fIN\fR and
+\fBformat\fIN\fR; slots 0 to 8 are the left rail and slots 9 to 13 the bottom
+rail. The default left rail has \fBSYS STAT\fR running \fBtop\fR on POSIX
+systems, a time clock and a date clock; the default bottom rail shows the
+application banner, system and access captions, the tab count and the active
+profile.
+.PP
 In LCARS mode on Wayland the top level window is borderless and asks the
 compositor for client-side decorations, so the desktop window manager draws no
 title bar. The LCARS header is the title bar: drag it to move the window,
 double click it to maximize or restore, and use its minimize, maximize and
-close controls; drag an outer edge to resize. Switching back to the normal skin
+close controls; drag an outer edge or corner to resize. Switching back to the normal skin
 restores the previous theme and the compositor title bar. The Wayland target is
 the verified target for this skin; the same application-only skin code is used
 on the other backends but their native title bar and resize behaviour still

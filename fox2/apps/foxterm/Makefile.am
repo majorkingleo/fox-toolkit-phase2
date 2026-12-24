@@ -12,6 +12,7 @@ foxterm_LDFLAGS = -mwindows
 endif
 
 foxterm_SOURCES = \
+icons.h \
 HistoryDialog.h \
 HistoryDialog.cpp \
 HistoryView.h \
@@ -30,7 +31,7 @@ TerminalWindow.h \
 TerminalWindow.cpp \
 main.cpp
 
-EXTRA_DIST = foxterm.1 fonts
+EXTRA_DIST = foxterm.1 lcars-icon.svg fonts
 
 all-local:
 	$(MKDIR_P) "$(builddir)/fonts"

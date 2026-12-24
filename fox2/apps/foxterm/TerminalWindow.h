@@ -85,6 +85,7 @@ protected:
   FXMenuPane       *bgopacitymenu;
   FXMenuPane       *thememenu;
   FXMenuPane       *skinmenu;
+  FXMenuPane       *railmenu;
   FXMenuRadio      *classicTheme;
   FXMenuRadio      *darkTheme;
   FXMenuRadio      *breezeTheme;
@@ -116,6 +117,9 @@ protected:
   FXbool            showTimestamps;    // history view shows timestamps
   FXint             idleGapSeconds;    // idle gap threshold for history view
   HistoryDialog    *historydialog;     // non-modal session history window
+  FXDialogBox      *formathelpdialog;  // currently open non-modal clock format help
+  FXIcon           *bigicon;           // application window icon
+  FXIcon           *smallicon;         // application mini window icon
 protected:
   TerminalWindow(){}
   void saveGeometry();
@@ -151,6 +155,10 @@ protected:
   void stopTabLog(FXint index,FXint exitcode=-1);
   void applyTransparency();
   void applySkin();
+  /// Load the left rail entries from the registry into the frame
+  void loadRail();
+  /// Write the left rail entries of the frame to the registry
+  void saveRail();
   void updateSkinMenu();
   void showStatus(const FXString& text,FXbool transient=true);
   void hideStatus();
@@ -254,6 +262,10 @@ public:
 
   /// Edit the active profile
   long onCmdSettings(FXObject*,FXSelector,void*);
+  long onCmdRailRun(FXObject*,FXSelector,void*);
+  long onCmdRailConfigure(FXObject*,FXSelector,void*);
+  long onCmdRailClear(FXObject*,FXSelector,void*);
+  long onCmdRailFormatHelp(FXObject*,FXSelector,void*);
 
   /// Preview a font choice on the matching open tabs
   long onCmdFontPreview(FXObject*,FXSelector,void*);
@@ -417,6 +429,10 @@ public:
     ID_ABOUT,
     ID_QUIT,
     ID_FONT_PREVIEW,
+    ID_RAIL_RUN,
+    ID_RAIL_CONFIGURE,
+    ID_RAIL_CLEAR,
+    ID_RAIL_FORMAT_HELP,
     ID_LAST
     };
 public:
