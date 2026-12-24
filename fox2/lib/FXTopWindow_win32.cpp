@@ -477,6 +477,8 @@ void FXTopWindow::setdecorations(){
   // Adjust non-client area size based on new style
   adjustWindowRect((HWND)xid,&rect,dwStyle,dwExStyle);
   SetWindowPos((HWND)xid,nullptr,0,0,FXMAX(rect.right-rect.left,1),FXMAX(rect.bottom-rect.top,1),SWP_NOMOVE|SWP_NOZORDER|SWP_NOOWNERZORDER);
+  // The frame width may have changed, and with it the offset of a rounded window region
+  fxwin32SyncRegion(xid);
   RedrawWindow((HWND)xid,nullptr,nullptr,RDW_FRAME|RDW_INVALIDATE);
   }
 

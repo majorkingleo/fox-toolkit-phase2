@@ -1382,7 +1382,11 @@ Alt key seems to repeat.
 
     // Configure position and size
     case WM_WINDOWPOSCHANGED:
-      return DefWindowProc((HWND)hwnd,iMsg,wParam,lParam);
+      {
+      FXival result=DefWindowProc((HWND)hwnd,iMsg,wParam,lParam);
+      fxwin32SyncRegion(window->id());
+      return result;
+      }
 
     // DPI of the window's monitor changed
     case WM_DPICHANGED:

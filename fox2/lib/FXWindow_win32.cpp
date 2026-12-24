@@ -100,10 +100,16 @@ void fxplatformAttachWindow(const FXWindowCreateInfo& info,FXID window){
   }
 
 
+static void clearCornerRadius(HWND window);
+
+
 // Destroy a native window we own
 void fxplatformDestroyWindow(void*,FXID window,FXID shell,FXID,FXID xdndaware){
   // Drop the per-pixel background alpha state first
   fxwin32AlphaDestroyWindow(window);
+
+  // Forget the rounded rectangle the window region was built from
+  clearCornerRadius((HWND)window);
 
   // A popup carries its drop shadow in a second window
   fxshadowDestroy(window);
@@ -214,10 +220,62 @@ static void fxclientOffset(HWND window,FXint& dx,FXint& dy){
   }
 
 
+// Rounded window rectangle in client coordinates, remembered so the window
+// region can be rebuilt when the non-client frame changes; the region itself
+// lives in window coordinates and would otherwise keep the offset it was given
+struct FXCornerRadius {
+  FXint radius;
+  FXint x,y,w,h;
+  FXint offx,offy;      // Non-client offset the region was last built with
+  };
+
+#define FXCORNERRADIUSPROP TEXT("FOXCornerRadius")
+
+static FXCornerRadius* getCornerRadius(HWND window){
+  return (FXCornerRadius*)GetProp(window,FXCORNERRADIUSPROP);
+  }
+
+static void clearCornerRadius(HWND window){
+  FXCornerRadius *cr=getCornerRadius(window);
+  if(cr){
+    RemoveProp(window,FXCORNERRADIUSPROP);
+    delete cr;
+    }
+  }
+
+
+// Build the window region from the client-space rounded rectangle and the
+// current non-client offset
+static void applyCornerRadius(HWND window,FXCornerRadius *cr){
+  FXint r=FXMIN(cr->radius,FXMIN(cr->w,cr->h)/2);
+  FXint dx,dy;
+  fxclientOffset(window,dx,dy);
+  cr->offx=dx;
+  cr->offy=dy;
+  // SetWindowRgn takes ownership of the region
+  SetWindowRgn(window,CreateRoundRectRgn(dx+cr->x,dy+cr->y,dx+cr->x+cr->w+1,dy+cr->y+cr->h+1,r<<1,r<<1),false);
+  }
+
+
+// Rebuild the window region when the non-client offset changed since it was
+// set, for instance when the decorations change after the region was created
+void fxwin32SyncRegion(FXID window){
+  HWND hwnd=(HWND)window;
+  FXCornerRadius *cr;
+  FXint dx,dy;
+  if(!hwnd || !IsWindow(hwnd)) return;
+  cr=getCornerRadius(hwnd);
+  if(!cr) return;
+  fxclientOffset(hwnd,dx,dy);
+  if(dx!=cr->offx || dy!=cr->offy) applyCornerRadius(hwnd,cr);
+  }
+
+
 // Set window shape by means of region
 void FXWindow::setShape(const FXRegion& region){
   if(xid){
     FXint dx,dy;
+    clearCornerRadius((HWND)xid);
     // Make a copy so as to leave original region intact
     HRGN rgn=CreateRectRgn(0,0,0,0);
     CombineRgn(rgn,(HRGN)region.region,rgn,RGN_COPY);
@@ -255,6 +313,7 @@ void FXWindow::setShape(FXBitmap* bitmap){
   if(!bitmap || !bitmap->id()){ fxerror("%s::setShape: illegal bitmap specified.\n",getClassName()); }
   if(xid){
     HDC hdc=CreateCompatibleDC(nullptr);
+    clearCornerRadius((HWND)xid);
     SelectObject(hdc,bitmap->id());
     HRGN rgn=makeregion(hdc,bitmap->getWidth(),bitmap->getHeight());
     SetWindowRgn((HWND)xid,rgn,false);
@@ -268,6 +327,7 @@ void FXWindow::setShape(FXIcon* icon){
   if(!icon || !icon->shape){ fxerror("%s::setShape: illegal icon specified.\n",getClassName()); }
   if(xid){
     HDC hdc=CreateCompatibleDC(nullptr);
+    clearCornerRadius((HWND)xid);
     SelectObject(hdc,icon->shape);
     HRGN rgn=makeregion(hdc,icon->getWidth(),icon->getHeight());
     SetWindowRgn((HWND)xid,rgn,false);
@@ -279,6 +339,7 @@ void FXWindow::setShape(FXIcon* icon){
 // Clear window shape to default rectangle
 void FXWindow::clearShape(){
   if(xid){
+    clearCornerRadius((HWND)xid);
     SetWindowRgn((HWND)xid,nullptr,false);
     fxshadowDestroy(xid);       // A themed popup's shadow ring goes with its rounded shape
     }
@@ -298,14 +359,22 @@ void FXWindow::setCornerRadius(FXint radius,FXint x,FXint y,FXint w,FXint h){
   if(xid){
     FXint r=FXMIN(radius,FXMIN(w,h)/2);
     if(r<=0){
+      clearCornerRadius((HWND)xid);
       SetWindowRgn((HWND)xid,nullptr,false);
       fxshadowDestroy(xid);
       return;
       }
-    FXint dx,dy;
-    fxclientOffset((HWND)xid,dx,dy);
-    // SetWindowRgn takes ownership of the region
-    SetWindowRgn((HWND)xid,CreateRoundRectRgn(dx+x,dy+y,dx+x+w+1,dy+y+h+1,r<<1,r<<1),false);
+    FXCornerRadius *cr=getCornerRadius((HWND)xid);
+    if(!cr){
+      cr=new FXCornerRadius;
+      SetProp((HWND)xid,FXCORNERRADIUSPROP,(HANDLE)cr);
+      }
+    cr->radius=r;
+    cr->x=x;
+    cr->y=y;
+    cr->w=w;
+    cr->h=h;
+    applyCornerRadius((HWND)xid,cr);
     // Only a shell carries a drop shadow, and it goes outside the window; an
     // inner rounded viewport would paint one inside its parent
     FXint margin=isShell()?getApp()->getTheme()->metric(METRIC_SHADOW_SIZE,getDisplayScale()):0;
