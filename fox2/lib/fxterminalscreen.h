@@ -399,6 +399,9 @@ public:
   /// Clear the BEL counter
   void clearBell() { bellCount=0; }
 
+  /// Restore the default 256-colour palette
+  void resetPalette();
+
   /// Set a palette entry
   void setPaletteColor(FXint index,FXColor color);
 

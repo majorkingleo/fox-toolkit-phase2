@@ -54,13 +54,14 @@ protected:
   FXint                viewX;
   FXint                viewW;
   FXint                lastWidth;
+  FXbool               lcars;
   FXbool               overflow;
   FXbool               scrollBack;
   FXbool               scrollForward;
   FXbool               reveal;
   FXMenuPane          *overflowMenu;
 protected:
-  TerminalTabBar():font(nullptr),current(0),hover(-1),hotButton(0),shift(0),scrollStep(0),buttonSize(0),viewX(0),viewW(0),lastWidth(0),overflow(false),scrollBack(false),scrollForward(false),reveal(true),overflowMenu(nullptr){}
+  TerminalTabBar():font(nullptr),current(0),hover(-1),hotButton(0),shift(0),scrollStep(0),buttonSize(0),viewX(0),viewW(0),lastWidth(0),lcars(false),overflow(false),scrollBack(false),scrollForward(false),reveal(true),overflowMenu(nullptr){}
   FXint tabWidth(FXint index) const;
   FXint tabAt(FXint x) const;
   FXbool closeAt(FXint index,FXint x) const;
@@ -69,6 +70,7 @@ protected:
   void scrollTabs(FXint steps);
   void showOverflowMenu();
   void paintButtons(FXDCWindow& dc);
+  void paintLcars(FXDCWindow& dc,FXEvent* event);
 public:
   enum {
     ID_TAB=FXPacker::ID_LAST,
@@ -118,6 +120,12 @@ public:
 
   /// Select a tab from the overflow menu
   long onCmdMenuTab(FXObject*,FXSelector,void*);
+
+  /// Switch between the ordinary strip and the LCARS skin
+  void setLcars(FXbool on);
+
+  /// Return true when the LCARS strip is active
+  FXbool isLcars() const { return lcars; }
 
   /// Set all titles
   void setTitles(const std::vector<FXString>& text);

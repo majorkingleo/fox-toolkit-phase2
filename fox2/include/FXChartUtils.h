@@ -37,19 +37,19 @@ struct FXCurveSegment {
 	};
 
 // Helper functions
-extern FXCHARTAPI FXint textWidth(FXFont *font,const FXString& string);
-extern FXCHARTAPI FXint textHeight(FXFont *font,const FXString& string);
+extern FXAPI FXint textWidth(FXFont *font,const FXString& string);
+extern FXAPI FXint textHeight(FXFont *font,const FXString& string);
 /// Find the nearest point or segment within radius pixels; return its first point index or -1
 /// Optional distance output is squared pixel distance, or -1 when no hit was found
-extern FXCHARTAPI FXint pickNearest(const FXPointF* points,FXint count,FXint x,FXint y,FXint radius,FXdouble* distance=nullptr);
+extern FXAPI FXint pickNearest(const FXPointF* points,FXint count,FXint x,FXint y,FXint radius,FXdouble* distance=nullptr);
 /// Split points at non-finite samples and add dotted bridges between valid runs separated by gaps
-extern FXCHARTAPI void getCurveSegments(const FXPointF* points,FXint count,std::vector<FXCurveSegment>& segments);
-extern FXCHARTAPI void drawText(FXDC& dc,const FXString& string,FXint x,FXint y,FXuint style);
-extern FXCHARTAPI void drawRectangle(FXDC& dc,const FillStyle& fs,FXint x,FXint y,FXint w,FXint h);
-extern FXCHARTAPI void drawMarker(FXDC& dc,const Marker& ms,FXint x,FXint y);
-extern FXCHARTAPI void getTickSpacing(FXdouble& major,FXdouble& minor,FXdouble min,FXdouble max);
-extern FXCHARTAPI FXColor readableColor(FXColor color,FXColor background);
-extern FXCHARTAPI FXColor contrastColor(FXColor background,FXint percent);
+extern FXAPI void getCurveSegments(const FXPointF* points,FXint count,std::vector<FXCurveSegment>& segments);
+extern FXAPI void drawText(FXDC& dc,const FXString& string,FXint x,FXint y,FXuint style);
+extern FXAPI void drawRectangle(FXDC& dc,const FillStyle& fs,FXint x,FXint y,FXint w,FXint h);
+extern FXAPI void drawMarker(FXDC& dc,const Marker& ms,FXint x,FXint y);
+extern FXAPI void getTickSpacing(FXdouble& major,FXdouble& minor,FXdouble min,FXdouble max);
+extern FXAPI FXColor readableColor(FXColor color,FXColor background);
+extern FXAPI FXColor contrastColor(FXColor background,FXint percent);
 
 }
 

@@ -49,13 +49,17 @@ document are closed unless a build or test proves one of them impossible.
 - **Tabs are application state.** `FXTabBook`/`FXTabBar` do not support close
   buttons, tab overflow, drag reordering or tear-off, so the application uses a
   custom `TerminalTabBar`. Do not modify `FXTabBook` for this application.
-- **Native window decorations.** The tab strip sits directly below the native
-  title bar. Embedding tabs into the operating-system title bar, as Windows
-  Terminal does, is not implemented: it would require a custom title bar and
-  client-side decorations on every backend, including compositor-controlled
-  Wayland. The tab strip keeps the compact Windows Terminal proportions; its
-  colouring and its buttons are the accepted style of the current tree, see the
-  closed visual plan in section 13.
+- **Native window decorations.** In the normal skin the tab strip sits directly
+  below the native title bar. Embedding tabs into the operating-system title
+  bar, as Windows Terminal does, is not implemented for the normal skin: it
+  would require a custom title bar and client-side decorations on every backend,
+  including compositor-controlled Wayland. The tab strip keeps the compact
+  Windows Terminal proportions; its colouring and its buttons are the accepted
+  style of the current tree, see the closed visual plan in section 13. The
+  optional LCARS skin is the exception (Phase 14): on Wayland it requests
+  client-side decorations, removes the compositor title bar and draws its own
+  LCARS header as the title bar with drag, double-click, window controls and
+  resize edges.
 - **The session log is a transcript, not a recording.** It stores the lines
   that leave the primary screen (what would sit in the scrollback), as logical
   lines with a timestamp, not the raw PTY bytes. Replaying escape sequences
@@ -2281,6 +2285,73 @@ Open decisions before implementation:
   presets remain usable.
 - Whether rail labels are purely decorative or interactive. Recommendation:
   keep required actions on real controls and mark remaining blocks decorative.
+
+Decisions taken in the first implementation:
+
+- `skin` is global `[APPEARANCE] skin`, with a separate hamburger `Skin`
+  submenu (`Normal`, `LCARS`) and `--skin normal|lcars`.
+- LCARS rail blocks are decorative; the real controls remain the tab strip,
+  `+`, profile and Menu pills and the header window controls.
+- The frame uses the app-only `LcarsPalette`, `LcarsFrame`,
+  `LcarsPillButton`/`LcarsPillMenuButton` and the LCARS paint mode of
+  `TerminalTabBar`. Standard menus/dialogs use an LCARS `FXTheme` built from
+  the saved normal theme, so switching back restores the previous preset.
+
+#### Phase 14 Wayland result (partial)
+
+Implemented and verified on the Wayland target; X11 and Win32 remain to be
+verified/refined later:
+
+- Generic `FXTerminal` colour-scheme API (`FXTerminalColorScheme`,
+  `setPaletteColor`, `getPaletteColor`, `setDefaultForeground`,
+  `setDefaultBackground`, `setCursorColor`, `setSelectionColors`,
+  `applyColorScheme`, `getColorScheme`, `resetColorScheme`) with the palette
+  override surviving terminal reset; `terminalmodel` covers palette reset and
+  defaults.
+- App-only LCARS files under `fox2/apps/foxterm/`: `LcarsPalette` colours,
+  scales, menus/dialog theme and terminal palette; `LcarsFrame` rounded outer
+  frame, header, left/right rails, footer, central black cutout and window
+  controls; `LcarsPillButton` and `LcarsPillMenuButton`; LCARS paint mode in
+  `TerminalTabBar` including hovered tabs and overflow buttons. `grep -ri lcars
+  fox2/include fox2/lib` is empty.
+- On Wayland LCARS calls `setDecorations(DECOR_NONE)`, which requests
+  client-side decorations through `xdg-decoration` and leaves `barh=0`; the
+  LCARS header is the title bar. It supports header drag via
+  `FXTopWindow::startDrag()`, double-click maximize/restore, minimize/maximize/
+  close buttons, and edge/corner resize through the new
+  `FXTopWindow::startResize(edge)` (Wayland maps it to
+  `xdg_toplevel_resize`; X11/Win32 return false and `LcarsFrame` keeps a manual
+  fallback).
+- `TerminalWindow` wraps the existing `contents` in `LcarsFrame` in both skins,
+  so live switching never reparents or restarts the terminal views. Live
+  `normal -> LCARS -> normal` switching was exercised with the child still
+  running, and persistence through `[APPEARANCE] skin`, `--skin` and restart was
+  checked. Detached windows read the same setting and construct the same skin.
+- Header/footer live data currently includes active profile, tab count and the
+  LCARS palette; the rail labels and subsystem codes are decorative as decided
+  above. The title text sits on a black header field with gold LCARS bars and
+  caps, matching the reference concept. The frame/rails stay opaque and are
+  independent of the transparency setting.
+
+Wayland gate and screenshots:
+
+- `scripts/gate-wayland-foxterm-lcars.sh` checks live switching both ways,
+  registry persistence, restart in LCARS mode, the borderless window with
+  client-side decoration, LCARS header and cutout pixels, and child survival.
+- `screenshots/tests/fox2/wayland/foxterm-lcars.png` (restart in LCARS mode) and
+  `screenshots/tests/fox2/wayland/foxterm-lcars-live.png` (live switch result).
+- Existing normal-skin gates still pass: `gate-wayland-foxterm-chrome.sh`,
+  `gate-wayland-foxterm-metrics.sh`, `gate-wayland-foxterm-theme.sh`,
+  `gate-wayland-foxterm-transparency.sh`.
+
+Still open for later steps:
+
+- Verify and adjust the same skin on X11 and Win32 (title bar behaviour, resize
+  edges, native fallback, DPI 150% and Win32 screenshots).
+- Multi-tab overflow/dropdown and detached-window checks in LCARS mode, narrow
+  window label shortening, and the optional session elapsed/process figures in
+  the footer.
+- X11/Win32 LCARS screenshots and the `docs/terminal.md` companion document.
 
 ### Status review (Wayland build)
 

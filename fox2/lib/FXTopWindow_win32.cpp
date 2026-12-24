@@ -663,6 +663,12 @@ FXbool FXTopWindow::startDrag(){
   }
 
 
+// Start an interactive resize; the application resizes the window itself
+FXbool FXTopWindow::startResize(FXint){
+  return false;
+  }
+
+
 // Request for toplevel window resize
 void FXTopWindow::resize(FXint w,FXint h){
   if((flags&FLAG_DIRTY) || (w!=width) || (h!=height)){

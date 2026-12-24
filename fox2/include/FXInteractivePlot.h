@@ -33,7 +33,7 @@ namespace FXCHART {
 
 
 /// Interactive two-dimensional plot with curve picking and crosshair readout
-class FXCHARTAPI FXInteractivePlot : public FX2DPlot {
+class FXAPI FXInteractivePlot : public FX2DPlot {
   FXDECLARE(FXInteractivePlot)
 protected:
   FXbool panmode;

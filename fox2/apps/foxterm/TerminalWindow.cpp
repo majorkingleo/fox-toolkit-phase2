@@ -21,6 +21,9 @@
 #include "fx.h"
 #include "TerminalTabBar.h"
 #include "TerminalWindow.h"
+#include "LcarsPalette.h"
+#include "LcarsFrame.h"
+#include "LcarsButton.h"
 
 using namespace FX;
 
@@ -41,6 +44,30 @@ static std::vector<TerminalWindow*> terminalwindows;
 
 // Normal starts remember their open tabs; a command-line launch is one-shot
 static FXbool sessionPersistence=true;
+
+// Skin identifiers; the value is compatible with the registry values
+enum { SKIN_NORMAL=0, SKIN_LCARS=1 };
+
+// Theme saved while the LCARS skin is active, so switching back to normal
+// restores the user's previous theme preset unchanged.
+static FXTheme savedNormalTheme;
+static FXbool savedNormalThemeValid=false;
+
+static void applySkinTheme(FXApp* app,FXint skin){
+  if(!app) return;
+  if(skin==SKIN_LCARS){
+    if(!savedNormalThemeValid){
+      savedNormalTheme=*app->getTheme();
+      savedNormalThemeValid=true;
+      }
+    FXTheme theme=Lcars::makeTheme(savedNormalTheme);
+    app->setTheme(theme);
+    }
+  else if(savedNormalThemeValid){
+    app->setTheme(savedNormalTheme);
+    savedNormalThemeValid=false;
+    }
+  }
 
 
 FXDEFMAP(TerminalWindow) TerminalWindowMap[]={
@@ -102,6 +129,8 @@ FXDEFMAP(TerminalWindow) TerminalWindowMap[]={
   FXMAPFUNCS(SEL_UPDATE,TerminalWindow::ID_ENCODING0,TerminalWindow::ID_ENCODING_LAST,TerminalWindow::onUpdEncoding),
   FXMAPFUNC(SEL_CHANGED,FXTerminal::ID_ENCODING_LOSS,TerminalWindow::onCmdEncodingLoss),
   FXMAPFUNCS(SEL_COMMAND,TerminalWindow::ID_THEME_CLASSIC,TerminalWindow::ID_THEME_BONAFIDES_DARK,TerminalWindow::onTheme),
+  FXMAPFUNC(SEL_COMMAND,TerminalWindow::ID_SKIN_NORMAL,TerminalWindow::onSkin),
+  FXMAPFUNC(SEL_COMMAND,TerminalWindow::ID_SKIN_LCARS,TerminalWindow::onSkin),
   FXMAPFUNC(SEL_COMMAND,TerminalWindow::ID_ABOUT,TerminalWindow::onCmdAbout),
   FXMAPFUNC(SEL_COMMAND,TerminalWindow::ID_QUIT,TerminalWindow::onCmdQuit),
   FXMAPFUNC(SEL_SIGNAL,TerminalWindow::ID_QUIT,TerminalWindow::onSignalQuit),
@@ -116,19 +145,28 @@ FXIMPLEMENT(TerminalWindow,FXMainWindow,TerminalWindowMap,ARRAYNUMBER(TerminalWi
 
 
 // Construct
-TerminalWindow::TerminalWindow(FXApp* a,const FXTerminalLaunch& l,const FXString& active,FXbool withtab,FXbool withrestore):FXMainWindow(a,"FoxTerm",nullptr,nullptr,DECOR_ALL,settingInt(a,"x",80),settingInt(a,"y",80),settingInt(a,"w",900),settingInt(a,"h",620)),launch(l),activeprofile(active),current(-1),contexttab(-1),themePreset(0),autostart(withtab),transparencyMode(TRANSPARENCY_OFF),backgroundOpacity(100),fontZoom(0),restore(withrestore){
-  contents=new FXVerticalFrame(this,FXuint(LAYOUT_FILL_X)|FXuint(LAYOUT_FILL_Y)|FXuint(FRAME_NONE),0,0,0,0,0,0,0,0,0,0);
+TerminalWindow::TerminalWindow(FXApp* a,const FXTerminalLaunch& l,const FXString& active,FXbool withtab,FXbool withrestore):FXMainWindow(a,"FoxTerm",nullptr,nullptr,DECOR_ALL,settingInt(a,"x",80),settingInt(a,"y",80),settingInt(a,"w",900),settingInt(a,"h",620)),frame(nullptr),launch(l),activeprofile(active),current(-1),contexttab(-1),themePreset(0),autostart(withtab),skin(SKIN_NORMAL),transparencyMode(TRANSPARENCY_OFF),backgroundOpacity(100),fontZoom(0),restore(withrestore){
+  {
+    FXRegistry& reg=a->reg();
+    const FXchar* skinname=reg.readStringEntry("APPEARANCE","skin","normal");
+    if(skinname && strcmp(skinname,"lcars")==0) skin=SKIN_LCARS;
+  }
+  if(skin==SKIN_LCARS) applySkinTheme(a,skin);
+  frame=new LcarsFrame(this,FXuint(LAYOUT_FILL_X)|FXuint(LAYOUT_FILL_Y)|FXuint(FRAME_NONE),0,0,0,0);
+  contents=new FXVerticalFrame(frame,FXuint(LAYOUT_FILL_X)|FXuint(LAYOUT_FILL_Y)|FXuint(FRAME_NONE),0,0,0,0,0,0,0,0,0,0);
+  frame->setContent(contents);
   tabrow=new FXHorizontalFrame(contents,FXuint(LAYOUT_FILL_X)|FXuint(FRAME_NONE),0,0,0,0,0,0,0,0,0,0);
   tabbar=new TerminalTabBar(tabrow,this,0,LAYOUT_FILL_X|LAYOUT_CENTER_Y,0,0,0,0,2,2,2,2);
-  newbutton=new FXButton(tabrow,"+",nullptr,this,ID_NEW_TAB,FRAME_RAISED|FRAME_THICK|LAYOUT_CENTER_Y);
+  newbutton=new LcarsPillButton(tabrow,"+",nullptr,this,ID_NEW_TAB,FRAME_RAISED|FRAME_THICK|LAYOUT_CENTER_Y);
   profiles.load(a->reg());
   if(activeprofile.empty() || profiles.find(activeprofile)<0) activeprofile=profiles.getActive();
   profilemenu=nullptr;
   // ICON_BEFORE_TEXT puts the drop-down arrow at the left of the label; without
   // it the arrow and the text are both centred and overlap
-  profilebutton=new FXMenuButton(tabrow,"Default",nullptr,nullptr,JUSTIFY_NORMAL|ICON_BEFORE_TEXT|FRAME_RAISED|FRAME_THICK|LAYOUT_CENTER_Y|MENUBUTTON_DOWN);
+  profilebutton=new LcarsPillMenuButton(tabrow,"Default",nullptr,nullptr,JUSTIFY_NORMAL|ICON_BEFORE_TEXT|FRAME_RAISED|FRAME_THICK|LAYOUT_CENTER_Y|MENUBUTTON_DOWN);
   rebuildProfileMenu();
   profilebutton->setText(profiles.at(profiles.find(activeprofile)).name);
+  frame->setProfileName(profilebutton->getText());
   mainmenu=new FXMenuPane(this);
   new FXMenuCommand(mainmenu,"New &Tab\tCtl-Shift-T",nullptr,this,ID_NEW_TAB);
   new FXMenuCommand(mainmenu,"New &Window\tCtl-Shift-N",nullptr,this,ID_NEW_WINDOW);
@@ -165,6 +203,10 @@ TerminalWindow::TerminalWindow(FXApp* a,const FXTerminalLaunch& l,const FXString
   themePreset=detectThemePreset();
   updateThemeMenu();
   new FXMenuCascade(mainmenu,"&Theme",nullptr,thememenu);
+  skinmenu=new FXMenuPane(this);
+  normalSkin=new FXMenuRadio(skinmenu,"Normal",this,ID_SKIN_NORMAL);
+  lcarsSkin=new FXMenuRadio(skinmenu,"LCARS",this,ID_SKIN_LCARS);
+  new FXMenuCascade(mainmenu,"&Skin",nullptr,skinmenu);
   new FXMenuCommand(mainmenu,"Next Tab\tCtl-Tab",nullptr,this,ID_NEXT_TAB);
   new FXMenuCommand(mainmenu,"Previous Tab\tCtl-Shift-Tab",nullptr,this,ID_PREV_TAB);
   new FXMenuSeparator(mainmenu);
@@ -173,7 +215,7 @@ TerminalWindow::TerminalWindow(FXApp* a,const FXTerminalLaunch& l,const FXString
   new FXMenuSeparator(mainmenu);
   new FXMenuCommand(mainmenu,"&About",nullptr,this,ID_ABOUT);
   new FXMenuCommand(mainmenu,"&Quit\tCtl-Q",nullptr,this,ID_QUIT);
-  menubutton=new FXMenuButton(tabrow,"Menu",nullptr,mainmenu,FXuint(JUSTIFY_NORMAL)|FXuint(ICON_BEFORE_TEXT)|FXuint(FRAME_RAISED)|FXuint(FRAME_THICK)|FXuint(LAYOUT_RIGHT)|FXuint(LAYOUT_CENTER_Y)|FXuint(MENUBUTTON_DOWN));
+  menubutton=new LcarsPillMenuButton(tabrow,"Menu",nullptr,mainmenu,FXuint(JUSTIFY_NORMAL)|FXuint(ICON_BEFORE_TEXT)|FXuint(FRAME_RAISED)|FXuint(FRAME_THICK)|FXuint(LAYOUT_RIGHT)|FXuint(LAYOUT_CENTER_Y)|FXuint(MENUBUTTON_DOWN));
 
   // Context menu of the terminal view (requirements R19).  The entries that
   // cannot act are disabled through SEL_UPDATE handlers, never hidden.
@@ -235,6 +277,10 @@ TerminalWindow::TerminalWindow(FXApp* a,const FXTerminalLaunch& l,const FXString
       }
     fontZoom=reg.readIntEntry("APPEARANCE","fontZoom",0);
     }
+  newbutton->setPillColor(Lcars::blue());
+  profilebutton->setPillColor(Lcars::blue());
+  menubutton->setPillColor(Lcars::orange());
+  applySkin();
   terminalwindows.push_back(this);
   }
 
@@ -365,6 +411,7 @@ FXbool TerminalWindow::addTab(FXTerminalLaunch l,FXString profileid,const FXStri
   view->create();
   view->setBackgroundOpacity(backgroundOpacity);
   view->setTransparencyMode(transparencyMode);
+  if(skin==SKIN_LCARS) view->applyColorScheme(Lcars::terminalScheme());
   tab.view=view;
   tab.launch=l;
   tab.profileid=profileid.empty() ? activeprofile : profileid;
@@ -381,6 +428,7 @@ FXbool TerminalWindow::addTab(FXTerminalLaunch l,FXString profileid,const FXStri
   view->setFontZoom(fontZoom);
   tabs.push_back(tab);
   tabbar->addTitle(tab.title);
+  if(frame) frame->setTabCount((FXint)tabs.size());
   selectTab((FXint)tabs.size()-1);
   switcher->layout();
   view->layout();
@@ -425,6 +473,10 @@ void TerminalWindow::selectTab(FXint index){
   for(FXint i=0; i<(FXint)tabs.size(); i++) tabs[i].view->setDefault(i==index);
   tabs[index].view->setFocus();
   setTitle(FXString("FoxTerm - ")+tabs[index].title);
+  if(frame){
+    frame->setTabCount((FXint)tabs.size());
+    frame->update();
+    }
   }
 
 
@@ -437,6 +489,7 @@ void TerminalWindow::closeTab(FXint index,FXbool force){
   tab=tabs[index];
   tabs.erase(tabs.begin()+index);
   tabbar->removeTitle(index);
+  if(frame) frame->setTabCount((FXint)tabs.size());
   delete tab.view;
   if(tabs.empty()){
     saveGeometry();
@@ -584,7 +637,10 @@ void TerminalWindow::detachTab(FXint index){
   tab.view->reparent(window->switcher);
   window->tabs.push_back(tab);
   window->tabbar->addTitle(tab.title);
+  if(frame) frame->setTabCount((FXint)tabs.size());
+  if(window->frame) window->frame->setTabCount((FXint)window->tabs.size());
   window->applyTransparency();
+  window->applySkin();
   window->selectTab((FXint)window->tabs.size()-1);
   window->raise();
   if(current>=index && current>0) current--;
@@ -817,6 +873,7 @@ void TerminalWindow::saveGeometry(){
     }
   reg.writeIntEntry("APPEARANCE","transparencyMode",transparencyMode);
   reg.writeIntEntry("APPEARANCE","backgroundOpacity",backgroundOpacity);
+  reg.writeStringEntry("APPEARANCE","skin",skin==SKIN_LCARS ? "lcars" : "normal");
   reg.writeIntEntry("APPEARANCE","fontZoom",fontZoom);
   profiles.setActive(activeprofile);
   profiles.save(reg);
@@ -1101,6 +1158,7 @@ long TerminalWindow::onCmdProfile(FXObject*,FXSelector sel,void*){
   activeprofile=profiles.at(index).id;
   launch=profiles.launch(profiles.at(index));
   profilebutton->setText(profiles.at(index).name);
+  if(frame) frame->setProfileName(profiles.at(index).name);
   addTab(launch);
   return 1;
   }
@@ -1198,6 +1256,7 @@ long TerminalWindow::onCmdSettings(FXObject*,FXSelector,void*){
     getApp()->reg().write();
     launch=profiles.launch(*profile);
     profilebutton->setText(profile->name);
+    if(frame) frame->setProfileName(profile->name);
     rebuildProfileMenu();
     }
   else{
@@ -1370,9 +1429,68 @@ long TerminalWindow::onTheme(FXObject*,FXSelector sel,void*){
   // FXApp::init reads this key again, so the choice survives a restart; the
   // registry is written out on quit like the rest of the settings
   getApp()->reg().writeStringEntry("SETTINGS","theme",name.text());
-  getApp()->setTheme(theme);
+  if(skin==SKIN_LCARS && savedNormalThemeValid){
+    savedNormalTheme=theme;
+    getApp()->setTheme(Lcars::makeTheme(savedNormalTheme));
+    }
+  else{
+    getApp()->setTheme(theme);
+    }
   showStatus(FXString("Theme: ")+label);
   return 1;
+  }
+
+
+// Check the skin entry in use
+void TerminalWindow::updateSkinMenu(){
+  if(normalSkin) normalSkin->setCheck(skin==SKIN_NORMAL);
+  if(lcarsSkin) lcarsSkin->setCheck(skin==SKIN_LCARS);
+  }
+
+
+// Apply the current skin to this window without restarting its terminals
+void TerminalWindow::applySkin(){
+  FXbool on=(skin==SKIN_LCARS);
+  setDecorations(on ? DECOR_NONE : DECOR_ALL);
+  if(frame) frame->setLcars(on);
+  if(tabbar) tabbar->setLcars(on);
+  if(newbutton) newbutton->setLcars(on);
+  if(profilebutton) profilebutton->setLcars(on);
+  if(menubutton) menubutton->setLcars(on);
+  for(size_t i=0; i<tabs.size(); i++){
+    if(on) tabs[i].view->applyColorScheme(Lcars::terminalScheme());
+    else tabs[i].view->resetColorScheme();
+    }
+  updateSkinMenu();
+  if(frame){
+    frame->setTabCount((FXint)tabs.size());
+    frame->setProfileName(profilebutton ? profilebutton->getText() : FXString::null);
+    frame->recalc();
+    frame->update();
+    }
+  if(tabbar) tabbar->recalc();
+  recalc();
+  layout();
+  }
+
+// Select the skin from the menu
+long TerminalWindow::onSkin(FXObject*,FXSelector sel,void*){
+  setSkinSettings(FXSELID(sel)==ID_SKIN_LCARS ? SKIN_LCARS : SKIN_NORMAL);
+  return 1;
+  }
+
+
+// Set the global skin on every open window and remember it
+void TerminalWindow::setSkinSettings(FXint value){
+  FXint wanted=(value==SKIN_LCARS) ? SKIN_LCARS : SKIN_NORMAL;
+  applySkinTheme(getApp(),wanted);
+  for(size_t i=0; i<terminalwindows.size(); i++){
+    terminalwindows[i]->skin=wanted;
+    terminalwindows[i]->applySkin();
+    }
+  getApp()->reg().writeStringEntry("APPEARANCE","skin",wanted==SKIN_LCARS ? "lcars" : "normal");
+  getApp()->reg().write();
+  showStatus(wanted==SKIN_LCARS ? "Skin: LCARS" : "Skin: Normal");
   }
 
 
@@ -1396,6 +1514,7 @@ TerminalWindow::~TerminalWindow(){
   // Menu panes are owned, not children; delete every one before the window
   // goes, or their commands keep a target that no longer exists
   delete tabmenu;
+  delete skinmenu;
   delete thememenu;
   delete encodingmenu;
   delete contextmenu;

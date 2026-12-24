@@ -139,6 +139,14 @@ public:
   long onCmdSetIconValue(FXObject*,FXSelector,void*);
   long onCmdGetIconValue(FXObject*,FXSelector,void*);
 public:
+  /// Edges for startResize(); corners are a bitwise OR
+  enum {
+    RESIZE_EDGE_TOP    = 1,             /// Top edge
+    RESIZE_EDGE_BOTTOM = 2,             /// Bottom edge
+    RESIZE_EDGE_LEFT   = 4,             /// Left edge
+    RESIZE_EDGE_RIGHT  = 8              /// Right edge
+    };
+public:
   enum {
     ID_RESTORE=FXShell::ID_LAST,        /// Restore the window
     ID_MAXIMIZE,                        /// Maximize the window
@@ -200,6 +208,10 @@ public:
 
   /// Start an interactive move; returns true when the platform took over
   FXbool startDrag();
+
+  /// Start an interactive resize from the given edge or corner; returns true
+  /// when the platform took over
+  FXbool startResize(FXint edge);
 
   /// Resize this window to the specified width and height
   virtual void resize(FXint w,FXint h) override;

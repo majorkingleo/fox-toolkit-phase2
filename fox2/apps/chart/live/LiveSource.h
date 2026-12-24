@@ -48,7 +48,7 @@ struct LiveSample {
 
 
 /// Feed mouse and system values into a chart on a timer
-class FXCHARTAPI LiveSource : public FXObject {
+class FXAPI LiveSource : public FXObject {
   FXDECLARE(LiveSource)
 public:
   enum {

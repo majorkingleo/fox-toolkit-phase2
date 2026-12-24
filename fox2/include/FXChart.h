@@ -39,7 +39,7 @@ enum {
 
 
 /// Base class for the various chart widgets
-class FXCHARTAPI FXChart : public FXComposite {
+class FXAPI FXChart : public FXComposite {
   FXDECLARE(FXChart)
 protected:
   FXString  caption;            // Caption over plot

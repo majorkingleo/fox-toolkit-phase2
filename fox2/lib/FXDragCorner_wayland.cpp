@@ -75,7 +75,7 @@ long FXDragCorner::onLeftBtnPress(FXObject*,FXSelector,void* ptr){
 
   // The compositor drags the edge for us when it can; that keeps the layout of
   // the window and the pointer together and needs no outline
-  if(fxwaylandStartResize(fxwayland(getApp()->getDisplay()),getShell()->id())) return 1;
+  if(fxwaylandStartResize(fxwayland(getApp()->getDisplay()),getShell()->id(),2|8)) return 1;
 
   grab();
   xoff=width-event->win_x;

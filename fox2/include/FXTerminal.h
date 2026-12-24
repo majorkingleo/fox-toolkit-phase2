@@ -61,6 +61,18 @@ enum FXTerminalTransparency {
   };
 
 
+/// Terminal colours and the sixteen ANSI entries of a colour scheme
+struct FXAPI FXTerminalColorScheme {
+  FXColor foreground;        // default foreground
+  FXColor background;        // default background
+  FXColor cursor;            // cursor colour
+  FXColor selectionBackground;
+  FXColor selectionText;
+  FXColor palette[16];       // ANSI 0..15
+  FXTerminalColorScheme();
+  };
+
+
 /// Description of the shell launched for a terminal session
 struct FXAPI FXTerminalLaunch {
   FXString shell;                      // Executable path
@@ -265,6 +277,48 @@ public:
 
   /// Return the background opacity percentage (0..100)
   FXint getBackgroundOpacity() const;
+
+  /// Change one ANSI palette entry (0..255)
+  void setPaletteColor(FXint index,FXColor color);
+
+  /// Return one ANSI palette entry, or 0 when out of range
+  FXColor getPaletteColor(FXint index) const;
+
+  /// Change the default foreground colour
+  void setDefaultForeground(FXColor color);
+
+  /// Return the default foreground colour
+  FXColor getDefaultForeground() const;
+
+  /// Change the default background colour
+  void setDefaultBackground(FXColor color);
+
+  /// Return the default background colour
+  FXColor getDefaultBackground() const;
+
+  /// Change the cursor colour
+  void setCursorColor(FXColor color);
+
+  /// Return the cursor colour
+  FXColor getCursorColor() const;
+
+  /// Change the selection colours
+  void setSelectionColors(FXColor background,FXColor text);
+
+  /// Return the selection background colour
+  FXColor getSelectionBackground() const;
+
+  /// Return the selection text colour
+  FXColor getSelectionText() const;
+
+  /// Apply a complete colour scheme; the palette survives terminal resets
+  void applyColorScheme(const FXTerminalColorScheme& scheme);
+
+  /// Return the current colours and ANSI palette
+  FXTerminalColorScheme getColorScheme() const;
+
+  /// Restore the default colours, ANSI palette and theme selection colours
+  void resetColorScheme();
 
   /// Return a bit mask of supported transparency modes:
   /// (1<<TRANSPARENCY_OFF), (1<<TRANSPARENCY_WINDOW), (1<<TRANSPARENCY_BACKGROUND)

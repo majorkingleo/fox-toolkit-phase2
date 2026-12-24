@@ -78,17 +78,6 @@ FXTerminalScreen::~FXTerminalScreen(){
 
 // Reset all screen state while keeping the current size and scrollback capacity
 void FXTerminalScreen::resetState(FXint terminalkind){
-  FXint i;
-  FXint r;
-  FXint g;
-  FXint b;
-  FXint level[6]={0,95,135,175,215,255};
-  FXColor basic[16]={
-    FXRGB(12,12,12),FXRGB(197,15,31),FXRGB(19,161,14),FXRGB(193,156,0),
-    FXRGB(59,120,255),FXRGB(184,79,201),FXRGB(58,150,221),FXRGB(204,204,204),
-    FXRGB(118,118,118),FXRGB(231,72,86),FXRGB(22,198,12),FXRGB(249,241,165),
-    FXRGB(122,166,255),FXRGB(214,112,214),FXRGB(97,214,214),FXRGB(242,242,242)
-    };
   this->kind=terminalkind;
   if(columns<1) columns=80;
   if(rows<1) rows=24;
@@ -124,18 +113,7 @@ void FXTerminalScreen::resetState(FXint terminalkind){
   lastRow=0;
   lastCol=0;
   bellCount=0;
-  palette.assign(256,0);
-  for(i=0; i<16; i++) palette[i]=basic[i];
-  for(i=16; i<232; i++){
-    r=(i-16)/36;
-    g=((i-16)%36)/6;
-    b=(i-16)%6;
-    palette[i]=FXRGB(level[r],level[g],level[b]);
-    }
-  for(i=232; i<256; i++){
-    r=8+(i-232)*10;
-    palette[i]=FXRGB(r,r,r);
-    }
+  resetPalette();
   tabstops.assign(columns,0);
   resetTabStops();
   lines.assign(rows,makeBlankRow(columns));
@@ -1160,6 +1138,34 @@ FXString FXTerminalScreen::takeClipboardRequest(){
   FXString request=clipboard;
   clipboard.clear();
   return request;
+  }
+
+
+// Restore the default ANSI and 256-colour palette
+void FXTerminalScreen::resetPalette(){
+  FXint i;
+  FXint r;
+  FXint g;
+  FXint b;
+  FXint level[6]={0,95,135,175,215,255};
+  FXColor basic[16]={
+    FXRGB(12,12,12),FXRGB(197,15,31),FXRGB(19,161,14),FXRGB(193,156,0),
+    FXRGB(59,120,255),FXRGB(184,79,201),FXRGB(58,150,221),FXRGB(204,204,204),
+    FXRGB(118,118,118),FXRGB(231,72,86),FXRGB(22,198,12),FXRGB(249,241,165),
+    FXRGB(122,166,255),FXRGB(214,112,214),FXRGB(97,214,214),FXRGB(242,242,242)
+    };
+  palette.assign(256,0);
+  for(i=0; i<16; i++) palette[i]=basic[i];
+  for(i=16; i<232; i++){
+    r=(i-16)/36;
+    g=((i-16)%36)/6;
+    b=(i-16)%6;
+    palette[i]=FXRGB(level[r],level[g],level[b]);
+    }
+  for(i=232; i<256; i++){
+    r=8+(i-232)*10;
+    palette[i]=FXRGB(r,r,r);
+    }
   }
 
 
