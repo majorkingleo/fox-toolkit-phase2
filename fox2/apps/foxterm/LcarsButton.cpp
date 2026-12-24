@@ -52,7 +52,7 @@ long LcarsPillButton::onPaint(FXObject* sender,FXSelector sel,void* ptr){
   if(!isEnabled()) face=Lcars::dim();
   else if(state==STATE_DOWN || (flags&FLAG_PRESSED)) face=Lcars::gold();
   else if(underCursor()) face=Lcars::peach();
-  FXint r=FXMIN(width,height)/2;
+  FXint r=FXMIN(width,height)/4;
   getApp()->getStyle()->drawRoundedRectangle(dc,0,0,width,height,r,face,face,0);
   if(f && !label.empty()){
     FXint tw=f->getTextWidth(label);

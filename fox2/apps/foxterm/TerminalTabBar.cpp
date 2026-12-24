@@ -517,7 +517,7 @@ void TerminalTabBar::paintLcars(FXDCWindow& dc,FXEvent* event){
         if(!active && i==hover) face=Lcars::paleYellow();
         FXint pillx=left+px(this,2);
         FXint pillw=FXMAX(1,w-px(this,4));
-        FXint radius=FXMIN(pillh/2,px(this,8));
+        FXint radius=FXMIN(pillh/2,px(this,4));
         if(!active){
           getApp()->getStyle()->drawRoundedRectangle(dc,pillx,inset,pillw,pillh,radius,face,face,0);
           }
