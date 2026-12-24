@@ -132,6 +132,9 @@ public:
   /// in LCARS mode; they return to the home composite in normal mode
   void setRailButtons(FXWindow* profilebutton,FXWindow* menubutton,FXComposite* home);
 
+  /// Set the header title directly
+  void setHeaderTitle(const FXString& title);
+
   /// Set the header title; the LCARS header shows the last three path parts
   void setDirectory(const FXString& path);
 

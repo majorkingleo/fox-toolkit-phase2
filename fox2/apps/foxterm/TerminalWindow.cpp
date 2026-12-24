@@ -1156,7 +1156,14 @@ void TerminalWindow::updateLcarsTitle(){
     if(dir.empty() || !FXStat::isDirectory(dir)) dir=tab.launch.directory;
     }
   if(dir.empty() || !FXStat::isDirectory(dir)) dir=FXSystem::getHomeDirectory();
-  frame->setDirectory(dir);
+  if(0<=current && current<(FXint)tabs.size() && !tabs[current].sshtarget.empty()){
+    FXString caption=tabs[current].sshtarget;
+    caption.upper();
+    frame->setHeaderTitle(caption);
+    }
+  else{
+    frame->setDirectory(dir);
+    }
   {
     FXTime history=0;
     if(0<=current && current<(FXint)tabs.size() && tabs[current].view){

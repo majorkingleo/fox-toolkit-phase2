@@ -619,13 +619,18 @@ static FXString shortDirectoryTitle(const FXString& path){
   }
 
 
-// Set the header title from the active working directory
-void LcarsFrame::setDirectory(const FXString& path){
-  FXString title=shortDirectoryTitle(path);
+// Set the header title directly
+void LcarsFrame::setHeaderTitle(const FXString& title){
   if(headerTitle!=title){
     headerTitle=title;
     if(lcars) update();
     }
+  }
+
+
+// Set the header title from the active working directory
+void LcarsFrame::setDirectory(const FXString& path){
+  setHeaderTitle(shortDirectoryTitle(path));
   }
 
 
