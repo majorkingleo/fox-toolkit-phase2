@@ -34,7 +34,14 @@ LcarsPillButton::LcarsPillButton(FXComposite* p,const FXString& text,FXIcon* ic,
 
 
 void LcarsPillButton::setLcars(FXbool on){
-  if(lcars!=on){ lcars=on; update(); }
+  if(lcars!=on){
+    lcars=on;
+    // Fill the row in LCARS so the pill can take the height of the tab bars
+    if(on) setLayoutHints((getLayoutHints()&~FXuint(LAYOUT_CENTER_Y))|FXuint(LAYOUT_FILL_Y));
+    else setLayoutHints((getLayoutHints()&~FXuint(LAYOUT_FILL_Y))|FXuint(LAYOUT_CENTER_Y));
+    recalc();
+    update();
+    }
   }
 
 
@@ -52,15 +59,18 @@ long LcarsPillButton::onPaint(FXObject* sender,FXSelector sel,void* ptr){
   if(!isEnabled()) face=Lcars::dim();
   else if(state==STATE_DOWN || (flags&FLAG_PRESSED)) face=Lcars::gold();
   else if(underCursor()) face=Lcars::peach();
-  FXint r=FXMIN(width,height)/4;
+  // Same vertical inset as the LCARS tab bars, so the pill matches their height
+  FXint inset=(FXint)(3*getDisplayScale()+0.5);
+  FXint pillh=FXMAX(1,height-2*inset);
+  FXint r=FXMIN(width,pillh)/4;
   // Clear the rounded corners with the parent's background; nothing else paints them
   dc.setForeground(getParent() ? getParent()->getBackColor() : backColor);
   dc.fillRectangle(0,0,width,height);
-  getApp()->getStyle()->drawRoundedRectangle(dc,0,0,width,height,r,face,face,0);
+  getApp()->getStyle()->drawRoundedRectangle(dc,0,inset,width,pillh,r,face,face,0);
   if(f && !label.empty()){
     FXint tw=f->getTextWidth(label);
     FXint tx=FXMAX(0,(width-tw)/2);
-    FXint ty=(height+f->getFontAscent()-f->getFontDescent())/2;
+    FXint ty=inset+(pillh+f->getFontAscent()-f->getFontDescent())/2;
     dc.setFont(f);
     dc.setForeground(Lcars::ink());
     dc.drawText(tx,ty,label);
