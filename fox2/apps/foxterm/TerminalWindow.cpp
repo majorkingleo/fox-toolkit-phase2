@@ -1932,8 +1932,8 @@ void TerminalWindow::updateSkinMenu(){
 
 
 // Reset the left rail to its defaults and fill the leading slots with the
-// shells detected on this machine
-static void resetLeftRailShells(LcarsFrame *frame){
+// shells detected on this machine; returns the number of shells found
+static FXint resetLeftRailShells(LcarsFrame *frame){
   for(FXint i=0; i<LCARS_RAIL_SLOTS; i++){
     LcarsRailEntry e;
     LcarsFrame::defaultRailEntry(i,e);
@@ -1944,6 +1944,7 @@ static void resetLeftRailShells(LcarsFrame *frame){
   for(size_t i=0; i<shells.size() && i<(size_t)LCARS_RAIL_SLOTS; i++){
     frame->setRailEntry((FXint)i,shells[i]);
     }
+  return (FXint)shells.size();
   }
 
 
@@ -1956,7 +1957,7 @@ void TerminalWindow::loadRail(){
     FXString key;
     LcarsFrame::defaultRailEntry(i,e);
     key.format("type%d",i);
-    e.type=FXCLAMP(LCARS_RAIL_LABEL,reg.readIntEntry("LCARS_RAIL",key.text(),e.type),LCARS_RAIL_FOOTER);
+    e.type=FXCLAMP(LCARS_RAIL_LABEL,reg.readIntEntry("LCARS_RAIL",key.text(),e.type),LCARS_RAIL_RESET);
     key.format("label%d",i);
     e.label=reg.readStringEntry("LCARS_RAIL",key.text(),e.label.text());
     key.format("command%d",i);
@@ -1976,9 +1977,9 @@ void TerminalWindow::loadRail(){
         e.type==LCARS_RAIL_FOOTER)){
       LcarsFrame::defaultRailEntry(i,e);
       }
-    // The header corner is blank by default; drop the old default caption
-    if(i==LCARS_RAIL_HEADER_SLOT && e.type==LCARS_RAIL_LABEL && e.label=="CONFIGURE"){
-      e.label=FXString::null;
+    // The header corner is the shell reset entry; migrate stored old defaults
+    if(i==LCARS_RAIL_HEADER_SLOT && e.type==LCARS_RAIL_LABEL && (e.label.empty() || e.label=="CONFIGURE")){
+      LcarsFrame::defaultRailEntry(i,e);
       }
     frame->setRailEntry(i,e);
     }
@@ -1986,7 +1987,8 @@ void TerminalWindow::loadRail(){
   frame->setBottomCount(reg.readIntEntry("LCARS_RAIL","bottomcount",LCARS_BOTTOM_SLOTS));
   frame->setLeftWidth(reg.readIntEntry("LCARS_RAIL","leftwidth",0));
   if(firstsetup){
-    resetLeftRailShells(frame);
+    FXint count=resetLeftRailShells(frame);
+    frame->setLeftCount(count>0 ? count : 1);
     saveRail();
     }
   }
@@ -2018,6 +2020,16 @@ void TerminalWindow::saveRail(){
 long TerminalWindow::onCmdRailRun(FXObject*,FXSelector,void* ptr){
   FXint slot=(FXint)(FXival)ptr;
   const LcarsRailEntry& e=frame->getRailEntry(slot);
+  if(e.type==LCARS_RAIL_RESET){
+    // Rescan the shells and size the left rail to the number of shells found
+    FXint count=resetLeftRailShells(frame);
+    frame->setLeftCount(count>0 ? count : 1);
+    saveRail();
+    for(size_t i=0; i<terminalwindows.size(); i++){
+      if(terminalwindows[i]!=this) terminalwindows[i]->loadRail();
+      }
+    return 1;
+    }
   FXint index=profiles.find(activeprofile);
   FXTerminalLaunch l=launch;
   if(e.command.empty()) return 1;
@@ -2071,7 +2083,8 @@ long TerminalWindow::onCmdRailConfigure(FXObject*,FXSelector,void*){
   typecombo->appendItem("Tab count");
   typecombo->appendItem("Profile");
   typecombo->appendItem("Footer");
-  typecombo->setNumVisible(6);
+  typecombo->appendItem("Reset");
+  typecombo->setNumVisible(7);
   typecombo->setCurrentItem(e.type);
   row=new FXHorizontalFrame(body,LAYOUT_FILL_X);
   new FXLabel(row,"Caption:",nullptr,FXuint(LAYOUT_FIX_WIDTH)|FXuint(LAYOUT_CENTER_Y)|FXuint(JUSTIFY_RIGHT),0,0,110,0);
@@ -2095,7 +2108,7 @@ long TerminalWindow::onCmdRailConfigure(FXObject*,FXSelector,void*){
     return 1;
     }
   formathelpdialog=nullptr;
-  e.type=FXCLAMP(LCARS_RAIL_LABEL,typecombo->getCurrentItem(),LCARS_RAIL_FOOTER);
+  e.type=FXCLAMP(LCARS_RAIL_LABEL,typecombo->getCurrentItem(),LCARS_RAIL_RESET);
   e.label=labelfield->getText();
   e.command=commandfield->getText();
   e.format=formatfield->getText();

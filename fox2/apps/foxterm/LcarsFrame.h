@@ -27,6 +27,7 @@ enum {
   LCARS_RAIL_TABS=3,           /// Shows the number of open tabs
   LCARS_RAIL_PROFILE=4,        /// Shows the active profile name
   LCARS_RAIL_FOOTER=5,         /// Footer history clock
+  LCARS_RAIL_RESET=6,          /// Rescans shells and resets the rail buttons
   LCARS_RAIL_SLOTS=9,          /// Maximum entries on the left rail
   LCARS_BOTTOM_SLOTS=5,        /// Maximum entries on the bottom rail
   LCARS_RAIL_HEADER_SLOT=LCARS_RAIL_SLOTS+LCARS_BOTTOM_SLOTS, /// Mandatory top-left corner entry

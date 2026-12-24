@@ -94,8 +94,9 @@ void LcarsFrame::defaultRailEntry(FXint slot,LcarsRailEntry& entry){
   entry=LcarsRailEntry();
   if(slot<0 || slot>=LCARS_RAIL_TOTAL_SLOTS) return;
   if(slot==LCARS_RAIL_HEADER_SLOT){
-    // Mandatory top-left corner of the header; configurable like a rail entry
-    entry.type=LCARS_RAIL_LABEL;
+    // Mandatory top-left corner of the header; rescans the shells and resets
+    // the left rail buttons to them
+    entry.type=LCARS_RAIL_RESET;
     entry.label=FXString::null;
     return;
     }
@@ -997,7 +998,7 @@ void LcarsFrame::paintRails(FXDCWindow& dc,FXint w,FXint h){
   for(FXint i=0; i<lcount; i++){
     FXint sx,sy,sw,sh;
     if(!buttonBounds(101+i,sx,sy,sw,sh)) continue;
-    FXbool active=(railEntries[i].type==LCARS_RAIL_COMMAND && !railEntries[i].command.empty());
+    FXbool active=(railEntries[i].type==LCARS_RAIL_RESET || (railEntries[i].type==LCARS_RAIL_COMMAND && !railEntries[i].command.empty()));
     FXbool down=(pressedButton==101+i && hoverButton==101+i);
     FXColor face=colors[i%ARRAYNUMBER(colors)];
     FXColor ink=Lcars::ink();
@@ -1056,7 +1057,7 @@ void LcarsFrame::paintFooter(FXDCWindow& dc,FXint w,FXint h){
     if(!buttonBounds(201+i,sx,sy,sw,sh)) continue;
     FXint slot=LCARS_RAIL_SLOTS+i;
     const LcarsRailEntry& e=railEntries[slot];
-    FXbool active=(e.type==LCARS_RAIL_COMMAND && !e.command.empty());
+    FXbool active=(e.type==LCARS_RAIL_RESET || (e.type==LCARS_RAIL_COMMAND && !e.command.empty()));
     FXbool down=(pressedButton==201+i && hoverButton==201+i);
     FXColor face=colors[i];
     FXColor ink=Lcars::ink();
@@ -1175,7 +1176,7 @@ long LcarsFrame::onLeftBtnRelease(FXObject*,FXSelector,void* ptr){
   else if(which>=201 && which<201+LCARS_BOTTOM_SLOTS) slot=LCARS_RAIL_SLOTS+(which-201);
   if(slot>=0 && which==buttonAt(event->win_x,event->win_y)){
     const LcarsRailEntry& e=railEntries[slot];
-    if(e.type==LCARS_RAIL_COMMAND && !e.command.empty() && railTarget){
+    if((e.type==LCARS_RAIL_RESET || (e.type==LCARS_RAIL_COMMAND && !e.command.empty())) && railTarget){
       railTarget->handle(this,FXSEL(SEL_COMMAND,railRunSel),(void*)(FXival)slot);
       }
     update();
