@@ -104,6 +104,7 @@ FXDEFMAP(TerminalWindow) TerminalWindowMap[]={
   FXMAPFUNC(SEL_COMMAND,TerminalWindow::ID_RAIL_RUN,TerminalWindow::onCmdRailRun),
   FXMAPFUNC(SEL_COMMAND,TerminalWindow::ID_RAIL_CONFIGURE,TerminalWindow::onCmdRailConfigure),
   FXMAPFUNC(SEL_COMMAND,TerminalWindow::ID_RAIL_CLEAR,TerminalWindow::onCmdRailClear),
+  FXMAPFUNC(SEL_COMMAND,TerminalWindow::ID_RAIL_FORMAT_HELP,TerminalWindow::onCmdRailFormatHelp),
   FXMAPFUNC(SEL_COMMAND,TerminalWindow::ID_FONT_PREVIEW,TerminalWindow::onCmdFontPreview),
   FXMAPFUNC(SEL_CHANGED,TerminalWindow::ID_FONT_PREVIEW,TerminalWindow::onCmdFontPreview),
   FXMAPFUNCS(SEL_COMMAND,TerminalWindow::ID_TRANSPARENCY0,TerminalWindow::ID_TRANSPARENCY_LAST,TerminalWindow::onCmdTransparency),
@@ -158,7 +159,7 @@ FXIMPLEMENT(TerminalWindow,FXMainWindow,TerminalWindowMap,ARRAYNUMBER(TerminalWi
 
 
 // Construct
-TerminalWindow::TerminalWindow(FXApp* a,const FXTerminalLaunch& l,const FXString& active,FXbool withtab,FXbool withrestore):FXMainWindow(a,"FoxTerm",nullptr,nullptr,DECOR_ALL,settingInt(a,"x",80),settingInt(a,"y",80),settingInt(a,"w",900),settingInt(a,"h",620)),frame(nullptr),launch(l),activeprofile(active),current(-1),contexttab(-1),themePreset(0),autostart(withtab),skin(SKIN_NORMAL),transparencyMode(TRANSPARENCY_OFF),backgroundOpacity(100),fontZoom(0),restore(withrestore),showTimestamps(true),idleGapSeconds(300),historydialog(nullptr){
+TerminalWindow::TerminalWindow(FXApp* a,const FXTerminalLaunch& l,const FXString& active,FXbool withtab,FXbool withrestore):FXMainWindow(a,"FoxTerm",nullptr,nullptr,DECOR_ALL,settingInt(a,"x",80),settingInt(a,"y",80),settingInt(a,"w",900),settingInt(a,"h",620)),frame(nullptr),launch(l),activeprofile(active),current(-1),contexttab(-1),themePreset(0),autostart(withtab),skin(SKIN_NORMAL),transparencyMode(TRANSPARENCY_OFF),backgroundOpacity(100),fontZoom(0),restore(withrestore),showTimestamps(true),idleGapSeconds(300),historydialog(nullptr),formathelpdialog(nullptr){
   {
     FXRegistry& reg=a->reg();
     const FXchar* skinname=reg.readStringEntry("APPEARANCE","skin","normal");
@@ -1716,12 +1717,18 @@ long TerminalWindow::onCmdRailRun(FXObject*,FXSelector,void* ptr){
   }
 
 
+static void setupClockFormatHelp(FXDialogBox& dialog);
+
+
 // Edit the entry the popup was opened for
 long TerminalWindow::onCmdRailConfigure(FXObject*,FXSelector,void*){
   FXint slot=frame->getRailMenuSlot();
   if(slot<0 || slot>=LCARS_RAIL_SLOTS) return 1;
   LcarsRailEntry e=frame->getRailEntry(slot);
   FXDialogBox dialog(this,"Rail Entry");
+  FXDialogBox formathelp(&dialog,"Clock Format Help",FXuint(DECOR_TITLE)|FXuint(DECOR_BORDER)|FXuint(DECOR_RESIZE)|FXuint(DECOR_CLOSE),0,0,720,560);
+  setupClockFormatHelp(formathelp);
+  formathelpdialog=&formathelp;
   FXVerticalFrame *body=new FXVerticalFrame(&dialog,FXuint(LAYOUT_FILL_X)|FXuint(LAYOUT_FILL_Y),0,0,0,0,8,8,8,8,6,6);
   FXHorizontalFrame *row;
   row=new FXHorizontalFrame(body,LAYOUT_FILL_X);
@@ -1744,11 +1751,16 @@ long TerminalWindow::onCmdRailConfigure(FXObject*,FXSelector,void*){
   new FXLabel(row,"Clock format:",nullptr,FXuint(LAYOUT_FIX_WIDTH)|FXuint(LAYOUT_CENTER_Y)|FXuint(JUSTIFY_RIGHT),0,0,110,0);
   FXTextField *formatfield=new FXTextField(row,30,nullptr,0,FXuint(TEXTFIELD_NORMAL)|FXuint(FRAME_SUNKEN)|FXuint(FRAME_THICK)|FXuint(LAYOUT_FILL_X)|FXuint(LAYOUT_CENTER_Y));
   formatfield->setText(e.format);
+  new FXButton(row,"?\tClock format help",nullptr,this,ID_RAIL_FORMAT_HELP,FXuint(FRAME_RAISED)|FXuint(FRAME_THICK)|FXuint(LAYOUT_CENTER_Y)|FXuint(LAYOUT_FIX_WIDTH)|FXuint(LAYOUT_FIX_HEIGHT),0,0,26,22);
   new FXLabel(body,"A command entry opens a new tab and runs the command through the shell\nof the active profile.  A clock uses strftime codes, e.g. %H:%M:%S or %a %d.%m.",nullptr,FXuint(LAYOUT_FILL_X)|FXuint(JUSTIFY_LEFT));
   FXHorizontalFrame *buttons=new FXHorizontalFrame(body,FXuint(LAYOUT_FILL_X)|FXuint(PACK_UNIFORM_WIDTH));
   new FXButton(buttons,"&OK",nullptr,&dialog,FXDialogBox::ID_ACCEPT,FXuint(BUTTON_INITIAL)|FXuint(BUTTON_DEFAULT)|FXuint(FRAME_RAISED)|FXuint(FRAME_THICK)|FXuint(LAYOUT_RIGHT));
   new FXButton(buttons,"&Cancel",nullptr,&dialog,FXDialogBox::ID_CANCEL,FXuint(BUTTON_DEFAULT)|FXuint(FRAME_RAISED)|FXuint(FRAME_THICK)|FXuint(LAYOUT_RIGHT));
-  if(!dialog.execute(PLACEMENT_OWNER)) return 1;
+  if(!dialog.execute(PLACEMENT_OWNER)){
+    formathelpdialog=nullptr;
+    return 1;
+    }
+  formathelpdialog=nullptr;
   e.type=FXCLAMP(LCARS_RAIL_LABEL,typecombo->getCurrentItem(),LCARS_RAIL_CLOCK);
   e.label=labelfield->getText();
   e.command=commandfield->getText();
@@ -1758,6 +1770,73 @@ long TerminalWindow::onCmdRailConfigure(FXObject*,FXSelector,void*){
   saveRail();
   for(size_t i=0; i<terminalwindows.size(); i++){
     if(terminalwindows[i]!=this) terminalwindows[i]->loadRail();
+    }
+  return 1;
+  }
+
+
+// Build the non-modal clock format help window
+static void setupClockFormatHelp(FXDialogBox& dialog){
+  static const FXchar helptext[]=
+    "Clock format\n"
+    "\n"
+    "Clock entries are formatted with the C library strftime() function.\n"
+    "Literal text is copied unchanged; conversion specifiers start with %.\n"
+    "\n"
+    "Examples:\n"
+    "  %H:%M:%S            14:05:09\n"
+    "  %a %d.%m.%Y         Sun 27.04.2020\n"
+    "  %Y-%m-%d %H:%M:%S   2020-04-27 14:05:09\n"
+    "\n"
+    "Date:\n"
+    "  %Y  year with century           %y  year without century (00-99)\n"
+    "  %C  century (year/100)          %G  ISO 8601 week-based year\n"
+    "  %g  ISO 8601 week-based year, no century\n"
+    "  %m  month (01-12)               %b  abbreviated month name\n"
+    "  %B  full month name             %h  same as %b\n"
+    "  %d  day of month (01-31)        %e  day of month ( 1-31)\n"
+    "  %j  day of year (001-366)       %u  weekday (1-7, Monday=1)\n"
+    "  %w  weekday (0-6, Sunday=0)     %a  abbreviated weekday name\n"
+    "  %A  full weekday name\n"
+    "  %U  week (00-53, Sunday first)  %W  week (00-53, Monday first)\n"
+    "  %V  ISO 8601 week (01-53)\n"
+    "\n"
+    "Time:\n"
+    "  %H  hour, 24-hour (00-23)       %k  hour, 24-hour ( 0-23)\n"
+    "  %I  hour, 12-hour (01-12)       %l  hour, 12-hour ( 1-12)\n"
+    "  %M  minute (00-59)              %S  second (00-60)\n"
+    "  %p  AM or PM                    %P  am or pm\n"
+    "  %R  same as %H:%M               %T  same as %H:%M:%S\n"
+    "  %r  locale 12-hour time\n"
+    "\n"
+    "Combined, locale and timezone:\n"
+    "  %D  same as %m/%d/%y            %F  same as %Y-%m-%d\n"
+    "  %c  locale date and time        %x  locale date\n"
+    "  %X  locale time                 %s  seconds since the Epoch\n"
+    "  %z  timezone offset (+hhmm/-hhmm)\n"
+    "  %Z  timezone name\n"
+    "\n"
+    "Special:\n"
+    "  %%  literal %                   %n  newline\n"
+    "  %t  tab\n";
+  FXVerticalFrame *body=new FXVerticalFrame(&dialog,FXuint(LAYOUT_FILL_X)|FXuint(LAYOUT_FILL_Y),0,0,0,0,8,8,8,8,6,6);
+  FXHorizontalFrame *textbox=new FXHorizontalFrame(body,FXuint(FRAME_SUNKEN)|FXuint(FRAME_THICK)|FXuint(LAYOUT_FILL_X)|FXuint(LAYOUT_FILL_Y),0,0,0,0,0,0,0,0);
+  FXText *text=new FXText(textbox,nullptr,0,FXuint(TEXT_READONLY)|FXuint(TEXT_WORDWRAP)|FXuint(LAYOUT_FILL_X)|FXuint(LAYOUT_FILL_Y));
+  text->setVisibleRows(30);
+  text->setVisibleColumns(80);
+  text->setText(helptext,(FXint)strlen(helptext));
+  FXHorizontalFrame *buttons=new FXHorizontalFrame(body,FXuint(LAYOUT_FILL_X)|FXuint(PACK_UNIFORM_WIDTH));
+  FXButton *close=new FXButton(buttons,"&Close",nullptr,&dialog,FXDialogBox::ID_CANCEL,FXuint(BUTTON_INITIAL)|FXuint(BUTTON_DEFAULT)|FXuint(FRAME_RAISED)|FXuint(FRAME_THICK)|FXuint(LAYOUT_RIGHT));
+  close->setFocus();
+  }
+
+
+// Show or raise the strftime specifiers supported by clock entries
+long TerminalWindow::onCmdRailFormatHelp(FXObject*,FXSelector,void*){
+  if(formathelpdialog){
+    if(!formathelpdialog->id()) formathelpdialog->create();
+    if(!formathelpdialog->shown()) formathelpdialog->show(PLACEMENT_OWNER);
+    formathelpdialog->raise();
     }
   return 1;
   }

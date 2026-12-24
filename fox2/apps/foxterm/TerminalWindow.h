@@ -115,6 +115,7 @@ protected:
   FXbool            showTimestamps;    // history view shows timestamps
   FXint             idleGapSeconds;    // idle gap threshold for history view
   HistoryDialog    *historydialog;     // non-modal session history window
+  FXDialogBox      *formathelpdialog;  // currently open non-modal clock format help
 protected:
   TerminalWindow(){}
   void saveGeometry();
@@ -253,6 +254,7 @@ public:
   long onCmdRailRun(FXObject*,FXSelector,void*);
   long onCmdRailConfigure(FXObject*,FXSelector,void*);
   long onCmdRailClear(FXObject*,FXSelector,void*);
+  long onCmdRailFormatHelp(FXObject*,FXSelector,void*);
 
   /// Preview a font choice on the matching open tabs
   long onCmdFontPreview(FXObject*,FXSelector,void*);
@@ -418,6 +420,7 @@ public:
     ID_RAIL_RUN,
     ID_RAIL_CONFIGURE,
     ID_RAIL_CLEAR,
+    ID_RAIL_FORMAT_HELP,
     ID_LAST
     };
 public:
