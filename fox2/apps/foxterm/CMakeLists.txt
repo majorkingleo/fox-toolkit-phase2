@@ -6,6 +6,8 @@ add_executable(foxterm
   LcarsFrame.cpp
   LcarsPalette.cpp
   Profiles.cpp
+  RailShells.cpp
+  RailShells_win32.cpp
   TerminalTabBar.cpp
   TerminalWindow.cpp
   main.cpp)

@@ -25,6 +25,9 @@ LcarsPalette.h \
 LcarsPalette.cpp \
 Profiles.h \
 Profiles.cpp \
+RailShells.h \
+RailShells.cpp \
+RailShells_win32.cpp \
 TerminalTabBar.h \
 TerminalTabBar.cpp \
 TerminalWindow.h \

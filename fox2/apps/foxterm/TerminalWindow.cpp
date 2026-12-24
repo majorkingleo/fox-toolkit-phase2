@@ -24,6 +24,7 @@
 #include "LcarsPalette.h"
 #include "LcarsFrame.h"
 #include "LcarsButton.h"
+#include "RailShells.h"
 #include "HistoryDialog.h"
 #include "icons.h"
 #include <time.h>
@@ -1930,9 +1931,26 @@ void TerminalWindow::updateSkinMenu(){
   }
 
 
+// Reset the left rail to its defaults and fill the leading slots with the
+// shells detected on this machine
+static void resetLeftRailShells(LcarsFrame *frame){
+  for(FXint i=0; i<LCARS_RAIL_SLOTS; i++){
+    LcarsRailEntry e;
+    LcarsFrame::defaultRailEntry(i,e);
+    frame->setRailEntry(i,e);
+    }
+  std::vector<LcarsRailEntry> shells;
+  scanRailShells(shells);
+  for(size_t i=0; i<shells.size() && i<(size_t)LCARS_RAIL_SLOTS; i++){
+    frame->setRailEntry((FXint)i,shells[i]);
+    }
+  }
+
+
 // Load the rail entries; missing keys keep the defaults
 void TerminalWindow::loadRail(){
   FXRegistry& reg=getApp()->reg();
+  FXbool firstsetup=!reg.existingSection("LCARS_RAIL");
   for(FXint i=0; i<LCARS_RAIL_TOTAL_SLOTS; i++){
     LcarsRailEntry e;
     FXString key;
@@ -1958,6 +1976,10 @@ void TerminalWindow::loadRail(){
   frame->setLeftCount(reg.readIntEntry("LCARS_RAIL","leftcount",LCARS_RAIL_SLOTS));
   frame->setBottomCount(reg.readIntEntry("LCARS_RAIL","bottomcount",LCARS_BOTTOM_SLOTS));
   frame->setLeftWidth(reg.readIntEntry("LCARS_RAIL","leftwidth",0));
+  if(firstsetup){
+    resetLeftRailShells(frame);
+    saveRail();
+    }
   }
 
 
@@ -1991,9 +2013,9 @@ long TerminalWindow::onCmdRailRun(FXObject*,FXSelector,void* ptr){
   FXTerminalLaunch l=launch;
   if(e.command.empty()) return 1;
   if(index>=0) l=profiles.launch(profiles.at(index));
-#ifdef WIN32
+#if defined(WIN32)
   l.shell="cmd.exe";
-  l.arguments=FXString("/c ")+e.command;
+  l.arguments=FXString("/c \"")+e.command+"\"";
 #else
   FXString quoted="'";
   for(FXint i=0; i<e.command.length(); i++){
@@ -2154,11 +2176,13 @@ public:
   FXSpinner *widthspinner;
   FXint defaultcount;
   FXint defaultwidth;
-  RailConfigTarget():FXObject(),countspinner(nullptr),widthspinner(nullptr),defaultcount(0),defaultwidth(0){}
+  FXbool resetrequested;
+  RailConfigTarget():FXObject(),countspinner(nullptr),widthspinner(nullptr),defaultcount(0),defaultwidth(0),resetrequested(false){}
   long handle(FXObject*,FXSelector sel,void*){
     if(FXSELTYPE(sel)==SEL_COMMAND && FXSELID(sel)==ID_RESET){
       if(countspinner) countspinner->setValue(defaultcount);
       if(widthspinner) widthspinner->setValue(defaultwidth);
+      resetrequested=true;
       return 1;
       }
     return 0;
@@ -2205,6 +2229,7 @@ long TerminalWindow::onCmdRailConfigureRail(FXObject*,FXSelector,void*){
   else{
     frame->setLeftCount((FXint)countspinner->getValue());
     frame->setLeftWidth((FXint)widthspinner->getValue());
+    if(configtarget.resetrequested) resetLeftRailShells(frame);
     }
   saveRail();
   for(size_t i=0; i<terminalwindows.size(); i++){

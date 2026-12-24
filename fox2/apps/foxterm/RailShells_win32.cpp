@@ -1,0 +1,220 @@
+/********************************************************************************
+*                                                                               *
+*                    R a i l   S h e l l s   ( W i n 3 2 )                      *
+*                                                                               *
+*********************************************************************************
+* Copyright (C) 2026 by Martin Oberzalek.  All Rights Reserved.                 *
+*********************************************************************************
+* This program is free software: you can redistribute it and/or modify          *
+* it under the terms of the GNU General Public License as published by          *
+* the Free Software Foundation, either version 3 of the License, or             *
+* (at your option) any later version.                                           *
+********************************************************************************/
+#include "fx.h"
+#include "RailShells.h"
+
+#if defined(WIN32)
+
+#include <windows.h>
+#include <string.h>
+
+namespace FX {
+
+static FXbool shellFileExists(const FXString& path){
+  if(path.empty()) return false;
+  DWORD attr=GetFileAttributesA(path.text());
+  return attr!=INVALID_FILE_ATTRIBUTES && !(attr&FILE_ATTRIBUTE_DIRECTORY);
+  }
+
+
+static FXString shellQuote(const FXString& path){
+  if(path.find(' ')<0 && path.find('\t')<0) return path;
+  return "\""+path+"\"";
+  }
+
+
+struct ShellCandidate {
+  FXString label;
+  FXString command;
+  FXString key;
+  };
+
+
+static void addShellCandidate(std::vector<ShellCandidate>& out,const FXString& label,const FXString& exe){
+  if(!shellFileExists(exe)) return;
+  FXString key=exe;
+  key.lower();
+  for(size_t i=0; i<out.size(); i++){
+    if(out[i].key==key) return;
+    }
+  ShellCandidate c;
+  c.label=label;
+  c.command=shellQuote(exe)+" --login -i";
+  c.key=key;
+  out.push_back(c);
+  }
+
+
+static void addWslCandidate(std::vector<ShellCandidate>& out,const FXString& label,const FXString& command){
+  FXString key="wsl:"+command;
+  key.lower();
+  for(size_t i=0; i<out.size(); i++){
+    if(out[i].key==key) return;
+    }
+  ShellCandidate c;
+  c.label=label;
+  c.command=command;
+  c.key=key;
+  out.push_back(c);
+  }
+
+
+// Read a REG_SZ value; empty when missing
+static FXString readRegString(HKEY root,const FXchar* subkey,const FXchar* name,REGSAM view){
+  HKEY key=nullptr;
+  if(RegOpenKeyExA(root,subkey,0,KEY_READ|view,&key)!=ERROR_SUCCESS) return FXString::null;
+  FXchar buffer[1024];
+  DWORD size=sizeof(buffer);
+  DWORD type=0;
+  FXString result;
+  if(RegQueryValueExA(key,name,nullptr,&type,(LPBYTE)buffer,&size)==ERROR_SUCCESS && type==REG_SZ){
+    buffer[sizeof(buffer)-1]=0;
+    result=buffer;
+    }
+  RegCloseKey(key);
+  return result;
+  }
+
+
+// Enumerate the values of a registry key; each value holds an installation path
+static void readRegInstallPaths(HKEY root,const FXchar* subkey,REGSAM view,std::vector<FXString>& paths){
+  HKEY key=nullptr;
+  if(RegOpenKeyExA(root,subkey,0,KEY_READ|view,&key)!=ERROR_SUCCESS) return;
+  for(DWORD index=0; ; index++){
+    FXchar name[512];
+    DWORD namesize=sizeof(name);
+    FXchar data[1024];
+    DWORD datasize=sizeof(data);
+    DWORD type=0;
+    LSTATUS status=RegEnumValueA(key,index,name,&namesize,nullptr,&type,(LPBYTE)data,&datasize);
+    if(status==ERROR_NO_MORE_ITEMS) break;
+    if(status!=ERROR_SUCCESS) continue;
+    FXString path;
+    if(type==REG_SZ && datasize>0){
+      data[sizeof(data)-1]=0;
+      path=data;
+      }
+    else{
+      path=name;
+      }
+    if(path.left(4)=="\\??\\") path=path.mid(4,path.length()-4);
+    while(!path.empty() && (path[path.length()-1]=='\\' || path[path.length()-1]=='/')) path.trunc(path.length()-1);
+    if(!path.empty()) paths.push_back(path);
+    }
+  RegCloseKey(key);
+  }
+
+
+// Enumerate the installed WSL distributions
+static void scanWsl(std::vector<ShellCandidate>& shells){
+  FXchar windir[MAX_PATH];
+  if(GetWindowsDirectoryA(windir,sizeof(windir))<=0) return;
+  FXString wsl=FXString(windir)+"\\System32\\wsl.exe";
+  if(!shellFileExists(wsl)) return;
+  HKEY key=nullptr;
+  FXint count=0;
+  if(RegOpenKeyExA(HKEY_CURRENT_USER,"Software\\Microsoft\\Windows\\CurrentVersion\\Lxss",0,KEY_READ,&key)==ERROR_SUCCESS){
+    for(DWORD index=0; ; index++){
+      FXchar subname[512];
+      DWORD subnamesize=sizeof(subname);
+      LSTATUS status=RegEnumKeyExA(key,index,subname,&subnamesize,nullptr,nullptr,nullptr,nullptr);
+      if(status==ERROR_NO_MORE_ITEMS) break;
+      if(status!=ERROR_SUCCESS) continue;
+      FXString subkey=FXString("Software\\Microsoft\\Windows\\CurrentVersion\\Lxss\\")+subname;
+      FXString distro=readRegString(HKEY_CURRENT_USER,subkey.text(),"DistributionName",0);
+      if(distro.empty()) continue;
+      FXString command="wsl.exe -d \""+distro+"\"";
+      addWslCandidate(shells,"WSL "+distro,command);
+      count++;
+      }
+    RegCloseKey(key);
+    }
+  if(count==0) addWslCandidate(shells,"WSL","wsl.exe");
+  }
+
+
+static void scanCygwin(std::vector<ShellCandidate>& shells){
+  std::vector<FXString> paths;
+  readRegInstallPaths(HKEY_LOCAL_MACHINE,"SOFTWARE\\Cygwin\\Installations",KEY_WOW64_64KEY,paths);
+  readRegInstallPaths(HKEY_LOCAL_MACHINE,"SOFTWARE\\Cygwin\\Installations",KEY_WOW64_32KEY,paths);
+  readRegInstallPaths(HKEY_CURRENT_USER,"Software\\Cygwin\\Installations",KEY_WOW64_64KEY,paths);
+  readRegInstallPaths(HKEY_CURRENT_USER,"Software\\Cygwin\\Installations",KEY_WOW64_32KEY,paths);
+  paths.push_back("C:\\cygwin64");
+  paths.push_back("C:\\cygwin");
+  for(size_t i=0; i<paths.size(); i++) addShellCandidate(shells,"CYGWIN",paths[i]+"\\bin\\bash.exe");
+  }
+
+
+static void scanMsys2(std::vector<ShellCandidate>& shells){
+  const FXchar* env=getenv("MSYS2_ROOT");
+  if(env && *env){
+    addShellCandidate(shells,"MSYS2",FXString(env)+"\\usr\\bin\\bash.exe");
+    }
+  FXchar drives[512];
+  if(GetLogicalDriveStringsA(sizeof(drives)-1,drives)>0){
+    const FXchar* drive=drives;
+    while(*drive){
+      if(GetDriveTypeA(drive)==DRIVE_FIXED){
+        addShellCandidate(shells,"MSYS2",FXString(drive)+"msys64\\usr\\bin\\bash.exe");
+        addShellCandidate(shells,"MSYS2",FXString(drive)+"msys32\\usr\\bin\\bash.exe");
+        addShellCandidate(shells,"MSYS2",FXString(drive)+"msys2\\usr\\bin\\bash.exe");
+        }
+      drive+=strlen(drive)+1;
+      }
+    }
+  }
+
+
+static void scanGit(std::vector<ShellCandidate>& shells){
+  std::vector<FXString> paths;
+  FXString install=readRegString(HKEY_LOCAL_MACHINE,"SOFTWARE\\GitForWindows","InstallPath",KEY_WOW64_64KEY);
+  if(!install.empty()) paths.push_back(install);
+  install=readRegString(HKEY_LOCAL_MACHINE,"SOFTWARE\\GitForWindows","InstallPath",KEY_WOW64_32KEY);
+  if(!install.empty()) paths.push_back(install);
+  install=readRegString(HKEY_CURRENT_USER,"SOFTWARE\\GitForWindows","InstallPath",0);
+  if(!install.empty()) paths.push_back(install);
+  const FXchar* programfiles=getenv("ProgramFiles");
+  if(programfiles && *programfiles) paths.push_back(FXString(programfiles)+"\\Git");
+  const FXchar* programfiles86=getenv("ProgramFiles(x86)");
+  if(programfiles86 && *programfiles86) paths.push_back(FXString(programfiles86)+"\\Git");
+  const FXchar* localappdata=getenv("LOCALAPPDATA");
+  if(localappdata && *localappdata) paths.push_back(FXString(localappdata)+"\\Programs\\Git");
+  for(size_t i=0; i<paths.size(); i++){
+    FXString root=paths[i];
+    while(!root.empty() && root[root.length()-1]=='\\') root.trunc(root.length()-1);
+    if(root.empty()) continue;
+    FXString bash=root+"\\bin\\bash.exe";
+    if(!shellFileExists(bash)) bash=root+"\\usr\\bin\\bash.exe";
+    addShellCandidate(shells,"GIT BASH",bash);
+    }
+  }
+
+
+void scanRailShells(std::vector<LcarsRailEntry>& entries){
+  std::vector<ShellCandidate> shells;
+  scanCygwin(shells);
+  scanWsl(shells);
+  scanMsys2(shells);
+  scanGit(shells);
+  for(size_t i=0; i<shells.size(); i++){
+    LcarsRailEntry entry;
+    entry.type=LCARS_RAIL_COMMAND;
+    entry.label=shells[i].label;
+    entry.command=shells[i].command;
+    entries.push_back(entry);
+    }
+  }
+
+}
+
+#endif
