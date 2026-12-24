@@ -1648,6 +1648,18 @@ void FXTerminal::clearScrollback(){
   }
 
 
+// Append plain text lines to the scrollback
+void FXTerminal::appendHistoryText(const FXString& text){
+  FXTerminalPrivate *p=priv;
+  if(!p || text.empty()) return;
+  p->screen.appendHistoryText(text);
+  updateContentSize();
+  recalc();
+  layout();
+  update();
+  }
+
+
 // Reset the emulator; this is the RIS the child can send as ESC c as well
 void FXTerminal::reset(){
   FXTerminalPrivate *p=priv;

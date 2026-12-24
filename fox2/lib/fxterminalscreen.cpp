@@ -51,6 +51,7 @@ static void appendCodepoint(FXString& text,FXwchar ch){
 static FXTerminalRow makeBlankRow(FXint width){
   FXTerminalCell cell;
   FXTerminalRow row;
+  row.committed=false;
   cell.fg=TERMCOLOR_DEFAULT_FG;
   cell.bg=TERMCOLOR_DEFAULT_BG;
   cell.ch=' ';
@@ -240,8 +241,11 @@ void FXTerminalScreen::clampCursor(){
 
 
 // Push one row into scrollback
-void FXTerminalScreen::dumpRowToHistory(const FXTerminalRow& row){
-  if(!altActive && sink) sink->rowCommitted(row);
+void FXTerminalScreen::dumpRowToHistory(FXTerminalRow& row){
+  if(!altActive && sink && !row.committed){
+    sink->rowCommitted(row);
+    row.committed=true;
+    }
   if(scrollcap<=0) return;
   scrollback.push_back(row);
   while((FXint)scrollback.size()>scrollcap) scrollback.pop_front();
@@ -256,7 +260,12 @@ void FXTerminalScreen::flushVisibleRows(){
     for(FXint i=0; i<(FXint)lines.size(); i++){
       if(contentLength(lines[i])>0) last=i;
       }
-    for(FXint i=0; i<=last; i++) sink->rowCommitted(lines[i]);
+    for(FXint i=0; i<=last; i++){
+      if(!lines[i].committed){
+        sink->rowCommitted(lines[i]);
+        lines[i].committed=true;
+        }
+      }
     }
   sink->screenFlushed();
   }
@@ -280,6 +289,7 @@ void FXTerminalScreen::reflowRows(const std::vector<FXTerminalRow>& source,std::
   FXint start;
   FXint offset;
   FXTime linestamp=0;
+  FXbool linecommitted=false;
   FXTerminalRow row;
   target.clear();
 
@@ -289,7 +299,7 @@ void FXTerminalScreen::reflowRows(const std::vector<FXTerminalRow>& source,std::
   // prompt such as "$ " stays after the blank and does not slide onto the "$"
   for(r=0; r<(FXint)source.size(); r++){
     count=contentLength(source[r]);
-    if(logical.empty()) linestamp=source[r].stamp;
+    if(logical.empty()){ linestamp=source[r].stamp; linecommitted=source[r].committed; }
     if(r==cursorline) cursoroffset=(FXint)logical.size()+(source[r].wrapped ? FXMIN(cursorcolumn,count) : cursorcolumn);
     for(i=0; i<count; i++) logical.push_back(source[r].cells[i]);
     if(!source[r].wrapped){
@@ -297,12 +307,14 @@ void FXTerminalScreen::reflowRows(const std::vector<FXTerminalRow>& source,std::
       if(logical.empty()){
         row=makeBlankRow(width);
         row.stamp=linestamp;
+        row.committed=linecommitted;
         target.push_back(row);
         }
       else{
         for(offset=0; offset<(FXint)logical.size(); offset+=width){
           row=makeBlankRow(width);
           row.stamp=linestamp;
+          row.committed=linecommitted;
           row.wrapped=(offset+width)<(FXint)logical.size();
           for(i=0; i<width && offset+i<(FXint)logical.size(); i++) row.cells[i]=logical[offset+i];
           target.push_back(row);
@@ -323,6 +335,7 @@ void FXTerminalScreen::reflowRows(const std::vector<FXTerminalRow>& source,std::
     for(offset=0; offset<(FXint)logical.size(); offset+=width){
       row=makeBlankRow(width);
       row.stamp=linestamp;
+      row.committed=linecommitted;
       row.wrapped=(offset+width)<(FXint)logical.size();
       for(i=0; i<width && offset+i<(FXint)logical.size(); i++) row.cells[i]=logical[offset+i];
       target.push_back(row);
@@ -591,6 +604,7 @@ void FXTerminalScreen::putGlyph(FXwchar ch,FXint width){
   if(width==0){
     if(lastValid && lastRow>=0 && lastRow<(FXint)lines.size() && lastCol>=0 && lastCol<(FXint)lines[lastRow].cells.size()){
       if(lines[lastRow].stamp==0) lines[lastRow].stamp=clock;
+      lines[lastRow].committed=false;
       cell=lines[lastRow].cells[lastCol];
       while(cell.width==0 && 0<lastCol) cell=lines[lastRow].cells[--lastCol];
       if(cell.cluster && cell.cluster<=(FXuint)clusters.size()) cluster=clusters[cell.cluster-1];
@@ -628,6 +642,7 @@ void FXTerminalScreen::putGlyph(FXwchar ch,FXint width){
     }
   if(getMode(TERMMODE_INSERT)) insertCharacters(width);
   if(lines[cursorrow].stamp==0) lines[cursorrow].stamp=clock;
+  lines[cursorrow].committed=false;
   cell=makeCell(ch,curfg,curbg,curattr,width);
   lines[cursorrow].cells[cursorcol]=cell;
   if(width==2 && cursorcol+1<columns){
@@ -903,6 +918,7 @@ void FXTerminalScreen::eraseInDisplay(FXint mode){
     return;
     }
   if(mode==0){
+    lines[cursorrow].committed=false;
     for(j=cursorcol; j<columns; j++) lines[cursorrow].cells[j]=blank;
     for(i=cursorrow+1; i<rows; i++){
       lines[i].cells.assign(columns,blank);
@@ -911,6 +927,7 @@ void FXTerminalScreen::eraseInDisplay(FXint mode){
     }
   else if(mode==1){
     for(i=0; i<cursorrow; i++){
+      lines[i].committed=false;
       lines[i].cells.assign(columns,blank);
       lines[i].wrapped=false;
       }
@@ -918,6 +935,7 @@ void FXTerminalScreen::eraseInDisplay(FXint mode){
     }
   else if(mode==2){
     for(i=0; i<rows; i++){
+      lines[i].committed=false;
       lines[i].cells.assign(columns,blank);
       lines[i].wrapped=false;
       }
@@ -931,6 +949,7 @@ void FXTerminalScreen::eraseInLine(FXint mode){
   FXint j;
   FXTerminalCell blank=blankCell(true);
   if(mode==0){
+    lines[cursorrow].committed=false;
     for(j=cursorcol; j<columns; j++) lines[cursorrow].cells[j]=blank;
     }
   else if(mode==1){
@@ -1246,6 +1265,78 @@ void FXTerminalScreen::setScrollbackLines(FXint capacity){
 // Drop the retained scrollback rows; the screen and the capacity stay
 void FXTerminalScreen::clearScrollback(){
   scrollback.clear();
+  }
+
+
+// Decode one UTF-8 codepoint from text at byte offset pos
+static FXwchar decodeTextCodepoint(const FXString& text,FXint& pos){
+  FXint len=text.length();
+  FXuchar c=(FXuchar)text[pos++];
+  FXwchar ch;
+  FXint need;
+  if(c<0x80) return c;
+  if((c&0xE0)==0xC0){ ch=c&0x1F; need=1; }
+  else if((c&0xF0)==0xE0){ ch=c&0x0F; need=2; }
+  else if((c&0xF8)==0xF0){ ch=c&0x07; need=3; }
+  else return 0xFFFD;
+  while(need-- >0){
+    if(pos>=len) return 0xFFFD;
+    c=(FXuchar)text[pos++];
+    if((c&0xC0)!=0x80) return 0xFFFD;
+    ch=(ch<<6)|(c&0x3F);
+    }
+  return ch;
+  }
+
+
+// Append plain text lines to the scrollback, without going through the sink
+void FXTerminalScreen::appendHistoryText(const FXString& text){
+  FXint pos=0;
+  FXint len=text.length();
+  if(scrollcap<=0 || columns<=0) return;
+  while(pos<=len){
+    FXint lineend=text.find('\n',pos);
+    if(lineend<0) lineend=len;
+    FXint col=0;
+    FXbool more=false;
+    FXTerminalRow row=makeBlankRow(columns);
+    while(pos<lineend){
+      FXwchar ch=decodeTextCodepoint(text,pos);
+      if(ch=='\r') continue;
+      if(ch==0 || ch<0x20){
+        if(ch=='\t'){
+          FXint next=((col/8)+1)*8;
+          while(col<columns && col<next){
+            row.cells[col]=makeCell(' ',TERMCOLOR_DEFAULT_FG,TERMCOLOR_DEFAULT_BG,0,1);
+            col++;
+            }
+          if(pos<lineend) more=true;
+          }
+        continue;
+        }
+      FXint width=fxterminalCharWidth(ch);
+      if(width==0) continue;
+      if(width>2) width=2;
+      if(col+width>columns){
+        more=true;
+        break;
+        }
+      row.cells[col]=makeCell(ch,TERMCOLOR_DEFAULT_FG,TERMCOLOR_DEFAULT_BG,0,(FXushort)width);
+      if(width==2 && col+1<columns){
+        row.cells[col+1].ch=0;
+        row.cells[col+1].width=0;
+        row.cells[col+1].cluster=0;
+        }
+      col+=width;
+      if(pos<lineend && col>=columns) more=true;
+      }
+    row.wrapped=more;
+    scrollback.push_back(row);
+    while((FXint)scrollback.size()>scrollcap) scrollback.pop_front();
+    if(more) continue;
+    if(lineend>=len) break;
+    pos=lineend+1;
+    }
   }
 
 }

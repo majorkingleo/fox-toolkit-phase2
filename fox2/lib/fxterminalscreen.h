@@ -111,8 +111,9 @@ struct FXTerminalCell {
 struct FXTerminalRow {
   std::vector<FXTerminalCell> cells;   // Cells in the row
   FXbool wrapped;                      // Row continues on the next row
+  FXbool committed;                    // Row was already sent to the history sink
   FXTime stamp;                        // Time the row was first written
-  FXTerminalRow():wrapped(false),stamp(0){ }
+  FXTerminalRow():wrapped(false),committed(false),stamp(0){ }
   };
 
 
@@ -190,7 +191,7 @@ protected:
   void scrollRegionDown(FXint first,FXint last,FXint count);
   void resetTabStops();
   void clampCursor();
-  void dumpRowToHistory(const FXTerminalRow& row);
+  void dumpRowToHistory(FXTerminalRow& row);
   void flushVisibleRows();
   void reflowRows(const std::vector<FXTerminalRow>& source,std::vector<FXTerminalRow>& target,FXint width,FXint& cursorline,FXint& cursorcolumn);
   void resetState(FXint kind);
@@ -474,6 +475,9 @@ public:
 
   /// Drop the retained scrollback rows, keeping the screen and the capacity
   void clearScrollback();
+
+  /// Append plain text lines to the scrollback; used to reopen session history
+  void appendHistoryText(const FXString& text);
 
   /// Return true if the cell is a wide continuation
   FXbool isContinuation(FXint row,FXint col) const;

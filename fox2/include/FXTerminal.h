@@ -385,6 +385,9 @@ public:
   /// Drop the retained scrollback rows, keeping the screen
   void clearScrollback();
 
+  /// Append plain text lines to the scrollback, without logging them again
+  void appendHistoryText(const FXString& text);
+
   /// Reset the emulator: clear screen and scrollback, reset modes and cursor
   void reset();
 

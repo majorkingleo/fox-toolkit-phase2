@@ -278,7 +278,7 @@ wait_exit 100 || note "multi-tab process did not exit"
 # --- Phase 4: command-line launch does not overwrite saved tabs ------------
 echo "==> phase 4: one-shot command-line launch leaves [RESTORE] alone"
 restore_section(){
-  awk '/^\[RESTORE\]/{on=1} on && /^\[/ && !/^\[RESTORE\]/{on=0} on' "$1"
+  awk '/^\[RESTORE\]/{on=1} on && /^\[/ && !/^\[RESTORE\]/{on=0} on' "$1" | LC_ALL=C sort
   }
 before=$(restore_section "$RUN/home-multi/.config/FoxTerm.rc")
 start_app "$RUN/home-multi" "$log" --execute /bin/sh -c "sleep 300"

@@ -52,8 +52,10 @@ profile, shell, arguments, terminal type, encoding, title and working directory
 of every tab, plus the active tab index. On the next plain start one window is
 opened with fresh shells in those tabs at the saved directories. On Linux the
 live child working directory is read from the process; on other systems the
-last OSC 7 report is used when available. Running processes, screen contents
-and scrollback are not restored.
+last OSC 7 report is used when available. Running processes and the live
+screen are not restored; when session logging was active, the transcripts of
+all previous sessions of each tab are loaded into its scrollback so earlier
+output is available above the new shell.
 .PP
 A command-line launch with \fB--profile\fR, \fB--term\fR,
 \fB--working-directory\fR or \fB--execute\fR is a one-shot session. It opens

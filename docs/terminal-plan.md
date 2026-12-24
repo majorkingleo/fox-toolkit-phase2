@@ -20,7 +20,7 @@ document are closed unless a build or test proves one of them impossible.
 | R7 | A tab can be detached into its own native window without interrupting the running process. The new window keeps the session, screen contents and scrollback. |
 | R8 | Tabs can be created, closed, duplicated, renamed, reordered, switched and detached by mouse and keyboard. |
 | R9 | The application includes profiles for shell, arguments, starting directory, terminal type, color scheme, font and scrollback, saved across runs. |
-| R10 | Window geometry, active profile and appearance settings survive a restart. The last open tabs are reopened as fresh shells with their saved shell, arguments, terminal type, encoding and working directory; running processes, screen contents and scrollback are not restored. A command-line launch starts one tab and does not replace the saved tabs. |
+| R10 | Window geometry, active profile and appearance settings survive a restart. The last open tabs are reopened as fresh shells with their saved shell, arguments, terminal type, encoding and working directory; running processes and the live screen are not restored, while the transcript stored by session logging is loaded back into each tab's scrollback. A command-line launch starts one tab and does not replace the saved tabs. |
 | R11 | The terminal is usable with keyboard, mouse, clipboard and an input method (IME). |
 | R12 | The application source contains no platform conditionals. All platform code lives behind the library seams. |
 | R13 | Build and run on Linux/X11, Linux/Wayland and Windows/MinGW-w64. The POSIX code must also compile on macOS, but FOX currently has no Cocoa backend; macOS support means an X11/XQuartz build. |
@@ -90,13 +90,14 @@ document are closed unless a build or test proves one of them impossible.
   `conpty.dll` is vendored.
 - **Session restore reopens tabs, not processes.** A clean exit stores the open
   tabs of every window in the registry with their profile, exact launch
-  (shell, arguments, TERM, kind), encoding, title and working directory. A
-  plain start opens one window with those tabs, each on a fresh shell in the
-  saved directory. The live child working directory is read through the PTY
-  seam where the platform exposes it (Linux `/proc`), with OSC 7 as the
-  portable fallback. Screen contents, scrollback and running processes are not
-  restored. A launch with `--profile`, `--term`, `--working-directory` or
-  `--execute` is a one-shot session and leaves the saved tabs untouched.
+  (shell, arguments, TERM, kind), encoding, title, working directory and
+  session log id. A plain start opens one window with those tabs, each on a
+  fresh shell in the saved directory. The live child working directory is read
+  through the PTY seam where the platform exposes it (Linux `/proc`), with OSC 7
+  as the portable fallback. The live screen and running processes are not
+  restored; the transcripts of previous sessions from session logging are loaded into
+  each tab's scrollback. A launch with `--profile`, `--term`, `--working-directory`
+  or `--execute` is a one-shot session and leaves the saved tabs untouched.
 - **Encoding is a view setting.** The parser decodes bytes through a private
   `FXTerminalCharset` layer in front of the UTF-8 state machine. UTF-8 stays the
   default and the fast path. Single-byte encodings map each byte to a codepoint

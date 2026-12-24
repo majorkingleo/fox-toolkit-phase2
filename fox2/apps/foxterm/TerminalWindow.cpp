@@ -362,6 +362,7 @@ FXbool TerminalWindow::startTabLog(FXint index,FXbool force){
     return false;
     }
   tab->log=writer;
+  tab->logid=writer->getId();
   tab->view->setSessionLog(writer);
   return true;
   }
@@ -438,6 +439,8 @@ FXbool TerminalWindow::loadRestoredTabs(FXint& active){
   FXString encoding;
   FXString tabtitle;
   FXString kindtext;
+  FXString logid;
+  FXString history;
   FXint count=FXCLAMP(0,reg.readIntEntry("RESTORE","count",0),64);
   FXint wanted=0;
   FXint restored=0;
@@ -482,10 +485,17 @@ FXbool TerminalWindow::loadRestoredTabs(FXint& active){
     tabtitle=reg.readStringEntry("RESTORE",key.text(),"Terminal");
     if(tabtitle.length()>=9 && tabtitle.right(9)==" [exited]") tabtitle=tabtitle.left(tabtitle.length()-9);
     if(tabtitle.empty()) tabtitle="Terminal";
+    key.format("logid%d",i);
+    logid=reg.readStringEntry("RESTORE",key.text(),"");
+    key.format("history%d",i);
+    history=reg.readStringEntry("RESTORE",key.text(),"");
+    if(history.empty()) history=logid;
     if(addTab(l,profileid,encoding)){
       tabs.back().title=tabtitle;
       tabs.back().directory=l.directory;
       updateTabTitle((FXint)tabs.size()-1);
+      restoreTabHistory((FXint)tabs.size()-1,history);
+      tabs.back().history=history;
       if(i==wanted) activeindex=restored;
       restored++;
       }
@@ -515,6 +525,8 @@ FXbool TerminalWindow::addTab(FXTerminalLaunch l,FXString profileid,const FXStri
   tab.exited=false;
   tab.exitcode=-1;
   tab.log=nullptr;
+  tab.logid=FXString::null;
+  tab.history=FXString::null;
   // The profile selects the encoding of a new session; a duplicate may keep the
   // encoding of the session it was made from
   found=profiles.find(tab.profileid);
@@ -1009,6 +1021,46 @@ long TerminalWindow::onCmdHistory(FXObject*,FXSelector,void*){
   }
 
 
+// Append the saved transcripts of previous sessions to a restored tab
+void TerminalWindow::restoreTabHistory(FXint index,const FXString& history){
+  FXTerminalLogReader reader;
+  std::vector<FXTerminalLogLine> lines;
+  FXString all;
+  FXint capacity;
+  FXint start=0;
+  if(history.empty() || index<0 || index>=(FXint)tabs.size() || !tabs[index].view) return;
+  capacity=tabs[index].view->getScrollbackLines();
+  if(capacity<=0) return;
+  while(start<=history.length()){
+    FXint comma=history.find(',',start);
+    if(comma<0) comma=history.length();
+    FXString logid=history.mid(start,comma-start);
+    logid.trim();
+    start=comma+1;
+    if(logid.empty()) continue;
+    if(reader.open(logoptions,logid)){
+      FXint total=(FXint)reader.getRowCount();
+      FXint startblock=total>capacity ? reader.findBlockOfRow(FXMAX(0,(FXlong)total-capacity)) : 0;
+      if(startblock<0) startblock=0;
+      for(FXint b=startblock; b<reader.blockCount(); b++){
+        if(!reader.readBlock(b,lines)) continue;
+        for(size_t n=0; n<lines.size(); n++){
+          const FXTerminalLogLine& line=lines[n];
+          if(line.kind!=FXLOG_LINE && line.kind!=FXLOG_CONTINUED) continue;
+          if(!all.empty()) all+='\n';
+          all+=line.text;
+          }
+        }
+      reader.close();
+      }
+    }
+  if(!all.empty()){
+    tabs[index].view->appendHistoryText(all);
+    tabs[index].view->scrollToEnd();
+    }
+  }
+
+
 // Refresh the LCARS header title from the active tab's working directory
 void TerminalWindow::updateLcarsTitle(){
   FXString dir;
@@ -1112,6 +1164,33 @@ void TerminalWindow::saveSession(){
       reg.writeStringEntry("RESTORE",key.text(),tab.view ? tab.view->getEncoding().text() : "");
       key.format("title%d",position);
       reg.writeStringEntry("RESTORE",key.text(),tabtitle.text());
+      {
+        FXString chain=tab.history;
+        FXString currentlog=tab.log ? tab.log->getId() : tab.logid;
+        FXString tail;
+        if(!currentlog.empty()){
+          if(chain.empty()) chain=currentlog;
+          else{
+            FXint comma=chain.rfind(',');
+            tail=(comma>=0) ? chain.mid(comma+1,chain.length()-comma-1) : chain;
+            if(tail!=currentlog) chain+=','+currentlog;
+            }
+          }
+        // Keep only the newest sessions that retention can still hold
+        FXint keep=FXMAX(1,logoptions.keepSessions);
+        FXint count=1;
+        for(FXint n=0; n<chain.length(); n++) if(chain[n]==',') count++;
+        while(count>keep){
+          FXint comma=chain.find(',');
+          if(comma<0) break;
+          chain=chain.mid(comma+1,chain.length()-comma-1);
+          count--;
+          }
+        key.format("history%d",position);
+        reg.writeStringEntry("RESTORE",key.text(),chain.text());
+        key.format("logid%d",position);
+        reg.writeStringEntry("RESTORE",key.text(),currentlog.text());
+        }
       }
     }
   reg.writeIntEntry("RESTORE","count",total);

@@ -57,6 +57,8 @@ struct TerminalTab {
   FXbool            exited;
   FXint             exitcode;
   FXTerminalLogWriter *log;     // Session log writer, owned by the tab
+  FXString          logid;      // Session log id, kept for history restore
+  FXString          history;    // Previous log ids, oldest first, comma separated
   };
 
 
@@ -139,6 +141,8 @@ protected:
   void updateThemeMenu();
   void terminateTabs();
   void loadLogOptions();
+  /// Append the saved session log transcripts to a restored tab scrollback
+  void restoreTabHistory(FXint index,const FXString& history);
   /// Update the LCARS header title from the active tab directory
   void updateLcarsTitle();
   /// Start the session log of one tab when logging is enabled for it
