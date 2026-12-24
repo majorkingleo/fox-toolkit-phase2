@@ -1981,6 +1981,10 @@ void TerminalWindow::loadRail(){
     if(i==LCARS_RAIL_HEADER_SLOT && e.type==LCARS_RAIL_LABEL && (e.label.empty() || e.label=="CONFIGURE")){
       LcarsFrame::defaultRailEntry(i,e);
       }
+    // The bottom slot right of the left caption is now the date and time
+    if(i==LCARS_RAIL_SLOTS+1 && e.type==LCARS_RAIL_LABEL && (e.label=="SYS 742" || e.label.empty())){
+      LcarsFrame::defaultRailEntry(i,e);
+      }
     // The left rail no longer carries default captions or clocks
     if(i<LCARS_RAIL_SLOTS){
       if(e.type==LCARS_RAIL_CLOCK && (e.format=="%H:%M" || e.format=="%d-%m-%y")){
