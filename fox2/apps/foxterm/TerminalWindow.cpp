@@ -1981,6 +1981,16 @@ void TerminalWindow::loadRail(){
     if(i==LCARS_RAIL_HEADER_SLOT && e.type==LCARS_RAIL_LABEL && (e.label.empty() || e.label=="CONFIGURE")){
       LcarsFrame::defaultRailEntry(i,e);
       }
+    // The left rail no longer carries default captions or clocks
+    if(i<LCARS_RAIL_SLOTS){
+      if(e.type==LCARS_RAIL_CLOCK && (e.format=="%H:%M" || e.format=="%d-%m-%y")){
+        LcarsFrame::defaultRailEntry(i,e);
+        }
+      else if(e.type==LCARS_RAIL_LABEL && (e.label=="SYS STAT" || e.label=="VT100" || e.label=="FILE SYS" ||
+              e.label=="BASH LOG" || e.label=="LOGS 01-05" || e.label=="PROCESS" || e.label=="NET/COM")){
+        LcarsFrame::defaultRailEntry(i,e);
+        }
+      }
     frame->setRailEntry(i,e);
     }
   frame->setLeftCount(reg.readIntEntry("LCARS_RAIL","leftcount",LCARS_RAIL_SLOTS));
@@ -2249,9 +2259,14 @@ long TerminalWindow::onCmdRailConfigureRail(FXObject*,FXSelector,void*){
     frame->setBottomCount((FXint)countspinner->getValue());
     }
   else{
-    frame->setLeftCount((FXint)countspinner->getValue());
     frame->setLeftWidth((FXint)widthspinner->getValue());
-    if(configtarget.resetrequested) resetLeftRailShells(frame);
+    if(configtarget.resetrequested){
+      FXint count=resetLeftRailShells(frame);
+      frame->setLeftCount(count>0 ? count : 1);
+      }
+    else{
+      frame->setLeftCount((FXint)countspinner->getValue());
+      }
     }
   saveRail();
   for(size_t i=0; i<terminalwindows.size(); i++){

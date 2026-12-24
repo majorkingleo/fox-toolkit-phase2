@@ -87,8 +87,6 @@ LcarsFrame::LcarsFrame(FXComposite* p,FXuint opts,FXint x,FXint y,FXint w,FXint 
 // Default rails: decorative captions and clocks on the left, live figures and
 // access captions on the bottom
 void LcarsFrame::defaultRailEntry(FXint slot,LcarsRailEntry& entry){
-  static const FXchar* labels[LCARS_RAIL_SLOTS]={
-    "SYS STAT","VT100","FILE SYS","BASH LOG","LOGS 01-05","PROCESS","NET/COM","","" };
   static const FXchar* bottomlabels[LCARS_BOTTOM_SLOTS]={
     "LCARS // FOXTERM","SYS 742","TAB","PROFILE","FOOTER" };
   entry=LcarsRailEntry();
@@ -101,18 +99,13 @@ void LcarsFrame::defaultRailEntry(FXint slot,LcarsRailEntry& entry){
     return;
     }
   if(slot<LCARS_RAIL_SLOTS){
-    entry.label=labels[slot];
-    if(slot==7){
-      entry.type=LCARS_RAIL_CLOCK;
-      entry.format="%H:%M";
-      }
-    else if(slot==8){
-      entry.type=LCARS_RAIL_CLOCK;
-      entry.format="%d-%m-%y";
-      }
+    // Left rail slots are blank by default; the shell scan fills them
+    entry.type=LCARS_RAIL_LABEL;
+    entry.label=FXString::null;
 #ifndef WIN32
-    else if(slot==0){
+    if(slot==0){
       entry.type=LCARS_RAIL_COMMAND;
+      entry.label="SYS STAT";
       entry.command="top";
       }
 #endif
