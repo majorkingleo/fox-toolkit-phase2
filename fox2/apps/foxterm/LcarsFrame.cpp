@@ -57,7 +57,105 @@ LcarsFrame::LcarsFrame(FXComposite* p,FXuint opts,FXint x,FXint y,FXint w,FXint 
   resizeY=0;
   resizeW=0;
   resizeH=0;
+  titleFont=nullptr;
+  titleFontDpi=0;
   flags|=FLAG_ENABLED|FLAG_SHOWN;
+  }
+
+
+// Join two path fragments without duplicating the separator
+static FXString joinPath(const FXString& dir,const FXString& name){
+  FXString result=dir;
+  if(!result.empty() && !ISPATHSEP(result[result.length()-1])) result+=PATHSEPSTRING;
+  result+=name;
+  return result;
+  }
+
+
+// Locate Antonio in the bundled font directory
+static FXString findLcarsTitleFontFile(){
+  const FXchar* env=getenv("FOXTERM_FONT_DIR");
+  FXString rel=joinPath("Antonio","Antonio[wght].ttf");
+  FXString exe=FXSystem::getExecFilename();
+  FXString dir=exe.empty() ? FXString::null : FXPath::directory(exe);
+  FXString candidates[10];
+  FXint count=0;
+  if(env && env[0]){
+    candidates[count++]=joinPath(FXString(env),rel);
+    candidates[count++]=joinPath(joinPath(FXString(env),"fonts"),rel);
+    }
+  if(!dir.empty()){
+    candidates[count++]=joinPath(joinPath(dir,"fonts"),rel);
+    candidates[count++]=joinPath(joinPath(joinPath(dir,".."),"fonts"),rel);
+    candidates[count++]=joinPath(joinPath(joinPath(joinPath(dir,".."),"share"),"foxterm"),joinPath("fonts",rel));
+    }
+  candidates[count++]=joinPath(joinPath("/usr/local/share/foxterm","fonts"),rel);
+  candidates[count++]=joinPath(joinPath("/usr/share/foxterm","fonts"),rel);
+  for(FXint i=0; i<count; i++){
+    if(FXStat::isFile(candidates[i])) return candidates[i];
+    }
+  return FXString::null;
+  }
+
+
+// Register the bundled Antonio font once for this process
+static FXbool ensureLcarsTitleFontLoaded(){
+  static FXbool tried=false;
+  static FXbool loaded=false;
+  if(!tried){
+    tried=true;
+    FXString file=findLcarsTitleFontFile();
+    if(!file.empty()) loaded=FXFont::addFontFile(file);
+    }
+  return loaded;
+  }
+
+
+// Return the Antonio title font for the current monitor DPI
+FXFont* LcarsFrame::getTitleFont(){
+  FXint dpivalue=getWindowDPI();
+  if(titleFont && titleFontDpi==dpivalue) return titleFont;
+  if(titleFont){
+    titleFont->destroy();
+    delete titleFont;
+    titleFont=nullptr;
+    }
+  titleFontDpi=dpivalue;
+  if(!ensureLcarsTitleFontLoaded()) return nullptr;
+  FXFont *base=getApp()->getRoleFont(FONT_UI,dpivalue);
+  if(!base) return nullptr;
+  FXFontDesc desc=base->getFontDesc();
+  fxstrlcpy(desc.face,"Antonio",sizeof(desc.face));
+  desc.weight=FXFont::Bold;
+  desc.flags=(desc.flags&~(FXFont::Mono|FXFont::Cell|FXFont::Fixed))|FXFont::Swiss|FXFont::Scalable;
+  FXFont *font=new FXFont(getApp(),desc);
+  try{
+    font->create();
+    }
+  catch(const FXException&){
+    delete font;
+    return nullptr;
+    }
+  FXString matched=FXString(font->getActualFontDesc().face).before('[').trimEnd();
+  if(FXString::comparecase(matched.text(),"Antonio")!=0){
+    font->destroy();
+    delete font;
+    return nullptr;
+    }
+  titleFont=font;
+  return titleFont;
+  }
+
+
+// Re-apply theme; the title font follows the new UI font size
+void LcarsFrame::applyTheme(FXTheme* theme){
+  FXComposite::applyTheme(theme);
+  if(titleFont){
+    titleFont->destroy();
+    delete titleFont;
+    titleFont=nullptr;
+    }
+  titleFontDpi=0;
   }
 
 
@@ -210,6 +308,7 @@ void LcarsFrame::drawVerticalText(FXDCWindow& dc,FXint x,FXint y,FXint h,const F
 // window controls.  The text sits on black rather than on the amber band.
 void LcarsFrame::paintHeader(FXDCWindow& dc,FXint w){
   FXFont *font=getApp()->getRoleFont(FONT_UI,getWindowDPI());
+  FXFont *titlefont=getTitleFont();
   FXint h=headerHeight();
   FXint lw=leftRailWidth();
   FXint controls=sc(LCARS_CONTROL_W)*3+sc(4)*2+sc(6);
@@ -249,21 +348,25 @@ void LcarsFrame::paintHeader(FXDCWindow& dc,FXint w){
     }
 
   // Title on the black field; a long LCARS bar fills the space to its right
-  if(font && limit>tx){
-    FXString title="LCARS FOXTERM // TERMINAL // SUB-SYSTEM 47";
-    FXint tw=font->getTextWidth(title);
-    FXRectangle old=dc.getClipRectangle();
-    dc.setClipRectangle(tx,0,FXMAX(1,limit-tx),h);
-    dc.setFont(font);
-    dc.setForeground(Lcars::gold());
-    dc.drawText(tx,ty,title);
-    dc.setClipRectangle(old);
-    FXint barx=tx+tw+sc(12);
-    FXint barend=capx-sc(12);
-    if(barx+sc(16)<barend){
-      FXint barh=sc(10);
-      FXint bary=(h-barh)/2;
-      getApp()->getStyle()->drawRoundedRectangle(dc,barx,bary,barend-barx,barh,barh/2,Lcars::gold(),Lcars::gold(),0);
+  if(limit>tx){
+    FXFont *drawfont=titlefont ? titlefont : font;
+    if(drawfont){
+      FXString title="LCARS FOXTERM // TERMINAL // SUB-SYSTEM 47";
+      FXint tw=drawfont->getTextWidth(title);
+      FXint titlety=(h+drawfont->getFontAscent()-drawfont->getFontDescent())/2;
+      FXRectangle old=dc.getClipRectangle();
+      dc.setClipRectangle(tx,0,FXMAX(1,limit-tx),h);
+      dc.setFont(drawfont);
+      dc.setForeground(Lcars::gold());
+      dc.drawText(tx,titlety,title);
+      dc.setClipRectangle(old);
+      FXint barx=tx+tw+sc(12);
+      FXint barend=capx-sc(12);
+      if(barx+sc(16)<barend){
+        FXint barh=sc(10);
+        FXint bary=(h-barh)/2;
+        getApp()->getStyle()->drawRoundedRectangle(dc,barx,bary,barend-barx,barh,barh/2,Lcars::gold(),Lcars::gold(),0);
+        }
       }
     }
   paintButtons(dc,w);
@@ -554,6 +657,11 @@ long LcarsFrame::onDoubleClick(FXObject*,FXSelector,void* ptr){
 
 
 LcarsFrame::~LcarsFrame(){
+  if(titleFont){
+    titleFont->destroy();
+    delete titleFont;
+    titleFont=nullptr;
+    }
   content=nullptr;
   }
 

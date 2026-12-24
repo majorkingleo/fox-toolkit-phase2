@@ -487,6 +487,22 @@ FXint FXFont::getTextHeight(const FXchar *string,FXuint length) const {
   return 1;
   }
 
+
+// Add an application font file to the fontconfig database
+FXbool FXFont::addFontFile(const FXString& file){
+#if defined(HAVE_XFT_H) || defined(FOX_HAVE_FREETYPE)
+  FcConfig *config;
+  if(file.empty()) return false;
+  FcInit();
+  config=FcConfigGetCurrent();
+  if(!config) return false;
+  return FcConfigAppFontAddFile(config,(const FcChar8*)file.text())!=0;
+#else
+  FXUNUSED(file);
+  return false;
+#endif
+  }
+
 }
 
 #endif

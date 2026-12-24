@@ -26,4 +26,15 @@ TerminalWindow.h \
 TerminalWindow.cpp \
 main.cpp
 
-EXTRA_DIST = foxterm.1
+EXTRA_DIST = foxterm.1 fonts
+
+all-local:
+	$(MKDIR_P) "$(builddir)/fonts"
+	if test "$(srcdir)" != "$(builddir)"; then cp -R "$(srcdir)/fonts/." "$(builddir)/fonts/"; fi
+
+install-data-local:
+	$(MKDIR_P) "$(DESTDIR)$(datadir)/foxterm/fonts"
+	cp -R "$(srcdir)/fonts/." "$(DESTDIR)$(datadir)/foxterm/fonts/"
+
+uninstall-local:
+	rm -rf "$(DESTDIR)$(datadir)/foxterm/fonts"

@@ -425,6 +425,9 @@ public:
   */
   static FXbool listFonts(FXFontDesc*& fonts,FXuint& numfonts,const FXString& face,FXuint wt=0,FXuint sl=0,FXuint sw=0,FXuint en=0,FXuint h=0);
 
+  /// Add an application font file to the platform font database
+  static FXbool addFontFile(const FXString& file);
+
   /// Save font data into stream
   virtual void save(FXStream& store) const override;
 

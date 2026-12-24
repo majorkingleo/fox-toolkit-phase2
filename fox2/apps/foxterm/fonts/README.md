@@ -1,8 +1,9 @@
 # FoxTerm bundled fonts
 
-These fonts are stored for the optional LCARS-inspired FoxTerm skin. All font
-files are unmodified upstream downloads. Each font directory carries the
-upstream license and copyright notice.
+These fonts are stored for the optional LCARS-inspired FoxTerm skin. The
+LCARS header title uses Antonio; the other fonts are available for future skin
+and terminal choices. All font files are unmodified upstream downloads. Each
+font directory carries the upstream license and copyright notice.
 
 | Directory | Font | Files | License | Upstream |
 | --- | --- | --- | --- | --- |
