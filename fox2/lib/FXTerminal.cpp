@@ -175,6 +175,7 @@ struct FXTerminalPrivate {
   FXint                 mousemode;
   FXbool                mousereport;
   FXbool                rightreport;
+  FXbool                middlereport;
   FXbool                follow;
   FXbool                blinkon;
   FXbool                fixedpitch;
@@ -209,7 +210,7 @@ struct FXTerminalPrivate {
   FXint                 backgroundopacity;
   FXTerminalLogWriter  *sessionlog;
   TerminalLogSink      *logsink;
-  FXTerminalPrivate():parser(screen,&charset),font(nullptr),notify(nullptr),notifyselector(0),cellw(1),cellh(1),ascent(1),padding(-1),marginleft(0),marginright(0),margintop(0),marginbottom(0),contentwidth(1),contentheight(1),selstartrow(-1),selstartcol(-1),selendrow(-1),selendcol(-1),anchorrow(-1),anchorcol(-1),mousemode(0),mousereport(false),rightreport(false),follow(true),blinkon(true),fixedpitch(false),readwatch(false),writewatch(false),exitnotified(false),kind(TERMINAL_XTERM),findflags(0),findindex(-1),lastbell(0),defaultfg(FXRGB(204,204,204)),defaultbg(FXRGB(12,12,12)),cursorcolor(FXRGB(255,255,255)),selbackcolor(FXRGB(38,79,120)),seltextcolor(FXRGB(255,255,255)),customselection(false),customfont(nullptr),backbuffer(nullptr),fontface(FXString::null),requestedtransparency(TRANSPARENCY_OFF),transparency(TRANSPARENCY_OFF),backgroundopacity(100),sessionlog(nullptr),logsink(nullptr){ }
+  FXTerminalPrivate():parser(screen,&charset),font(nullptr),notify(nullptr),notifyselector(0),cellw(1),cellh(1),ascent(1),padding(-1),marginleft(0),marginright(0),margintop(0),marginbottom(0),contentwidth(1),contentheight(1),selstartrow(-1),selstartcol(-1),selendrow(-1),selendcol(-1),anchorrow(-1),anchorcol(-1),mousemode(0),mousereport(false),rightreport(false),middlereport(false),follow(true),blinkon(true),fixedpitch(false),readwatch(false),writewatch(false),exitnotified(false),kind(TERMINAL_XTERM),findflags(0),findindex(-1),lastbell(0),defaultfg(FXRGB(204,204,204)),defaultbg(FXRGB(12,12,12)),cursorcolor(FXRGB(255,255,255)),selbackcolor(FXRGB(38,79,120)),seltextcolor(FXRGB(255,255,255)),customselection(false),customfont(nullptr),backbuffer(nullptr),fontface(FXString::null),requestedtransparency(TRANSPARENCY_OFF),transparency(TRANSPARENCY_OFF),backgroundopacity(100),sessionlog(nullptr),logsink(nullptr){ }
   };
 
 
@@ -219,6 +220,8 @@ FXDEFMAP(FXTerminal) FXTerminalMap[]={
   FXMAPFUNC(SEL_KEYPRESS,0,FXTerminal::onKeyPress),
   FXMAPFUNC(SEL_LEFTBUTTONPRESS,0,FXTerminal::onLeftBtnPress),
   FXMAPFUNC(SEL_LEFTBUTTONRELEASE,0,FXTerminal::onLeftBtnRelease),
+  FXMAPFUNC(SEL_MIDDLEBUTTONPRESS,0,FXTerminal::onMiddleBtnPress),
+  FXMAPFUNC(SEL_MIDDLEBUTTONRELEASE,0,FXTerminal::onMiddleBtnRelease),
   FXMAPFUNC(SEL_RIGHTBUTTONPRESS,0,FXTerminal::onRightBtnPress),
   FXMAPFUNC(SEL_RIGHTBUTTONRELEASE,0,FXTerminal::onRightBtnRelease),
   FXMAPFUNC(SEL_MOTION,0,FXTerminal::onMotion),
@@ -392,6 +395,19 @@ static void setWordSelection(FXTerminalPrivate *p,FXint row,FXint col){
   p->selendcol=FXMAX(start,end-1);
   p->anchorrow=row;
   p->anchorcol=start;
+  }
+
+
+// Make the active selection available as the primary selection, so a middle
+// click can paste it
+static void claimPrimarySelection(FXTerminal *term,FXTerminalPrivate *p){
+  FXDragType types[4]={FXWindow::stringType,FXWindow::textType,FXWindow::utf8Type,FXWindow::utf16Type};
+  if(p->selstartrow>=0 && p->selendrow>=0){
+    if(term->getApp()->getSelectionWindow()!=term) term->acquireSelection(types,ARRAYNUMBER(types));
+    }
+  else if(term->getApp()->getSelectionWindow()==term){
+    term->releaseSelection();
+    }
   }
 
 
@@ -1612,6 +1628,7 @@ void FXTerminal::selectAll(){
   p->selstartcol=0;
   p->selendrow=total-1;
   p->selendcol=FXMAX(0,p->screen.getColumns()-1);
+  claimPrimarySelection(this,p);
   update();
   }
 
@@ -1633,18 +1650,35 @@ FXbool FXTerminal::copySelection(){
   }
 
 
+// Send pasted text, bracketed when the child asked for it
+static FXbool sendPastedText(FXTerminal *term,FXTerminalPrivate *p,const FXString& text){
+  if(p->screen.getPrivateMode(2004)){
+    FXString paste="\x1b[200~";
+    paste+=text;
+    paste+="\x1b[201~";
+    return term->sendText(paste);
+    }
+  return term->sendText(text);
+  }
+
+
 // Paste clipboard text
 FXbool FXTerminal::pasteClipboard(){
   FXString text;
   if(!priv) return false;
   if(getDNDData(FROM_CLIPBOARD,utf8Type,text) || getDNDData(FROM_CLIPBOARD,utf16Type,text) || getDNDData(FROM_CLIPBOARD,stringType,text)){
-    if(priv->screen.getPrivateMode(2004)){
-      FXString paste="\x1b[200~";
-      paste+=text;
-      paste+="\x1b[201~";
-      return sendText(paste);
-      }
-    return sendText(text);
+    return sendPastedText(this,priv,text);
+    }
+  return false;
+  }
+
+
+// Paste primary selection text
+FXbool FXTerminal::pasteSelection(){
+  FXString text;
+  if(!priv) return false;
+  if(getDNDData(FROM_SELECTION,utf8Type,text) || getDNDData(FROM_SELECTION,utf16Type,text) || getDNDData(FROM_SELECTION,stringType,text)){
+    return sendPastedText(this,priv,text);
     }
   return false;
   }
@@ -2203,6 +2237,7 @@ long FXTerminal::onLeftBtnPress(FXObject*,FXSelector,void* ptr){
     priv->mousemode=1;
     setSelection(priv,row,col,(event->state&SHIFTMASK)!=0);
     }
+  claimPrimarySelection(this,priv);
   update();
   return 1;
   }
@@ -2223,6 +2258,41 @@ long FXTerminal::onLeftBtnRelease(FXObject*,FXSelector,void* ptr){
     ungrab();
     }
   priv->mousemode=0;
+  claimPrimarySelection(this,priv);
+  return 1;
+  }
+
+
+// Handle middle mouse press: reports to the child or pastes the primary
+// selection
+long FXTerminal::onMiddleBtnPress(FXObject*,FXSelector,void* ptr){
+  FXEvent* event=(FXEvent*)ptr;
+  FXint row;
+  FXint col;
+  if(!priv) return 0;
+  handle(this,FXSEL(SEL_FOCUS_SELF,0),ptr);
+  if(priv->screen.getMouseMode() && !(event->state&SHIFTMASK)){
+    cellAtPoint(this,priv,event->win_x,event->win_y,row,col);
+    sendMouseReport(priv,this,1,row,col,false);
+    priv->middlereport=true;
+    return 1;
+    }
+  pasteSelection();
+  return 1;
+  }
+
+
+// Handle middle mouse release
+long FXTerminal::onMiddleBtnRelease(FXObject*,FXSelector,void* ptr){
+  FXEvent* event=(FXEvent*)ptr;
+  FXint row;
+  FXint col;
+  if(!priv) return 0;
+  if(priv->middlereport){
+    cellAtPoint(this,priv,event->win_x,event->win_y,row,col);
+    sendMouseReport(priv,this,1,row,col,true);
+    priv->middlereport=false;
+    }
   return 1;
   }
 
@@ -2278,6 +2348,7 @@ long FXTerminal::onMotion(FXObject*,FXSelector,void* ptr){
     return 1;
     }
   if(priv->mousemode==1 || priv->mousemode==2) setSelection(priv,row,col,true);
+  claimPrimarySelection(this,priv);
   update();
   return 1;
   }

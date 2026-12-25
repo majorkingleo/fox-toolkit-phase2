@@ -391,6 +391,9 @@ public:
   /// Paste clipboard text to the child
   FXbool pasteClipboard();
 
+  /// Paste primary selection text to the child
+  FXbool pasteSelection();
+
   /// Return true when a selection exists, so a menu can enable Copy
   FXbool hasSelection() const;
 
@@ -438,6 +441,12 @@ public:
 
   /// Handle left mouse release
   long onLeftBtnRelease(FXObject*,FXSelector,void*);
+
+  /// Handle middle mouse press
+  long onMiddleBtnPress(FXObject*,FXSelector,void*);
+
+  /// Handle middle mouse release
+  long onMiddleBtnRelease(FXObject*,FXSelector,void*);
 
   /// Handle right mouse press; reports to the child or forwards the event
   long onRightBtnPress(FXObject*,FXSelector,void*);
