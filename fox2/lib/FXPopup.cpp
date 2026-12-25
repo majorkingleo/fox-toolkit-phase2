@@ -44,6 +44,7 @@
 #include "FXStyle.h"
 #include "FXPopup.h"
 #include "fxpriv.h"
+#include "fxplatformwindow.h"
 
 /*
   Notes:
@@ -511,6 +512,8 @@ void FXPopup::shapePopup(){
       shapeHeight=0;
       clearShape();
       }
+    // A flat popup needs no per-pixel alpha shell
+    fxplatformSetWindowBackgroundAlpha(this,false);
     return;
     }
   if(shapeRadius!=radius || shapeWidth!=width-(margin<<1) || shapeHeight!=height-(margin<<1)){
@@ -518,6 +521,9 @@ void FXPopup::shapePopup(){
     shapeWidth=width-(margin<<1);
     shapeHeight=height-(margin<<1);
     setCornerRadius(radius,margin,margin,shapeWidth,shapeHeight);
+    // Present the popup through per-pixel alpha so the rounded corners keep
+    // their antialiased outline instead of a hard window region cut
+    fxplatformSetWindowBackgroundAlpha(this,true);
     }
   }
 

@@ -44,6 +44,7 @@
 #include "FXApp.h"
 #include "FXToolTip.h"
 #include "fxpriv.h"
+#include "fxplatformwindow.h"
 
 /*
   Notes:
@@ -134,6 +135,7 @@ void FXToolTip::shapeTip(){
       shapeHeight=0;
       clearShape();
       }
+    fxplatformSetWindowBackgroundAlpha(this,false);
     return;
     }
   if(shapeRadius!=radius || shapeWidth!=width-(margin<<1) || shapeHeight!=height-(margin<<1)){
@@ -141,6 +143,9 @@ void FXToolTip::shapeTip(){
     shapeWidth=width-(margin<<1);
     shapeHeight=height-(margin<<1);
     setCornerRadius(radius,margin,margin,shapeWidth,shapeHeight);
+    // Present the tip through per-pixel alpha so its rounded corners keep
+    // their antialiased outline instead of a hard window region cut
+    fxplatformSetWindowBackgroundAlpha(this,true);
     }
   }
 
