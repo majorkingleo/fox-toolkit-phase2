@@ -788,6 +788,11 @@ void FXPopup::show(){
     shapeWidth=0;
     shapeHeight=0;
     shapePopup();
+    // A shown window is not invalidated for us: a popup that was posted once
+    // before a skin or theme switch would otherwise come back with the pixels it
+    // had on the previous opening (a per-pixel alpha shell keeps its bitmap)
+    update();
+    repaint();
     prevActive=getApp()->popupWindow;
     if(prevActive) prevActive->nextActive=this;
     getApp()->popupWindow=this;
