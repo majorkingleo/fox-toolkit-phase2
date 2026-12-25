@@ -1133,6 +1133,9 @@ long LcarsFrame::onLeftBtnPress(FXObject*,FXSelector,void* ptr){
       resizeY=top->getY();
       resizeW=top->getWidth();
       resizeH=top->getHeight();
+      // Grab so motion and the release still arrive once the pointer leaves
+      // the thin resize border of the window
+      grab();
       }
     return 1;
     }
@@ -1214,8 +1217,12 @@ long LcarsFrame::onMotion(FXObject*,FXSelector,void* ptr){
     return 1;
     }
   if(resizing && top){
-    FXint dx=event->root_x-(resizeX+resizeW);
-    FXint dy=event->root_y-(resizeY+resizeH);
+    // Measure the pointer from the edge being dragged, not always the
+    // bottom-right one
+    FXint basex=(resizeEdge&FXTopWindow::RESIZE_EDGE_LEFT) ? resizeX : resizeX+resizeW;
+    FXint basey=(resizeEdge&FXTopWindow::RESIZE_EDGE_TOP) ? resizeY : resizeY+resizeH;
+    FXint dx=event->root_x-basex;
+    FXint dy=event->root_y-basey;
     FXint nx=resizeX,ny=resizeY,nw=resizeW,nh=resizeH;
     if(resizeEdge&FXTopWindow::RESIZE_EDGE_LEFT){ nx+=dx; nw-=dx; }
     if(resizeEdge&FXTopWindow::RESIZE_EDGE_RIGHT){ nw+=dx; }
