@@ -1916,6 +1916,9 @@ long TerminalWindow::onTheme(FXObject*,FXSelector sel,void*){
   else{
     getApp()->setTheme(theme);
     }
+  for(size_t i=0; i<terminalwindows.size(); i++){
+    terminalwindows[i]->applyMenusTheme(getApp()->getTheme());
+    }
   showStatus(FXString("Theme: ")+label);
   return 1;
   }
@@ -2343,6 +2346,32 @@ long TerminalWindow::onSkin(FXObject*,FXSelector sel,void*){
   }
 
 
+// Re-apply the theme to a popup menu and all of its cascades
+static void applyThemeToPopup(FXWindow *win,FXTheme *theme){
+  if(!win) return;
+  win->applyTheme(theme);
+  if(win->id()) win->update();
+  for(FXWindow *child=win->getFirst(); child; child=child->getNext()){
+    applyThemeToPopup(child,theme);
+    }
+  }
+
+
+// Re-apply the theme to the popup menus of this window
+void TerminalWindow::applyMenusTheme(FXTheme *theme){
+  applyThemeToPopup(mainmenu,theme);
+  applyThemeToPopup(contextmenu,theme);
+  applyThemeToPopup(encodingmenu,theme);
+  applyThemeToPopup(tabmenu,theme);
+  applyThemeToPopup(transparencymenu,theme);
+  applyThemeToPopup(bgopacitymenu,theme);
+  applyThemeToPopup(thememenu,theme);
+  applyThemeToPopup(skinmenu,theme);
+  applyThemeToPopup(railmenu,theme);
+  applyThemeToPopup(profilemenu,theme);
+  }
+
+
 // Set the global skin on every open window and remember it
 void TerminalWindow::setSkinSettings(FXint value){
   FXint wanted=(value==SKIN_LCARS) ? SKIN_LCARS : SKIN_NORMAL;
@@ -2350,6 +2379,7 @@ void TerminalWindow::setSkinSettings(FXint value){
   for(size_t i=0; i<terminalwindows.size(); i++){
     terminalwindows[i]->skin=wanted;
     terminalwindows[i]->applySkin();
+    terminalwindows[i]->applyMenusTheme(getApp()->getTheme());
     }
   getApp()->reg().writeStringEntry("APPEARANCE","skin",wanted==SKIN_LCARS ? "lcars" : "normal");
   getApp()->reg().write();

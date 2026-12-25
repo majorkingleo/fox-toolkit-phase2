@@ -160,6 +160,8 @@ protected:
   void stopTabLog(FXint index,FXint exitcode=-1);
   void applyTransparency();
   void applySkin();
+  /// Re-apply the theme to the popup menus, which the window tree walk misses
+  void applyMenusTheme(FXTheme *theme);
   /// Load the left rail entries from the registry into the frame
   void loadRail();
   /// Write the left rail entries of the frame to the registry
@@ -282,14 +284,6 @@ public:
 
   /// Preview a font choice on the matching open tabs
   long onCmdFontPreview(FXObject*,FXSelector,void*);
-
-  /// Select the transparency mode (off, window or background)
-
-
-
-  /// Check the active transparency mode
-
-
 
   /// Select the background opacity percentage
   long onCmdBackgroundOpacity(FXObject*,FXSelector,void*);
