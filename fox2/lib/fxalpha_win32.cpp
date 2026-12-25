@@ -322,9 +322,16 @@ void presentAlphaShell(FXAlphaShell* s){
   if(!s || !s->bitmap || !IsWindow(s->shell) || s->presenting) return;
 
   // Presenting validates the whole window: let the windows that are still waiting
-  // for a paint draw into the DIB first
+  // for a paint draw into the DIB first.  A popup is small, so repaint it fully
+  // every time: an item whose highlight just went off must never keep its old
+  // pixels because its paint was merged into a validation pass
   s->presenting=true;
-  RedrawWindow(s->shell,nullptr,nullptr,RDW_UPDATENOW|RDW_ALLCHILDREN);
+  {
+    FXchar classname[64];
+    UINT flags=RDW_UPDATENOW|RDW_ALLCHILDREN;
+    if(GetClassNameA(s->shell,classname,sizeof(classname)) && strcmp(classname,"FXPopup")==0) flags|=RDW_INVALIDATE;
+    RedrawWindow(s->shell,nullptr,nullptr,flags);
+  }
   s->presenting=false;
   GdiFlush();
 
