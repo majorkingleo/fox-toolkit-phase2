@@ -1385,6 +1385,7 @@ Alt key seems to repeat.
       {
       FXival result=DefWindowProc((HWND)hwnd,iMsg,wParam,lParam);
       fxwin32SyncRegion(window->id());
+      fxshadowSync(window->id());
       return result;
       }
 
