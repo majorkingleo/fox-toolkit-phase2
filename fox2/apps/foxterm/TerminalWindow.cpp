@@ -2007,6 +2007,11 @@ long TerminalWindow::onCmdFontZoom(FXObject* sender,FXSelector,void*){
   FXint size;
   if(!view || current<0 || current>=(FXint)tabs.size() || tabs[current].view!=view) return 1;
   fontZoom=view->getFontZoom();
+  {
+    FXRegistry& reg=getApp()->reg();
+    reg.writeIntEntry("APPEARANCE","fontZoom",fontZoom);
+    reg.write();
+    }
   size=view->getFontSize();
   if(size%10==0) text.format("Font size: %d pt",size/10);
   else text.format("Font size: %d.%d pt",size/10,size%10);
@@ -2036,6 +2041,7 @@ void TerminalWindow::setTransparencySettings(FXint,FXint percent){
     }
   reg.writeIntEntry("APPEARANCE","transparencyMode",TRANSPARENCY_BACKGROUND);
   reg.writeIntEntry("APPEARANCE","backgroundOpacity",o);
+  reg.write();
   FXString text;
   text.format("Background opacity: %d%%",o);
   showStatus(text);
@@ -2132,9 +2138,10 @@ long TerminalWindow::onTheme(FXObject*,FXSelector sel,void*){
       break;
     }
   updateThemeMenu();
-  // FXApp::init reads this key again, so the choice survives a restart; the
-  // registry is written out on quit like the rest of the settings
+  // FXApp::init reads this key again, so the choice survives a restart; write
+  // it out now rather than waiting for a clean quit
   getApp()->reg().writeStringEntry("SETTINGS","theme",name.text());
+  getApp()->reg().write();
   if(skin==SKIN_LCARS && savedNormalThemeValid){
     savedNormalTheme=theme;
     getApp()->setTheme(Lcars::makeTheme(savedNormalTheme));
@@ -2252,6 +2259,7 @@ void TerminalWindow::saveRail(){
   reg.writeIntEntry("LCARS_RAIL","leftcount",frame->getLeftCount());
   reg.writeIntEntry("LCARS_RAIL","bottomcount",frame->getBottomCount());
   reg.writeIntEntry("LCARS_RAIL","leftwidth",frame->getLeftWidth());
+  reg.write();
   }
 
 
