@@ -284,10 +284,12 @@ public:
   long onCmdFontPreview(FXObject*,FXSelector,void*);
 
   /// Select the transparency mode (off, window or background)
-  long onCmdTransparency(FXObject*,FXSelector,void*);
+
+
 
   /// Check the active transparency mode
-  long onUpdTransparency(FXObject*,FXSelector,void*);
+
+
 
   /// Select the background opacity percentage
   long onCmdBackgroundOpacity(FXObject*,FXSelector,void*);

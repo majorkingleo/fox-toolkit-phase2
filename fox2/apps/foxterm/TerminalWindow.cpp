@@ -177,8 +177,6 @@ FXDEFMAP(TerminalWindow) TerminalWindowMap[]={
   FXMAPFUNC(SEL_UPDATE,TerminalWindow::ID_RAIL_CLEAR,TerminalWindow::onUpdRailClear),
   FXMAPFUNC(SEL_COMMAND,TerminalWindow::ID_FONT_PREVIEW,TerminalWindow::onCmdFontPreview),
   FXMAPFUNC(SEL_CHANGED,TerminalWindow::ID_FONT_PREVIEW,TerminalWindow::onCmdFontPreview),
-  FXMAPFUNCS(SEL_COMMAND,TerminalWindow::ID_TRANSPARENCY0,TerminalWindow::ID_TRANSPARENCY_LAST,TerminalWindow::onCmdTransparency),
-  FXMAPFUNCS(SEL_UPDATE,TerminalWindow::ID_TRANSPARENCY0,TerminalWindow::ID_TRANSPARENCY_LAST,TerminalWindow::onUpdTransparency),
   FXMAPFUNCS(SEL_COMMAND,TerminalWindow::ID_BGOPACITY0,TerminalWindow::ID_BGOPACITY_LAST,TerminalWindow::onCmdBackgroundOpacity),
   FXMAPFUNCS(SEL_UPDATE,TerminalWindow::ID_BGOPACITY0,TerminalWindow::ID_BGOPACITY_LAST,TerminalWindow::onUpdBackgroundOpacity),
   FXMAPFUNC(SEL_COMMAND,TerminalWindow::ID_COPY,TerminalWindow::onCmdCopy),
@@ -230,7 +228,7 @@ FXIMPLEMENT(TerminalWindow,FXMainWindow,TerminalWindowMap,ARRAYNUMBER(TerminalWi
 
 
 // Construct
-TerminalWindow::TerminalWindow(FXApp* a,const FXTerminalLaunch& l,const FXString& active,FXbool withtab,FXbool withrestore):FXMainWindow(a,"FoxTerm",nullptr,nullptr,DECOR_ALL,settingInt(a,"x",80),settingInt(a,"y",80),settingInt(a,"w",900),settingInt(a,"h",620)),frame(nullptr),launch(l),activeprofile(active),current(-1),contexttab(-1),themePreset(0),autostart(withtab),skin(SKIN_NORMAL),transparencyMode(TRANSPARENCY_OFF),backgroundOpacity(100),fontZoom(0),restore(withrestore),showTimestamps(true),idleGapSeconds(300),statusmessage(false),historydialog(nullptr),formathelpdialog(nullptr),bigicon(nullptr),smallicon(nullptr){
+TerminalWindow::TerminalWindow(FXApp* a,const FXTerminalLaunch& l,const FXString& active,FXbool withtab,FXbool withrestore):FXMainWindow(a,"FoxTerm",nullptr,nullptr,DECOR_ALL,settingInt(a,"x",80),settingInt(a,"y",80),settingInt(a,"w",900),settingInt(a,"h",620)),frame(nullptr),launch(l),activeprofile(active),current(-1),contexttab(-1),themePreset(0),autostart(withtab),skin(SKIN_NORMAL),transparencyMode(TRANSPARENCY_OFF),backgroundOpacity(100),fontZoom(0),restore(withrestore),showTimestamps(true),idleGapSeconds(300),statusmessage(false),historydialog(nullptr),formathelpdialog(nullptr),transparencymenu(nullptr),bigicon(nullptr),smallicon(nullptr){
   {
     FXRegistry& reg=a->reg();
     const FXchar* skinname=reg.readStringEntry("APPEARANCE","skin","normal");
@@ -265,13 +263,8 @@ TerminalWindow::TerminalWindow(FXApp* a,const FXTerminalLaunch& l,const FXString
   new FXMenuCommand(mainmenu,"&Find...\tCtl-Shift-F",nullptr,this,ID_FIND);
   new FXMenuCommand(mainmenu,"Session &History...\tCtl-Shift-H",nullptr,this,ID_SESSION_HISTORY);
   new FXMenuCommand(mainmenu,"&Settings...",nullptr,this,ID_SETTINGS);
+  bgopacitymenu=new FXMenuPane(this);
   {
-    transparencymenu=new FXMenuPane(this);
-    new FXMenuRadio(transparencymenu,"Off",this,ID_TRANSPARENCY0+(FXuint)TRANSPARENCY_OFF);
-    new FXMenuRadio(transparencymenu,"Window",this,ID_TRANSPARENCY0+(FXuint)TRANSPARENCY_WINDOW);
-    new FXMenuRadio(transparencymenu,"Background",this,ID_TRANSPARENCY0+(FXuint)TRANSPARENCY_BACKGROUND);
-    new FXMenuCascade(mainmenu,"Transparency",nullptr,transparencymenu);
-    bgopacitymenu=new FXMenuPane(this);
     static const FXint opacityvalues[6]={100,85,70,50,25,0};
     for(FXint i=0; i<6; i++){
       FXString label;
@@ -366,16 +359,14 @@ TerminalWindow::TerminalWindow(FXApp* a,const FXTerminalLaunch& l,const FXString
   status->hide();
   {
     FXRegistry& reg=a->reg();
-    if(reg.existingEntry("APPEARANCE","transparencyMode")){
-      const FXchar* mode=reg.readStringEntry("APPEARANCE","transparencyMode","off");
-      if(mode && strcmp(mode,"background")==0) transparencyMode=TRANSPARENCY_BACKGROUND;
-      else if(mode && strcmp(mode,"window")==0) transparencyMode=TRANSPARENCY_WINDOW;
-      else if(mode && strcmp(mode,"off")==0) transparencyMode=TRANSPARENCY_OFF;
-      else transparencyMode=FXCLAMP(TRANSPARENCY_OFF,reg.readIntEntry("APPEARANCE","transparencyMode",TRANSPARENCY_OFF),TRANSPARENCY_BACKGROUND);
+    // The terminal always paints through the per-pixel background alpha path:
+    // it is the only Win32 path without flicker, and opaque background with
+    // 100% is visually identical to the old Off mode
+    transparencyMode=TRANSPARENCY_BACKGROUND;
+    if(reg.existingEntry("APPEARANCE","backgroundOpacity")){
       backgroundOpacity=FXCLAMP(0,reg.readIntEntry("APPEARANCE","backgroundOpacity",100),100);
       }
     else if(reg.existingEntry("APPEARANCE","opacity")){
-      transparencyMode=TRANSPARENCY_WINDOW;
       backgroundOpacity=FXCLAMP(0,reg.readIntEntry("APPEARANCE","opacity",100),100);
       }
     fontZoom=reg.readIntEntry("APPEARANCE","fontZoom",0);
@@ -623,7 +614,7 @@ FXbool TerminalWindow::addTab(FXTerminalLaunch l,FXString profileid,const FXStri
   FXTerminal *view=new FXTerminal(switcher,this,0,LAYOUT_FILL_X|LAYOUT_FILL_Y);
   view->create();
   view->setBackgroundOpacity(backgroundOpacity);
-  view->setTransparencyMode(transparencyMode);
+  view->setTransparencyMode(TRANSPARENCY_BACKGROUND);
   if(skin==SKIN_LCARS) view->applyColorScheme(Lcars::terminalScheme());
   tab.view=view;
   tab.launch=l;
@@ -1802,52 +1793,26 @@ long TerminalWindow::onCmdFontPreview(FXObject* sender,FXSelector,void*){
 void TerminalWindow::applyTransparency(){
   for(size_t i=0; i<tabs.size(); i++){
     tabs[i].view->setBackgroundOpacity(backgroundOpacity);
-    tabs[i].view->setTransparencyMode(transparencyMode);
+    tabs[i].view->setTransparencyMode(TRANSPARENCY_BACKGROUND);
     }
   }
 
 
-// Set the global transparency mode and opacity on every open window
-void TerminalWindow::setTransparencySettings(FXint mode,FXint percent){
-  FXint m=FXCLAMP(TRANSPARENCY_OFF,mode,TRANSPARENCY_BACKGROUND);
+// Set the global background opacity on every open window
+void TerminalWindow::setTransparencySettings(FXint,FXint percent){
   FXint o=FXCLAMP(0,percent,100);
   FXRegistry& reg=getApp()->reg();
   for(size_t i=0; i<terminalwindows.size(); i++){
     TerminalWindow *w=terminalwindows[i];
-    w->transparencyMode=m;
+    w->transparencyMode=TRANSPARENCY_BACKGROUND;
     w->backgroundOpacity=o;
     w->applyTransparency();
     }
-  reg.writeIntEntry("APPEARANCE","transparencyMode",m);
+  reg.writeIntEntry("APPEARANCE","transparencyMode",TRANSPARENCY_BACKGROUND);
   reg.writeIntEntry("APPEARANCE","backgroundOpacity",o);
-  FXint effective=m;
-  if(0<=current && current<(FXint)tabs.size()) effective=tabs[current].view->getTransparencyMode();
-  static const FXchar* modenames[3]={"Off","Window","Background"};
   FXString text;
-  if(effective==TRANSPARENCY_BACKGROUND) text.format("Transparency: Background %d%%",o);
-  else if(effective==TRANSPARENCY_WINDOW) text.format("Transparency: Window %d%%",o);
-  else text.format("Transparency: %s",modenames[effective]);
-  if(effective!=m) text.format("Transparency: %s not available here; using %s %d%%",modenames[m],modenames[effective],o);
+  text.format("Background opacity: %d%%",o);
   showStatus(text);
-  }
-
-
-// Select the transparency mode
-long TerminalWindow::onCmdTransparency(FXObject*,FXSelector sel,void*){
-  FXint index=(FXint)FXSELID(sel)-ID_TRANSPARENCY0;
-  if(index<TRANSPARENCY_OFF || index>TRANSPARENCY_BACKGROUND) return 1;
-  setTransparencySettings(index,backgroundOpacity);
-  return 1;
-  }
-
-
-// Check the active transparency mode
-long TerminalWindow::onUpdTransparency(FXObject* sender,FXSelector sel,void*){
-  FXint index=(FXint)FXSELID(sel)-ID_TRANSPARENCY0;
-  FXint effective=transparencyMode;
-  if(0<=current && current<(FXint)tabs.size()) effective=tabs[current].view->getTransparencyMode();
-  sender->handle(this,(index==effective) ? FXSEL(SEL_COMMAND,FXWindow::ID_CHECK) : FXSEL(SEL_COMMAND,FXWindow::ID_UNCHECK),nullptr);
-  return 1;
   }
 
 
@@ -1856,7 +1821,7 @@ long TerminalWindow::onCmdBackgroundOpacity(FXObject*,FXSelector sel,void*){
   static const FXint values[6]={100,85,70,50,25,0};
   FXint index=(FXint)FXSELID(sel)-ID_BGOPACITY0;
   if(index<0 || index>5) return 1;
-  setTransparencySettings(transparencyMode,values[index]);
+  setTransparencySettings(TRANSPARENCY_BACKGROUND,values[index]);
   return 1;
   }
 
@@ -2425,6 +2390,7 @@ TerminalWindow::~TerminalWindow(){
   delete encodingmenu;
   delete contextmenu;
   delete transparencymenu;
+  transparencymenu=nullptr;
   delete bgopacitymenu;
   delete profilemenu;
   delete railmenu;
