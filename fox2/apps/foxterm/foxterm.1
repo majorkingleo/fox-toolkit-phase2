@@ -108,14 +108,15 @@ FOX BonaFides Dark. The checked entry is the theme in use; a theme loaded from a
 file or from the desktop is not one of them, and then no entry is checked.
 Choosing an entry applies it to every window at once, reports it in the status
 line, and stores its name as \fB[SETTINGS] theme\fR, so the next start comes up
-with the same theme.
+with the same theme. A fresh registry with no theme entry starts in FOX
+BonaFides Dark.
 .SH SKIN
 The \fBSkin\fR submenu switches between the normal window and the optional
 LCARS skin. The choice is global to every foxterm window, applies live without
 restarting the terminal sessions, and is stored as \fB[APPEARANCE] skin\fR
 (with \fBnormal\fR or \fBlcars\fR), so it survives a restart and detached
-windows use the same skin. The \fB--skin\fR option selects it on the command
-line.
+windows use the same skin. The default skin is LCARS. The \fB--skin\fR option
+selects it on the command line.
 .PP
 The LCARS skin paints an amber and pastel outer frame: a header with the
 window title and window controls, left and right rails with subsystem blocks, a

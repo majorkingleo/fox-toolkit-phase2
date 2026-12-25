@@ -176,6 +176,12 @@ int main(int argc,char* argv[]){
     return 2;
     }
   application.init(argc,argv);
+  // A fresh registry starts in the BonaFides Dark theme
+  if(application.reg().readStringEntry("SETTINGS","theme",nullptr)==nullptr){
+    FXTheme theme=*application.getTheme();
+    theme.setBonaFidesDark();
+    application.setTheme(theme);
+    }
   {
     Profiles profiles;
     FXint selected;
