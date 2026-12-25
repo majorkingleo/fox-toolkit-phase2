@@ -470,6 +470,18 @@ void TerminalWindow::stopTabLog(FXint index,FXint exitcode){
   }
 
 
+// Paint a window and all of its children right now: the first frame of a
+// freshly shown window would otherwise show the empty white surface until the
+// event loop dispatches the pending paint messages
+static void forcePaintTree(FXWindow *win){
+  if(!win) return;
+  win->repaint();
+  for(FXWindow *child=win->getFirst(); child; child=child->getNext()){
+    forcePaintTree(child);
+    }
+  }
+
+
 // Create and add first tab
 void TerminalWindow::create(){
   FXMainWindow::create();
@@ -481,7 +493,11 @@ void TerminalWindow::create(){
   encodingmenu->create();
   tabmenu->create();
   railmenu->create();
+  // Apply the current skin before the window becomes visible, so the first
+  // frame is already the LCARS frame instead of a flash of the normal skin
+  applySkin();
   show(PLACEMENT_SCREEN);
+  forcePaintTree(this);
   raise();
   updateLcarsTitle();
   getApp()->addTimeout(this,FXSEL(SEL_TIMEOUT,ID_TITLEPOLL),FXTime(500000000LL));
