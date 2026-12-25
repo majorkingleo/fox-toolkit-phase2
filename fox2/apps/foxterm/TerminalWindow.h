@@ -82,6 +82,7 @@ protected:
   FXMenuPane       *mainmenu;
   FXMenuPane       *contextmenu;
   FXMenuPane       *encodingmenu;
+  FXMenuPane       *modemenu;
   FXMenuPane       *tabmenu;
   FXMenuPane       *transparencymenu;
   FXMenuPane       *bgopacitymenu;
@@ -315,6 +316,12 @@ public:
   /// Reset the emulator of the active tab
   long onCmdResetTerminal(FXObject*,FXSelector,void*);
 
+  /// Select the terminal emulation kind of the active tab
+  long onCmdTerminalMode(FXObject*,FXSelector,void*);
+
+  /// Check the terminal emulation kind of the active tab
+  long onUpdTerminalMode(FXObject*,FXSelector,void*);
+
   /// Duplicate the tab the strip menu was posted for
   long onCmdDupTab(FXObject*,FXSelector,void*);
 
@@ -419,6 +426,8 @@ public:
     ID_RESET_TERMINAL,
     ID_ENCODING0,
     ID_ENCODING_LAST=ID_ENCODING0+31,
+    ID_TERMINALMODE0,
+    ID_TERMINALMODE_LAST=ID_TERMINALMODE0+1,
     ID_LOG_SESSION,
     ID_SESSION_HISTORY,
     ID_TITLEPOLL,

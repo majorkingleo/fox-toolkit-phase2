@@ -1361,6 +1361,17 @@ FXint FXTerminal::getTerminalKind() const {
   }
 
 
+// Change the terminal kind without clearing the screen; a partial escape
+// sequence parsed under the old kind is dropped
+void FXTerminal::setTerminalKind(FXint kind){
+  if(!priv) return;
+  priv->kind=(kind==TERMINAL_VT100) ? TERMINAL_VT100 : TERMINAL_XTERM;
+  priv->screen.setTerminalKind(priv->kind);
+  priv->parser.reset();
+  update();
+  }
+
+
 // Change the terminal font face; empty restores the theme fixed-pitch font
 void FXTerminal::setFontFace(const FXString& face){
   if(!priv) return;

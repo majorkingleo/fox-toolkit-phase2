@@ -27,7 +27,6 @@ using namespace FX;
 
 Profiles::Profiles():active("default"){
   TerminalProfile def;
-  TerminalProfile vt;
   def.id="default";
   def.name="Default";
   def.shell=defaultShell();
@@ -40,20 +39,7 @@ Profiles::Profiles():active("default"){
   def.confirmClose=true;
   def.closeOnExit=true;
   def.logSessions=true;
-  vt.id="vt100";
-  vt.name="VT100";
-  vt.shell=def.shell;
-  vt.term="vt100";
-  vt.encoding="UTF-8";
-  vt.fontFace=FXString::null;
-  vt.kind=TERMINAL_VT100;
-  vt.scrollback=10000;
-  vt.cursor=0;
-  vt.confirmClose=true;
-  vt.closeOnExit=true;
-  vt.logSessions=true;
   entries.push_back(def);
-  entries.push_back(vt);
   }
 
 

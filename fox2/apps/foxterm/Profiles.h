@@ -46,8 +46,8 @@ struct TerminalProfile {
 
 
 /**
-* Profiles loaded from the application registry. The built-in default and vt100
-* profiles are always present; a missing or corrupt entry falls back to them.
+* Profiles loaded from the application registry. The built-in default profile is
+* always present; a missing or corrupt entry falls back to it.
 */
 class Profiles {
 protected:

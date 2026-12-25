@@ -43,7 +43,7 @@ the last one would only move the session and close this window.
 .PP
 A right click in the terminal view opens a context menu with Copy, Paste,
 Select All, Find, Log This Session, Session History, Clear Scrollback, Reset
-Terminal, the character encoding, New Tab, Detach Tab and Close Tab. An entry that cannot act is disabled, not
+Terminal, the terminal mode, the character encoding, New Tab, Detach Tab and Close Tab. An entry that cannot act is disabled, not
 hidden. While the child has mouse reporting on, the right button
 belongs to the child and Shift+right click still opens the menu. A right click
 on a tab opens Duplicate, Rename, Detach, Close and Close Others for that tab;
@@ -167,6 +167,12 @@ and Source Code Pro. Default uses the automatic fixed-pitch face; a chosen face
 is stored per profile as \fB[PROFILE.\fIid\fB] font\fR and applies to the open
 tabs of that profile and to new tabs created from it. Choosing a font previews
 it immediately on the open tabs; Cancel restores the previous font.
+.SH TERMINAL MODE
+The Terminal Mode submenu of the context menu selects the emulation of the
+active session. \fBxterm\fR is the default and supports modern programs, color
+and alternate screen. \fBvt100\fR restricts the parser to VT100 behavior, for
+legacy programs. A switch takes effect at once and does not clear the screen or
+restart the child; the child's TERM value is not changed.
 .SH CHARACTER ENCODING
 The Character Encoding submenu selects the encoding of the active session. The
 default is UTF-8. The set is UTF-8, ISO-8859-1, ISO-8859-2, ISO-8859-15,

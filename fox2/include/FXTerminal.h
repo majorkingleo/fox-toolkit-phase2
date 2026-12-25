@@ -250,6 +250,9 @@ public:
   /// Return the terminal kind
   FXint getTerminalKind() const;
 
+  /// Change the emulation kind of the running terminal without clearing the screen
+  void setTerminalKind(FXint kind);
+
   /// Change the terminal font face; an empty face restores the theme fixed
   /// pitch font. A face that is not an installed fixed-pitch font is ignored.
   void setFontFace(const FXString& face);

@@ -206,6 +206,8 @@ FXDEFMAP(TerminalWindow) TerminalWindowMap[]={
   FXMAPFUNC(SEL_UPDATE,TerminalWindow::ID_CLOSE_OTHERS,TerminalWindow::onUpdCloseOthers),
   FXMAPFUNCS(SEL_COMMAND,TerminalWindow::ID_ENCODING0,TerminalWindow::ID_ENCODING_LAST,TerminalWindow::onCmdEncoding),
   FXMAPFUNCS(SEL_UPDATE,TerminalWindow::ID_ENCODING0,TerminalWindow::ID_ENCODING_LAST,TerminalWindow::onUpdEncoding),
+  FXMAPFUNCS(SEL_COMMAND,TerminalWindow::ID_TERMINALMODE0,TerminalWindow::ID_TERMINALMODE_LAST,TerminalWindow::onCmdTerminalMode),
+  FXMAPFUNCS(SEL_UPDATE,TerminalWindow::ID_TERMINALMODE0,TerminalWindow::ID_TERMINALMODE_LAST,TerminalWindow::onUpdTerminalMode),
   FXMAPFUNC(SEL_CHANGED,FXTerminal::ID_ENCODING_LOSS,TerminalWindow::onCmdEncodingLoss),
   FXMAPFUNC(SEL_COMMAND,TerminalWindow::ID_LOG_SESSION,TerminalWindow::onCmdLogSession),
   FXMAPFUNC(SEL_UPDATE,TerminalWindow::ID_LOG_SESSION,TerminalWindow::onUpdLogSession),
@@ -329,6 +331,14 @@ TerminalWindow::TerminalWindow(FXApp* a,const FXTerminalLaunch& l,const FXString
       new FXMenuRadio(encodingmenu,FXTerminal::getSupportedEncodingName(i),this,ID_ENCODING0+i);
       }
     new FXMenuCascade(contextmenu,"Character &Encoding",nullptr,encodingmenu);
+    }
+  {
+    // Emulation kind of the running tab; xterm covers modern programs and
+    // vt100 is kept for legacy ones
+    modemenu=new FXMenuPane(this);
+    new FXMenuRadio(modemenu,"&xterm",this,ID_TERMINALMODE0);
+    new FXMenuRadio(modemenu,"&vt100",this,ID_TERMINALMODE0+1);
+    new FXMenuCascade(contextmenu,"Terminal &Mode",nullptr,modemenu);
     }
   new FXMenuSeparator(contextmenu);
   new FXMenuCommand(contextmenu,"New &Tab\tCtl-Shift-T",nullptr,this,ID_NEW_TAB);
@@ -482,6 +492,7 @@ void TerminalWindow::create(){
   // later, like a detached one, has to create its own or popup() shows nothing
   contextmenu->create();
   encodingmenu->create();
+  modemenu->create();
   tabmenu->create();
   railmenu->create();
   // Apply the current skin before the window becomes visible, so the first
@@ -1063,6 +1074,30 @@ long TerminalWindow::onUpdEncoding(FXObject* sender,FXSelector sel,void*){
   }
 
 
+// Switch the emulation kind of the active tab; the shell and its screen keep
+// running, only how further output and input are interpreted changes
+long TerminalWindow::onCmdTerminalMode(FXObject*,FXSelector sel,void*){
+  FXint index=(FXint)FXSELID(sel)-ID_TERMINALMODE0;
+  FXint kind=(index==1) ? TERMINAL_VT100 : TERMINAL_XTERM;
+  if(current<0 || current>=(FXint)tabs.size()) return 1;
+  tabs[current].view->setTerminalKind(kind);
+  tabs[current].launch.kind=kind;
+  showStatus(kind==TERMINAL_VT100 ? "Mode: VT100" : "Mode: xterm");
+  return 1;
+  }
+
+
+// The check follows the emulation kind of the active tab
+long TerminalWindow::onUpdTerminalMode(FXObject* sender,FXSelector sel,void*){
+  FXint index=(FXint)FXSELID(sel)-ID_TERMINALMODE0;
+  FXint kind=0;
+  FXbool hasTab=0<=current && current<(FXint)tabs.size();
+  if(hasTab) kind=tabs[current].view->getTerminalKind();
+  sender->handle(this,((hasTab && kind==(index==1 ? TERMINAL_VT100 : TERMINAL_XTERM)) ? FXSEL(SEL_COMMAND,FXWindow::ID_CHECK) : FXSEL(SEL_COMMAND,FXWindow::ID_UNCHECK)),nullptr);
+  return setEnabled(sender,this,hasTab);
+  }
+
+
 // Report text the session could not express; the child received '?'
 long TerminalWindow::onCmdEncodingLoss(FXObject*,FXSelector,void*){
   FXString text;
@@ -1331,7 +1366,7 @@ void TerminalWindow::saveSession(){
       key.format("term%d",position);
       reg.writeStringEntry("RESTORE",key.text(),tab.launch.term.text());
       key.format("kind%d",position);
-      reg.writeIntEntry("RESTORE",key.text(),tab.launch.kind);
+      reg.writeIntEntry("RESTORE",key.text(),tab.view ? tab.view->getTerminalKind() : tab.launch.kind);
       key.format("encoding%d",position);
       reg.writeStringEntry("RESTORE",key.text(),tab.view ? tab.view->getEncoding().text() : "");
       key.format("title%d",position);
@@ -1640,7 +1675,6 @@ long TerminalWindow::onCmdSettings(FXObject*,FXSelector,void*){
   FXSpinner *maxtotal;
   FXTextField *logdirfield;
   FXCheckButton *timestampcheck;
-  FXComboBox *kindcombo;
   FXComboBox *encodingcombo;
   FXComboBox *fontcombo;
   if(index<0) index=0;
@@ -1666,11 +1700,6 @@ long TerminalWindow::onCmdSettings(FXObject*,FXSelector,void*){
   new FXLabel(row,"TERM:",nullptr,FXuint(LAYOUT_FIX_WIDTH)|FXuint(LAYOUT_CENTER_Y)|FXuint(JUSTIFY_RIGHT),0,0,140,0);
   termfield=new FXTextField(row,20,nullptr,0,FXuint(TEXTFIELD_NORMAL)|FXuint(FRAME_SUNKEN)|FXuint(FRAME_THICK)|FXuint(LAYOUT_FILL_X)|FXuint(LAYOUT_CENTER_Y));
   termfield->setText(profile->term);
-  kindcombo=new FXComboBox(row,10,nullptr,0,FXuint(COMBOBOX_NORMAL)|FXuint(LAYOUT_CENTER_Y));
-  kindcombo->appendItem("xterm");
-  kindcombo->appendItem("vt100");
-  kindcombo->setNumVisible(2);
-  kindcombo->setCurrentItem(profile->kind==TERMINAL_VT100 ? 1 : 0);
   row=new FXHorizontalFrame(body,LAYOUT_FILL_X);
   new FXLabel(row,"Encoding:",nullptr,FXuint(LAYOUT_FIX_WIDTH)|FXuint(LAYOUT_CENTER_Y)|FXuint(JUSTIFY_RIGHT),0,0,140,0);
   encodingcombo=new FXComboBox(row,14,nullptr,0,FXuint(COMBOBOX_NORMAL)|FXuint(LAYOUT_FILL_X)|FXuint(LAYOUT_CENTER_Y));
@@ -1733,9 +1762,7 @@ long TerminalWindow::onCmdSettings(FXObject*,FXSelector,void*){
     profile->arguments=argsfield->getText();
     profile->directory=dirfield->getText();
     profile->term=termfield->getText();
-    profile->kind=kindcombo->getCurrentItem()==1 ? TERMINAL_VT100 : TERMINAL_XTERM;
-    if(profile->kind==TERMINAL_VT100) profile->term="vt100";
-    else if(profile->term.empty()) profile->term="xterm-256color";
+    if(profile->term.empty()) profile->term="xterm-256color";
     profile->encoding=FXTerminal::getSupportedEncodingName(FXMAX(0,encodingcombo->getCurrentItem()));
     {
       FXint fontindex=fontcombo->getCurrentItem();
@@ -2362,6 +2389,7 @@ void TerminalWindow::applyMenusTheme(FXTheme *theme){
   applyThemeToPopup(mainmenu,theme);
   applyThemeToPopup(contextmenu,theme);
   applyThemeToPopup(encodingmenu,theme);
+  applyThemeToPopup(modemenu,theme);
   applyThemeToPopup(tabmenu,theme);
   applyThemeToPopup(transparencymenu,theme);
   applyThemeToPopup(bgopacitymenu,theme);
@@ -2418,6 +2446,7 @@ TerminalWindow::~TerminalWindow(){
   delete skinmenu;
   delete thememenu;
   delete encodingmenu;
+  delete modemenu;
   delete contextmenu;
   delete transparencymenu;
   transparencymenu=nullptr;
