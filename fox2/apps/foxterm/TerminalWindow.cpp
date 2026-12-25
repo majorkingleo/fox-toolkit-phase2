@@ -167,7 +167,6 @@ FXDEFMAP(TerminalWindow) TerminalWindowMap[]={
   FXMAPFUNC(SEL_COMMAND,TerminalWindow::ID_FIND_CLOSE,TerminalWindow::onCmdFindClose),
   FXMAPFUNC(SEL_COMMAND,TerminalWindow::ID_NEXT_TAB,TerminalWindow::onCmdNextTab),
   FXMAPFUNC(SEL_COMMAND,TerminalWindow::ID_PREV_TAB,TerminalWindow::onCmdPrevTab),
-  FXMAPFUNCS(SEL_COMMAND,TerminalWindow::ID_PROFILE0,TerminalWindow::ID_PROFILE_LAST,TerminalWindow::onCmdProfile),
   FXMAPFUNC(SEL_COMMAND,TerminalWindow::ID_SETTINGS,TerminalWindow::onCmdSettings),
   FXMAPFUNC(SEL_COMMAND,TerminalWindow::ID_RAIL_RUN,TerminalWindow::onCmdRailRun),
   FXMAPFUNC(SEL_COMMAND,TerminalWindow::ID_RAIL_CONFIGURE,TerminalWindow::onCmdRailConfigure),
@@ -250,13 +249,7 @@ TerminalWindow::TerminalWindow(FXApp* a,const FXTerminalLaunch& l,const FXString
   profiles.load(a->reg());
   loadLogOptions();
   if(activeprofile.empty() || profiles.find(activeprofile)<0) activeprofile=profiles.getActive();
-  profilemenu=nullptr;
-  // ICON_BEFORE_TEXT puts the drop-down arrow at the left of the label; without
-  // it the arrow and the text are both centred and overlap
-  profilebutton=new LcarsPillMenuButton(tabrow,"Default",nullptr,nullptr,JUSTIFY_NORMAL|ICON_BEFORE_TEXT|FRAME_RAISED|FRAME_THICK|LAYOUT_CENTER_Y|MENUBUTTON_DOWN);
-  rebuildProfileMenu();
-  profilebutton->setText(profiles.at(profiles.find(activeprofile)).name);
-  frame->setProfileName(profilebutton->getText());
+  frame->setProfileName(profiles.at(profiles.find(activeprofile)).name);
   mainmenu=new FXMenuPane(this);
   new FXMenuCommand(mainmenu,"New &Tab\tCtl-Shift-T",nullptr,this,ID_NEW_TAB);
   new FXMenuCommand(mainmenu,"New &Window\tCtl-Shift-N",nullptr,this,ID_NEW_WINDOW);
@@ -302,7 +295,7 @@ TerminalWindow::TerminalWindow(FXApp* a,const FXTerminalLaunch& l,const FXString
   new FXMenuCommand(mainmenu,"&About",nullptr,this,ID_ABOUT);
   new FXMenuCommand(mainmenu,"&Quit\tCtl-Q",nullptr,this,ID_QUIT);
   menubutton=new LcarsPillMenuButton(tabrow,"Menu",nullptr,mainmenu,FXuint(JUSTIFY_NORMAL)|FXuint(ICON_BEFORE_TEXT)|FXuint(FRAME_RAISED)|FXuint(FRAME_THICK)|FXuint(LAYOUT_RIGHT)|FXuint(LAYOUT_CENTER_Y)|FXuint(MENUBUTTON_DOWN));
-  frame->setRailButtons(profilebutton,menubutton,tabrow);
+  frame->setRailButtons(nullptr,menubutton,tabrow);
   frame->setTabBar(tabbar);
   railmenu=new FXMenuPane(this);
   new FXMenuCommand(railmenu,"&Configure Entry...",nullptr,this,ID_RAIL_CONFIGURE);
@@ -382,7 +375,6 @@ TerminalWindow::TerminalWindow(FXApp* a,const FXTerminalLaunch& l,const FXString
     fontZoom=reg.readIntEntry("APPEARANCE","fontZoom",0);
     }
   newbutton->setPillColor(Lcars::blue());
-  profilebutton->setPillColor(Lcars::blue());
   menubutton->setPillColor(Lcars::orange());
   applySkin();
   terminalwindows.push_back(this);
@@ -1622,38 +1614,6 @@ long TerminalWindow::onCmdPrevTab(FXObject*,FXSelector,void*){
   }
 
 
-// Rebuild the profile drop-down
-void TerminalWindow::rebuildProfileMenu(){
-  FXint index=profiles.find(activeprofile);
-  if(index<0) index=0;
-  if(profilemenu) delete profilemenu;
-  profilemenu=new FXMenuPane(this);
-  for(FXint i=0; i<profiles.count() && i<16; i++){
-    new FXMenuCommand(profilemenu,profiles.at(i).name,nullptr,this,ID_PROFILE0+i);
-    }
-  if(profilebutton){
-    profilebutton->setMenu(profilemenu);
-    // When the pane replaces one the button already created, setMenu() leaves it
-    // without a native window and popup() would show nothing
-    if(profilebutton->id()) profilemenu->create();
-    }
-  }
-
-
-// Create a tab from a profile
-long TerminalWindow::onCmdProfile(FXObject*,FXSelector sel,void*){
-  FXint index=(FXint)FXSELID(sel)-ID_PROFILE0;
-  if(index<0 || index>=profiles.count()) return 1;
-  profiles.setActive(profiles.at(index).id);
-  activeprofile=profiles.at(index).id;
-  launch=profiles.launch(profiles.at(index));
-  profilebutton->setText(profiles.at(index).name);
-  if(frame) frame->setProfileName(profiles.at(index).name);
-  addTab(launch);
-  return 1;
-  }
-
-
 // Edit the active profile
 long TerminalWindow::onCmdSettings(FXObject*,FXSelector,void*){
   FXint index=profiles.find(activeprofile);
@@ -1788,9 +1748,7 @@ long TerminalWindow::onCmdSettings(FXObject*,FXSelector,void*){
     profiles.save(getApp()->reg());
     getApp()->reg().write();
     launch=profiles.launch(*profile);
-    profilebutton->setText(profile->name);
     if(frame) frame->setProfileName(profile->name);
-    rebuildProfileMenu();
     }
   else{
     for(size_t i=0; i<tabs.size(); i++){
@@ -2347,7 +2305,6 @@ void TerminalWindow::applySkin(){
   if(frame) frame->setLcars(on);
   if(tabbar) tabbar->setLcars(on);
   if(newbutton) newbutton->setLcars(on);
-  if(profilebutton) profilebutton->setLcars(on);
   if(menubutton) menubutton->setLcars(on);
   for(size_t i=0; i<tabs.size(); i++){
     if(on) tabs[i].view->applyColorScheme(Lcars::terminalScheme());
@@ -2356,7 +2313,10 @@ void TerminalWindow::applySkin(){
   updateSkinMenu();
   if(frame){
     frame->setTabCount((FXint)tabs.size());
-    frame->setProfileName(profilebutton ? profilebutton->getText() : FXString::null);
+    {
+      FXint p=profiles.find(activeprofile);
+      frame->setProfileName(p>=0 ? profiles.at(p).name : FXString::null);
+    }
     updateLcarsTitle();
     frame->recalc();
     frame->update();
@@ -2396,7 +2356,6 @@ void TerminalWindow::applyMenusTheme(FXTheme *theme){
   applyThemeToPopup(thememenu,theme);
   applyThemeToPopup(skinmenu,theme);
   applyThemeToPopup(railmenu,theme);
-  applyThemeToPopup(profilemenu,theme);
   }
 
 
@@ -2451,7 +2410,6 @@ TerminalWindow::~TerminalWindow(){
   delete transparencymenu;
   transparencymenu=nullptr;
   delete bgopacitymenu;
-  delete profilemenu;
   delete railmenu;
   delete mainmenu;
   delete smallicon;

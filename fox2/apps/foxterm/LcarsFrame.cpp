@@ -380,7 +380,7 @@ FXbool LcarsFrame::buttonBounds(FXint which,FXint& x,FXint& y,FXint& w,FXint& h)
   if(which==401){
     FXint px,py,pw,ph;
     if(!lcars || width<=0 || height<=0) return false;
-    if(!buttonBounds(5,px,py,pw,ph)) return false;
+    if(!buttonBounds(railProfile ? 5 : 4,px,py,pw,ph)) return false;
     FXint decoStart=py+ph+sc(3);
     FXint decoEnd=height-footerHeight();
     FXint decoSpan=decoEnd+sc(3)-decoStart;
@@ -655,23 +655,23 @@ void LcarsFrame::setTabBar(TerminalTabBar* bar){
 void LcarsFrame::setLcars(FXbool on){
   if(lcars!=on){
     lcars=on;
-    if(railProfile && railMenu && railHome){
+    if(railMenu && railHome){
       LcarsPillMenuButton *pb=(LcarsPillMenuButton*)railProfile;
       LcarsPillMenuButton *mb=(LcarsPillMenuButton*)railMenu;
       if(on){
-        pb->reparent(this);
+        if(pb) pb->reparent(this);
         mb->reparent(this);
         }
       else{
-        pb->reparent(railHome);
+        if(pb) pb->reparent(railHome);
         mb->reparent(railHome);
         railHome->recalc();
         }
-      pb->setRail(on);
+      if(pb) pb->setRail(on);
       mb->setRail(on);
       if(on){
         FXFont *rf=getRailFont();
-        pb->setRailFont(rf);
+        if(pb) pb->setRailFont(rf);
         mb->setRailFont(rf);
         }
       }
@@ -798,7 +798,7 @@ void LcarsFrame::layout(){
     railProfile->position(bx,by,bw,bh);
     railProfile->show();
     }
-  if(railMenu && buttonBounds(5,bx,by,bw,bh)){
+  if(railMenu && buttonBounds(railProfile ? 5 : 4,bx,by,bw,bh)){
     railMenu->position(bx,by,bw,bh);
     railMenu->show();
     }

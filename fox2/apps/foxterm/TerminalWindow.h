@@ -76,8 +76,6 @@ protected:
   FXHorizontalFrame *tabrow;
   FX::TerminalTabBar *tabbar;
   FX::LcarsPillButton *newbutton;
-  FX::LcarsPillMenuButton *profilebutton;
-  FXMenuPane       *profilemenu;
   FX::LcarsPillMenuButton *menubutton;
   FXMenuPane       *mainmenu;
   FXMenuPane       *contextmenu;
@@ -142,7 +140,6 @@ protected:
   void updateTabTitle(FXint index);
   /// Move a tab into its own window; refused when it is the only tab
   void detachTab(FXint index);
-  void rebuildProfileMenu();
   /// Return the THEME_PRESET_xxx that matches the colors in use, or 0
   FXuint detectThemePreset() const;
   /// Put the check on the entry of the theme in use
@@ -270,9 +267,6 @@ public:
 
   /// Select the previous tab
   long onCmdPrevTab(FXObject*,FXSelector,void*);
-
-  /// Create a tab from a profile
-  long onCmdProfile(FXObject*,FXSelector,void*);
 
   /// Edit the active profile
   long onCmdSettings(FXObject*,FXSelector,void*);
@@ -412,8 +406,6 @@ public:
     ID_FIND_CLOSE,
     ID_NEXT_TAB,
     ID_PREV_TAB,
-    ID_PROFILE0,
-    ID_PROFILE_LAST=ID_PROFILE0+15,
     ID_SETTINGS,
     ID_TRANSPARENCY0,
     ID_TRANSPARENCY_LAST=ID_TRANSPARENCY0+2,

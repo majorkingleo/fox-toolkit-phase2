@@ -137,8 +137,8 @@ public:
   /// Return true when the LCARS frame is active
   FXbool isLcars() const { return lcars; }
 
-  /// Give the frame the profile and menu buttons that move into the right rail
-  /// in LCARS mode; they return to the home composite in normal mode
+  /// Give the frame the optional profile and menu buttons that move into the
+  /// right rail in LCARS mode; they return to the home composite in normal mode
   void setRailButtons(FXWindow* profilebutton,FXWindow* menubutton,FXComposite* home);
 
   /// Give the frame the tab strip that uses the LCARS title font
