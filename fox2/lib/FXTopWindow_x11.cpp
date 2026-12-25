@@ -490,7 +490,7 @@ void FXTopWindow::setdecorations(){
     prop.decorations|=MWM_DECOR_MENU;
     prop.functions|=MWM_FUNC_RESIZE;
     }
-  if(icon || miniIcon){         // Icons won't show unless we enable menu
+  if((icon || miniIcon) && (options&DECOR_TITLE)){  // Icons won't show unless we enable menu
     prop.decorations|=MWM_DECOR_MENU;
     }
   XChangeProperty(DISPLAY(getApp()),xid,getApp()->wmMotifHints,getApp()->wmMotifHints,32,PropModeReplace,(unsigned char*)&prop,5);

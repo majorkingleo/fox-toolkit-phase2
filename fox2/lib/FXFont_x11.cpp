@@ -262,12 +262,13 @@ void* FXFont::match(const FXString& wantfamily,const FXString& wantforge,FXuint 
     }
 
   // Scalable font hint; also set if we want rotation
-  if(wanthints&(FXFont::Scalable|FXFont::Rotatable)){
+  if(angle!=0 || (wanthints&(FXFont::Scalable|FXFont::Rotatable))){
     FcPatternAddBool(pattern,FC_SCALABLE,true);
     }
 
-  // Always set matrix if rotatable
-  if(wanthints&FXFont::Rotatable){
+  // Rotate the font whenever an angle was set, like the raster backend; the
+  // Rotatable hint alone must not be needed to get an angled font
+  if(angle!=0 || (wanthints&FXFont::Rotatable)){
     a=0.00027270769562411399179*angle;
     c=Math::cos(a);
     s=Math::sin(a);
