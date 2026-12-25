@@ -31,7 +31,8 @@ enum {
   LCARS_RAIL_SLOTS=9,          /// Maximum entries on the left rail
   LCARS_BOTTOM_SLOTS=5,        /// Maximum entries on the bottom rail
   LCARS_RAIL_HEADER_SLOT=LCARS_RAIL_SLOTS+LCARS_BOTTOM_SLOTS, /// Mandatory top-left corner entry
-  LCARS_RAIL_TOTAL_SLOTS=LCARS_RAIL_HEADER_SLOT+1
+  LCARS_RAIL_RIGHT_SLOT=LCARS_RAIL_HEADER_SLOT+1, /// Right rail block below the profile and menu buttons
+  LCARS_RAIL_TOTAL_SLOTS=LCARS_RAIL_RIGHT_SLOT+1
   };
 
 

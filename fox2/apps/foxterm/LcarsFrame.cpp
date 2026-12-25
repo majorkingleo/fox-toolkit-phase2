@@ -98,6 +98,12 @@ void LcarsFrame::defaultRailEntry(FXint slot,LcarsRailEntry& entry){
     entry.label=FXString::null;
     return;
     }
+  if(slot==LCARS_RAIL_RIGHT_SLOT){
+    // Right rail block below the profile and menu buttons
+    entry.type=LCARS_RAIL_LABEL;
+    entry.label="SUBSYSTEM";
+    return;
+    }
   if(slot<LCARS_RAIL_SLOTS){
     // Left rail slots are blank by default; the shell scan fills them
     entry.type=LCARS_RAIL_LABEL;
@@ -371,6 +377,20 @@ FXbool LcarsFrame::buttonBounds(FXint which,FXint& x,FXint& y,FXint& w,FXint& h)
       }
     return false;
     }
+  if(which==401){
+    FXint px,py,pw,ph;
+    if(!lcars || width<=0 || height<=0) return false;
+    if(!buttonBounds(5,px,py,pw,ph)) return false;
+    FXint decoStart=py+ph+sc(3);
+    FXint decoEnd=height-footerHeight();
+    FXint decoSpan=decoEnd+sc(3)-decoStart;
+    if(decoSpan<sc(20)) return false;
+    x=width-rightRailWidth();
+    y=decoStart;
+    w=rightRailWidth();
+    h=decoSpan-sc(3);
+    return w>0 && h>0;
+    }
   if(!lcars || width<=0 || height<=0 || which<1 || which>5) return false;
   FXint weights[5]={52,52,92,142,100};
   FXint total=0;
@@ -399,6 +419,7 @@ FXint LcarsFrame::buttonAt(FXint x,FXint y){
     if(buttonBounds(which,bx,by,bw,bh) && bx<=x && x<bx+bw && by<=y && y<by+bh) return which;
     }
   if(buttonBounds(301,bx,by,bw,bh) && bx<=x && x<bx+bw && by<=y && y<by+bh) return 301;
+  if(buttonBounds(401,bx,by,bw,bh) && bx<=x && x<bx+bw && by<=y && y<by+bh) return 401;
   for(FXint which=101; which<101+LCARS_RAIL_SLOTS; which++){
     if(buttonBounds(which,bx,by,bw,bh) && bx<=x && x<bx+bw && by<=y && y<by+bh) return which;
     }
@@ -600,6 +621,7 @@ long LcarsFrame::onRightBtnPress(FXObject*,FXSelector,void* ptr){
   FXint which=buttonAt(event->win_x,event->win_y);
   FXint slot=-1;
   if(which==301) slot=LCARS_RAIL_HEADER_SLOT;
+  else if(which==401) slot=LCARS_RAIL_RIGHT_SLOT;
   else if(which>=101 && which<101+LCARS_RAIL_SLOTS) slot=which-101;
   else if(which>=201 && which<201+LCARS_BOTTOM_SLOTS) slot=LCARS_RAIL_SLOTS+(which-201);
   if(slot>=0){
@@ -1028,15 +1050,18 @@ void LcarsFrame::paintRails(FXDCWindow& dc,FXint w,FXint h){
     }
 
   // Right rail: window controls, the profile and menu buttons (real widgets
-  // placed by layout), then a SUBSYSTEM block for the remaining height
-  FXint bx,by,bw,bh;
-  FXint decoStart=top;
-  if(buttonBounds(5,bx,by,bw,bh)) decoStart=by+bh+gap;
-  FXint decoEnd=h-bottom;
-  FXint decoSpan=decoEnd+gap-decoStart;
-  if(decoSpan>=sc(20)){
-    drawBlock(dc,w-rw,decoStart,rw,decoSpan-gap,Lcars::orange(),0,0,0,0);
-    drawVerticalText(dc,w-rw,decoStart+sc(2),decoSpan-gap-sc(4),"SUBSYSTEM",Lcars::ink());
+  // placed by layout), then the configurable block below them
+  FXint sx,sy,sw,sh;
+  if(buttonBounds(401,sx,sy,sw,sh)){
+    const LcarsRailEntry& e=railEntries[LCARS_RAIL_RIGHT_SLOT];
+    FXbool active=(e.type==LCARS_RAIL_RESET || (e.type==LCARS_RAIL_COMMAND && !e.command.empty()));
+    FXbool down=(pressedButton==401 && hoverButton==401);
+    FXColor face=down ? Lcars::ink() : (active && hoverButton==401) ? Lcars::text() : Lcars::orange();
+    drawBlock(dc,sx,sy,sw,sh,face,0,0,0,0);
+    FXString cap=railCaption(LCARS_RAIL_RIGHT_SLOT);
+    if(!cap.empty()){
+      drawVerticalText(dc,sx,sy+sc(2),sh-sc(4),cap,down ? Lcars::text() : Lcars::ink());
+      }
     }
   paintButtons(dc,w);
   }
@@ -1178,6 +1203,7 @@ long LcarsFrame::onLeftBtnRelease(FXObject*,FXSelector,void* ptr){
   if(grabbed()) ungrab();
   FXint slot=-1;
   if(which==301) slot=LCARS_RAIL_HEADER_SLOT;
+  else if(which==401) slot=LCARS_RAIL_RIGHT_SLOT;
   else if(which>=101 && which<101+LCARS_RAIL_SLOTS) slot=which-101;
   else if(which>=201 && which<201+LCARS_BOTTOM_SLOTS) slot=LCARS_RAIL_SLOTS+(which-201);
   if(slot>=0 && which==buttonAt(event->win_x,event->win_y)){
