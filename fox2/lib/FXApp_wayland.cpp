@@ -286,6 +286,13 @@ void FXApp::initPlatformMembers(){
   app->numtypes=0;
   app->allocedtypes=0;
   app->keyboardserial=0;
+  app->numpressed=0;
+  app->repeatkey=0;
+  app->repeatrate=0;
+  app->repeatdelay=0;
+  app->repeatinterval=0;
+  app->repeatdue=0;
+  app->keyrepeat=false;
 
   // Clipboard, selection and drag and drop: the type lists are ours, the data
   // exchange fields are shared with the other platforms
@@ -524,6 +531,8 @@ FXbool FXApp::getNextEvent(FXRawEvent& ev,FXTime blocking){
     if(wl_display_dispatch_pending(app->display)<0){
       app->lost=true;
       }
+    // Wayland delivers no repeated key presses; queue them ourselves
+    fxwaylandKeyboardRepeat(app);
     }
 
   // What is waiting to be painted is painted, and the frame goes out, before
@@ -668,6 +677,11 @@ FXbool FXApp::getNextEvent(FXRawEvent& ev,FXTime blocking){
         if(displayfd>maxfds) maxfds=displayfd;
         }
       if(timers && (interval=timers->due-now)<blocking) blocking=interval;
+      if(app && app->keyrepeat){
+        interval=app->repeatdue-now;
+        if(interval<0) interval=0;
+        if(interval<blocking) blocking=interval;
+        }
       if(blocking<=0) return false;
       appMutex.unlock();
       if(timers || blocking<forever){

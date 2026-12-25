@@ -28,6 +28,8 @@
 #include "FXRectangle.h"
 #include "FXString.h"
 #include "FXEvent.h"
+#include "FXAutoThreadStorageKey.h"
+#include "FXThread.h"
 #include "fxwinmap.h"
 #include "fxwaylandpriv.h"
 
@@ -280,6 +282,9 @@ static void keyboardEnter(void* data,wl_keyboard*,uint32_t serial,wl_surface* su
   // is the freshest one a keyboard user produces before copying
   app->keyboardserial=serial;
   app->keyboardsurface=s;
+  // Focus changes drop any repeat of a key that was held before
+  app->numpressed=0;
+  app->keyrepeat=false;
   clearElms(&ev,1);
   ev.type=0;
   ev.id=s->window;
@@ -302,6 +307,8 @@ static void keyboardLeave(void* data,wl_keyboard*,uint32_t serial,wl_surface* su
   // the leave of a surface twice would otherwise take the focus away from a
   // widget between the press and the release of a key
   app->keyboardsurface=nullptr;
+  app->numpressed=0;
+  app->keyrepeat=false;
   fxwaylandTrace("keyboard focus left window %u\n",(unsigned int)s->window);
   }
 
@@ -316,6 +323,41 @@ static void keyboardKey(void* data,wl_keyboard*,uint32_t serial,uint32_t time,ui
   if(app->xkbstate){
     xkb_state_update_key(app->xkbstate,key+8,pressed?XKB_KEY_DOWN:XKB_KEY_UP);
     app->modstate=xkb_state_serialize_mods(app->xkbstate,XKB_STATE_MODS_DEPRESSED);
+    }
+  // Wayland leaves key repeat to the client: remember which key is held and
+  // when its next repeat is due.  A release of the repeating key switches to
+  // the newest key still held, or stops repeating when none is left.
+  if(pressed){
+    FXuint i;
+    for(i=0; i<app->numpressed; i++){
+      if(app->pressedkeys[i]==key) break;
+      }
+    if(i==app->numpressed && app->numpressed<(FXuint)(sizeof(app->pressedkeys)/sizeof(app->pressedkeys[0]))){
+      app->pressedkeys[app->numpressed++]=key;
+      }
+    app->repeatkey=key;
+    app->keyrepeat=(app->repeatrate>0 && app->keyboardsurface!=nullptr);
+    app->repeatdue=FXThread::time()+(FXTime)app->repeatdelay;
+    }
+  else{
+    FXuint i;
+    for(i=0; i<app->numpressed; i++){
+      if(app->pressedkeys[i]==key){
+        for(; i+1<app->numpressed; i++) app->pressedkeys[i]=app->pressedkeys[i+1];
+        app->numpressed--;
+        break;
+        }
+      }
+    if(app->repeatkey==key){
+      if(app->numpressed && app->repeatrate>0 && app->keyboardsurface!=nullptr){
+        app->repeatkey=app->pressedkeys[app->numpressed-1];
+        app->keyrepeat=true;
+        app->repeatdue=FXThread::time()+(FXTime)app->repeatinterval;
+        }
+      else{
+        app->keyrepeat=false;
+        }
+      }
     }
   clearElms(&ev,1);
   ev.type=0;
@@ -339,7 +381,26 @@ static void keyboardModifiers(void* data,wl_keyboard*,uint32_t serial,uint32_t d
   }
 
 
-static void keyboardRepeatInfo(void*,wl_keyboard*,int32_t,int32_t){}
+// The compositor states how fast a held key repeats and how long it waits
+static void keyboardRepeatInfo(void* data,wl_keyboard*,int32_t rate,int32_t delay){
+  FXWaylandApp* app=fxwayland(data);
+  if(!app) return;
+  if(rate<=0){
+    app->repeatrate=0;
+    app->repeatdelay=0;
+    app->repeatinterval=0;
+    app->keyrepeat=false;
+    }
+  else{
+    app->repeatrate=(FXuint)rate;
+    app->repeatdelay=(FXTime)FXMAX(0,delay)*1000000;
+    app->repeatinterval=1000000000LL/rate;
+    if(app->keyrepeat){
+      app->repeatdue=FXThread::time()+(FXTime)app->repeatdelay;
+      }
+    }
+  fxwaylandTrace("key repeat rate %d delay %d\n",rate,delay);
+  }
 
 
 static const wl_keyboard_listener keyboardListener={
@@ -353,6 +414,30 @@ static const wl_keyboard_listener keyboardListener={
 
 
 /*******************************************************************************/
+
+// Queue a repeat of the held key when its timer is due; the key itself is
+// still down in the xkb state, so the core turns it into the same key press
+void fxwaylandKeyboardRepeat(FXWaylandApp* app){
+  FXWaylandEvent ev;
+  FXTime now;
+  if(!app || !app->keyrepeat || app->repeatrate==0) return;
+  if(!app->keyboard || !app->keyboardsurface){ app->keyrepeat=false; return; }
+  now=FXThread::time();
+  if(now<app->repeatdue) return;
+  clearElms(&ev,1);
+  ev.type=0;
+  ev.id=app->keyboardsurface->window;
+  ev.code=FXXWL_KEY;
+  ev.button=1;
+  ev.data[0]=(int)app->repeatkey;
+  ev.state=app->modstate;
+  ev.time=(FXuint)(now/1000000);
+  fxwaylandPost(app,ev);
+  fxwaylandTrace("key repeat %u\n",app->repeatkey);
+  app->repeatdue+=app->repeatinterval;
+  if(app->repeatdue<=now) app->repeatdue=now+app->repeatinterval;
+  }
+
 
 // The keysym of a key code, with the modifiers of the keyboard applied
 FXuint fxwaylandKeySym(FXWaylandApp* app,FXuint key){
@@ -458,6 +543,8 @@ void fxwaylandCloseSeat(FXWaylandApp* app){
   app->keyboardsurface=nullptr;
   app->pointerbuttons=0;
   app->modstate=0;
+  app->numpressed=0;
+  app->keyrepeat=false;
   }
 
 }

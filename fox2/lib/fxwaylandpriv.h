@@ -220,6 +220,14 @@ struct FXWaylandApp {
   FXint             pointery;
   FXuint            pointerbuttons;     // Buttons held down
   FXuint            modstate;           // Modifiers held down
+  FXuint            pressedkeys[32];    // Keys currently held down
+  FXuint            numpressed;         // Number of held keys
+  FXuint            repeatkey;          // Key whose repeat is armed
+  FXuint            repeatrate;         // Repeat rate in Hz, 0 when off
+  FXTime            repeatdelay;        // Delay before the first repeat, ns
+  FXTime            repeatinterval;     // Time between repeats, ns
+  FXTime            repeatdue;          // When the next repeat is due
+  FXbool            keyrepeat;          // A repeat is armed
   FXWaylandSurface* pointersurface;     // Surface the pointer is on
   FXWaylandSurface* keyboardsurface;    // Surface with the keyboard focus
   wl_output*        output;             // First output
@@ -322,6 +330,9 @@ void fxwaylandCloseSeat(FXWaylandApp* app);
 
 /// Find the surface that wraps a wl_surface
 FXWaylandSurface* fxwaylandSurfaceOf(FXWaylandApp* app,wl_surface* surface);
+
+/// Queue a key repeat event when its timer is due
+void fxwaylandKeyboardRepeat(FXWaylandApp* app);
 
 /// Keysym and text of a key code, with the modifiers of the keyboard applied
 FXuint fxwaylandKeySym(FXWaylandApp* app,FXuint key);
