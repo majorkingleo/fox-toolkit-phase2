@@ -765,9 +765,21 @@ long FXPopup::onCmdUnpost(FXObject*,FXSelector,void* ptr){
   }
 
 
+// Apply the current theme to a popup and its menu items; the popup is opened
+// again after a theme or skin switch and must not keep the old colors or
+// metrics from its previous opening
+static void applyPopupTheme(FXWindow *win,FXTheme *theme){
+  win->applyTheme(theme);
+  for(FXWindow *child=win->getFirst(); child; child=child->getNext()){
+    applyPopupTheme(child,theme);
+    }
+  }
+
+
 // Show popup and add to popup stack
 void FXPopup::show(){
   if(!(flags&FLAG_SHOWN)){
+    applyPopupTheme(this,getApp()->getTheme());
     FXShell::show();
     // Shape after the shell is shown: on Wayland the surface of a popup comes
     // into being there, and every show creates a new one, so the remembered
