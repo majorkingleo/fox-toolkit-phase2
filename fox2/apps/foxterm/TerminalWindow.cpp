@@ -648,13 +648,9 @@ const TerminalProfile& TerminalWindow::tabProfile(FXint index) const {
   }
 
 
-// Ask before closing a tab that still has a foreground job
-FXbool TerminalWindow::confirmCloseTab(FXint index){
-  FXString prompt;
-  if(!tabProfile(index).confirmClose) return true;
-  if(!tabs[index].view->hasForegroundJob()) return true;
-  prompt.format("The session \"%s\" is still running.\nClose the tab anyway?",tabs[index].title.text());
-  return FXMessageBox::question(this,MBOX_OK_CANCEL,"Close Tab","%s",prompt.text())==MBOX_CLICKED_OK;
+// Close a tab without asking about a running session
+FXbool TerminalWindow::confirmCloseTab(FXint){
+  return true;
   }
 
 
@@ -1431,23 +1427,9 @@ FXbool TerminalWindow::confirmCloseWindow(){
   }
 
 
-// Ask once for every running session of the process
+// Quit without asking about running sessions
 FXbool TerminalWindow::confirmQuit(){
-  FXint running=0;
-  FXint asked=0;
-  for(FXint w=0; w<(FXint)terminalwindows.size(); w++){
-    TerminalWindow *window=terminalwindows[w];
-    for(FXint i=0; i<(FXint)window->tabs.size(); i++){
-      if(window->tabs[i].view->hasForegroundJob()){
-        running++;
-        if(window->tabProfile(i).confirmClose) asked++;
-        }
-      }
-    }
-  if(asked==0) return true;
-  FXString prompt;
-  prompt.format("%d session%s still running.\nQuit FoxTerm anyway?",running,running==1 ? " is" : "s are");
-  return FXMessageBox::question(this,MBOX_QUIT_CANCEL,"Quit FoxTerm","%s",prompt.text())==MBOX_CLICKED_QUIT;
+  return true;
   }
 
 
