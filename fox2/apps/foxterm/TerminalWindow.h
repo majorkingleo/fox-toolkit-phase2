@@ -40,6 +40,7 @@
 namespace FX {
 class TerminalTabBar;
 class LcarsFrame;
+class FXButton;
 class LcarsPillButton;
 class LcarsPillMenuButton;
 }
@@ -120,6 +121,7 @@ protected:
   FXbool            statusmessage;     // footer line shows a status message
   HistoryDialog    *historydialog;     // non-modal session history window
   FXDialogBox      *formathelpdialog;  // currently open non-modal clock format help
+  FXButton         *fontlicensebutton; // license button of the open profile dialog
   FXIcon           *bigicon;           // application window icon
   FXIcon           *smallicon;         // application mini window icon
 protected:

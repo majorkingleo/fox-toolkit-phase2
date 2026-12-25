@@ -327,7 +327,7 @@ FXIMPLEMENT(TerminalWindow,FXMainWindow,TerminalWindowMap,ARRAYNUMBER(TerminalWi
 
 
 // Construct
-TerminalWindow::TerminalWindow(FXApp* a,const FXTerminalLaunch& l,const FXString& active,FXbool withtab,FXbool withrestore):FXMainWindow(a,"FoxTerm",nullptr,nullptr,DECOR_ALL,settingInt(a,"x",80),settingInt(a,"y",80),settingInt(a,"w",900),settingInt(a,"h",620)),frame(nullptr),launch(l),activeprofile(active),current(-1),contexttab(-1),themePreset(0),autostart(withtab),skin(SKIN_NORMAL),transparencyMode(TRANSPARENCY_OFF),backgroundOpacity(70),fontZoom(0),restore(withrestore),showTimestamps(true),idleGapSeconds(300),statusmessage(false),historydialog(nullptr),formathelpdialog(nullptr),transparencymenu(nullptr),bigicon(nullptr),smallicon(nullptr){
+TerminalWindow::TerminalWindow(FXApp* a,const FXTerminalLaunch& l,const FXString& active,FXbool withtab,FXbool withrestore):FXMainWindow(a,"FoxTerm",nullptr,nullptr,DECOR_ALL,settingInt(a,"x",80),settingInt(a,"y",80),settingInt(a,"w",900),settingInt(a,"h",620)),frame(nullptr),launch(l),activeprofile(active),current(-1),contexttab(-1),themePreset(0),autostart(withtab),skin(SKIN_NORMAL),transparencyMode(TRANSPARENCY_OFF),backgroundOpacity(70),fontZoom(0),restore(withrestore),showTimestamps(true),idleGapSeconds(300),statusmessage(false),historydialog(nullptr),formathelpdialog(nullptr),fontlicensebutton(nullptr),transparencymenu(nullptr),bigicon(nullptr),smallicon(nullptr){
   {
     FXRegistry& reg=a->reg();
     const FXchar* skinname=reg.readStringEntry("APPEARANCE","skin","lcars");
@@ -1777,7 +1777,14 @@ long TerminalWindow::onCmdSettings(FXObject*,FXSelector,void*){
     }
   FontLicenseTarget fontlicense(&dialog);
   fontlicense.combo=fontcombo;
-  new FXButton(row,"?\tLicense of the selected font",nullptr,&fontlicense,FontLicenseTarget::ID_LICENSE,FXuint(FRAME_RAISED)|FXuint(FRAME_THICK)|FXuint(LAYOUT_CENTER_Y)|FXuint(LAYOUT_FIX_WIDTH),0,0,26,0);
+  {
+    FXButton *licensebutton=new FXButton(row,"?\tLicense of the selected font",nullptr,&fontlicense,FontLicenseTarget::ID_LICENSE,FXuint(FRAME_RAISED)|FXuint(FRAME_THICK)|FXuint(LAYOUT_CENTER_Y)|FXuint(LAYOUT_FIX_WIDTH),0,0,26,0);
+    FXint cur=fontcombo->getCurrentItem();
+    FXString face=cur>0 ? fontcombo->getItem(cur) : FXString::null;
+    if(!bundledFontLicenseFile(face).empty()) licensebutton->enable();
+    else licensebutton->disable();
+    fontlicensebutton=licensebutton;
+    }
   row=new FXHorizontalFrame(body,LAYOUT_FILL_X);
   new FXLabel(row,"Scrollback:",nullptr,FXuint(LAYOUT_FIX_WIDTH)|FXuint(LAYOUT_CENTER_Y)|FXuint(JUSTIFY_RIGHT),0,0,140,0);
   scrollback=new FXSpinner(row,7,nullptr,0,FXuint(SPIN_NORMAL)|FXuint(LAYOUT_CENTER_Y));
@@ -1856,6 +1863,7 @@ long TerminalWindow::onCmdSettings(FXObject*,FXSelector,void*){
       if(tabs[i].profileid==profile->id) tabs[i].view->setFontFace(profile->fontFace);
       }
     }
+  fontlicensebutton=nullptr;
   return 1;
   }
 
@@ -1868,6 +1876,10 @@ long TerminalWindow::onCmdFontPreview(FXObject* sender,FXSelector,void*){
   if(!combo) return 1;
   fontindex=combo->getCurrentItem();
   face=fontindex>0 ? combo->getItem(fontindex) : FXString::null;
+  if(fontlicensebutton){
+    if(!bundledFontLicenseFile(face).empty()) fontlicensebutton->enable();
+    else fontlicensebutton->disable();
+    }
   for(size_t i=0; i<tabs.size(); i++){
     if(tabs[i].profileid==activeprofile) tabs[i].view->setFontFace(face);
     }
