@@ -283,6 +283,12 @@ public:
   /// Preview a font choice on the matching open tabs
   long onCmdFontPreview(FXObject*,FXSelector,void*);
 
+  /// Create a desktop shortcut or application menu entry
+  long onCmdCreateDesktopIcon(FXObject*,FXSelector,void*);
+  long onCmdCreateMenuEntry(FXObject*,FXSelector,void*);
+  long onUpdCreateShortcut(FXObject*,FXSelector,void*);
+  FXbool createShortcut(FXbool menuentry);
+
   /// Show the selected font size in the footer
   long onCmdFontZoom(FXObject*,FXSelector,void*);
 
@@ -445,6 +451,8 @@ public:
     ID_ABOUT,
     ID_QUIT,
     ID_FONT_PREVIEW,
+    ID_CREATE_DESKTOP_ICON,
+    ID_CREATE_MENU_ENTRY,
     ID_RAIL_RUN,
     ID_RAIL_CONFIGURE,
     ID_RAIL_CONFIGURE_RAIL,

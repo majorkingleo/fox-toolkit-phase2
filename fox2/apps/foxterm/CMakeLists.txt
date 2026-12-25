@@ -10,13 +10,24 @@ add_executable(foxterm
   RailShells_win32.cpp
   TerminalTabBar.cpp
   TerminalWindow.cpp
+  desktopicon.cpp
   main.cpp)
 target_link_libraries(foxterm PRIVATE FOX::FOX m)
+if(WIN32)
+  target_link_libraries(foxterm PRIVATE ole32 uuid shell32)
+endif()
 
 
 add_custom_command(TARGET foxterm POST_BUILD
   COMMAND ${CMAKE_COMMAND} -E copy_directory
           ${CMAKE_CURRENT_SOURCE_DIR}/fonts
-          $<TARGET_FILE_DIR:foxterm>/fonts)
+          $<TARGET_FILE_DIR:foxterm>/fonts
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different
+          ${CMAKE_CURRENT_SOURCE_DIR}/foxterm.png
+          $<TARGET_FILE_DIR:foxterm>/foxterm.png
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different
+          ${CMAKE_CURRENT_SOURCE_DIR}/foxterm.ico
+          $<TARGET_FILE_DIR:foxterm>/foxterm.ico)
 
 install(DIRECTORY fonts DESTINATION ${CMAKE_INSTALL_DATADIR}/foxterm)
+install(FILES foxterm.png foxterm.ico DESTINATION ${CMAKE_INSTALL_DATADIR}/foxterm)

@@ -25,6 +25,7 @@
 #include "LcarsFrame.h"
 #include "LcarsButton.h"
 #include "RailShells.h"
+#include "desktopicon.h"
 #include "HistoryDialog.h"
 #include "icons.h"
 #include <time.h>
@@ -274,6 +275,10 @@ FXDEFMAP(TerminalWindow) TerminalWindowMap[]={
   FXMAPFUNC(SEL_UPDATE,TerminalWindow::ID_RAIL_CONFIGURE_RAIL,TerminalWindow::onUpdRailConfigureRail),
   FXMAPFUNC(SEL_COMMAND,TerminalWindow::ID_FONT_PREVIEW,TerminalWindow::onCmdFontPreview),
   FXMAPFUNC(SEL_CHANGED,TerminalWindow::ID_FONT_PREVIEW,TerminalWindow::onCmdFontPreview),
+  FXMAPFUNC(SEL_COMMAND,TerminalWindow::ID_CREATE_DESKTOP_ICON,TerminalWindow::onCmdCreateDesktopIcon),
+  FXMAPFUNC(SEL_COMMAND,TerminalWindow::ID_CREATE_MENU_ENTRY,TerminalWindow::onCmdCreateMenuEntry),
+  FXMAPFUNC(SEL_UPDATE,TerminalWindow::ID_CREATE_DESKTOP_ICON,TerminalWindow::onUpdCreateShortcut),
+  FXMAPFUNC(SEL_UPDATE,TerminalWindow::ID_CREATE_MENU_ENTRY,TerminalWindow::onUpdCreateShortcut),
   FXMAPFUNCS(SEL_COMMAND,TerminalWindow::ID_BGOPACITY0,TerminalWindow::ID_BGOPACITY_LAST,TerminalWindow::onCmdBackgroundOpacity),
   FXMAPFUNCS(SEL_UPDATE,TerminalWindow::ID_BGOPACITY0,TerminalWindow::ID_BGOPACITY_LAST,TerminalWindow::onUpdBackgroundOpacity),
   FXMAPFUNC(SEL_COMMAND,TerminalWindow::ID_COPY,TerminalWindow::onCmdCopy),
@@ -390,6 +395,9 @@ TerminalWindow::TerminalWindow(FXApp* a,const FXTerminalLaunch& l,const FXString
   new FXMenuSeparator(mainmenu);
   new FXMenuCommand(mainmenu,"&Copy\tCtl-Shift-C",nullptr,this,ID_COPY);
   new FXMenuCommand(mainmenu,"&Paste\tCtl-Shift-V",nullptr,this,ID_PASTE);
+  new FXMenuSeparator(mainmenu);
+  new FXMenuCommand(mainmenu,"Create Desktop &Icon",nullptr,this,ID_CREATE_DESKTOP_ICON);
+  new FXMenuCommand(mainmenu,"Create &Menu Entry",nullptr,this,ID_CREATE_MENU_ENTRY);
   new FXMenuSeparator(mainmenu);
   new FXMenuCommand(mainmenu,"&About",nullptr,this,ID_ABOUT);
   new FXMenuCommand(mainmenu,"&Quit\tCtl-Q",nullptr,this,ID_QUIT);
@@ -1901,6 +1909,75 @@ long TerminalWindow::onCmdSettings(FXObject*,FXSelector,void*){
     }
   fontlicensebutton=nullptr;
   return 1;
+  }
+
+
+// An AppImage mounts the executable at a temporary path, so a launcher or
+// desktop file pointing at it would stop working after the run
+static FXbool runningFromAppImage(){
+  const FXchar* image=getenv("APPIMAGE");
+  const FXchar* dir=getenv("APPDIR");
+  return (image && *image) || (dir && *dir);
+  }
+
+
+// Locate the launcher icon next to the executable or in the install data dir
+static FXString foxtermIconPath(){
+#if defined(WIN32)
+  const FXchar* name="foxterm.ico";
+#else
+  const FXchar* name="foxterm.png";
+#endif
+  FXString dir(executableDirectory().c_str());
+  FXString candidates[6];
+  FXint count=0;
+  candidates[count++]=dir+PATHSEPSTRING+name;
+  candidates[count++]=dir+PATHSEPSTRING+".."+PATHSEPSTRING+"share"+PATHSEPSTRING+"foxterm"+PATHSEPSTRING+name;
+  candidates[count++]=dir+PATHSEPSTRING+".."+PATHSEPSTRING+".."+PATHSEPSTRING+"share"+PATHSEPSTRING+"foxterm"+PATHSEPSTRING+name;
+  candidates[count++]=FXString(PATHSEPSTRING)+"usr"+PATHSEPSTRING+"local"+PATHSEPSTRING+"share"+PATHSEPSTRING+"foxterm"+PATHSEPSTRING+name;
+  candidates[count++]=FXString(PATHSEPSTRING)+"usr"+PATHSEPSTRING+"share"+PATHSEPSTRING+"foxterm"+PATHSEPSTRING+name;
+  for(FXint i=0; i<count; i++){
+    if(FXStat::isFile(candidates[i])) return candidates[i];
+    }
+  return FXString::null;
+  }
+
+
+// Create a desktop icon or application menu entry for this executable
+FXbool TerminalWindow::createShortcut(FXbool menuentry){
+  std::string iconfile;
+  DesktopIconResult result;
+  FXString text;
+  if(runningFromAppImage()) return false;
+  iconfile=foxtermIconPath().text();
+  result=menuentry ? createMenuEntry(executablePath(),iconfile) : createDesktopIcon(executablePath(),iconfile);
+  if(!result.ok){
+    FXMessageBox::error(this,MBOX_OK,"Shortcut","%s",result.error.c_str());
+    text.format("Could not create the %s: %s",menuentry ? "menu entry" : "desktop icon",result.error.c_str());
+    showStatus(text);
+    return false;
+    }
+  text.format("%s created: %s",menuentry ? "Menu entry" : "Desktop icon",result.path.c_str());
+  showStatus(text);
+  return true;
+  }
+
+
+long TerminalWindow::onCmdCreateDesktopIcon(FXObject*,FXSelector,void*){
+  createShortcut(false);
+  return 1;
+  }
+
+
+long TerminalWindow::onCmdCreateMenuEntry(FXObject*,FXSelector,void*){
+  createShortcut(true);
+  return 1;
+  }
+
+
+// Desktop and menu shortcuts are unavailable inside an AppImage
+long TerminalWindow::onUpdCreateShortcut(FXObject* sender,FXSelector,void*){
+  return setEnabled(sender,this,!runningFromAppImage());
   }
 
 

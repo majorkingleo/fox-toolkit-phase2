@@ -50,6 +50,17 @@ belongs to the child and Shift+right click still opens the menu. A right click
 on a tab opens Duplicate, Rename, Detach, Close and Close Others for that tab;
 the entries are disabled when the press is on the empty part of the strip.
 \fBReset Terminal\fR clears the scrollback as the terminal reset sequence does.
+.SH DESKTOP SHORTCUTS
+The menu has \fBCreate Desktop Icon\fR and \fBCreate Menu Entry\fR commands.
+On Windows they write \fBFoxTerm.lnk\fR with the shell link API to the user's
+desktop or Start Menu, using the \fBfoxterm.ico\fR icon next to the executable.
+On Linux they write a freedesktop.org \fBFoxTerm.desktop\fR launcher for the
+desktop or \fB$XDG_DATA_HOME/applications\fR; the desktop folder is found with
+\fBxdg-user-dir DESKTOP\fR so localised KDE layouts work. The launcher name,
+\fBStartupWMClass=FoxTerm\fR and the app id match, so Plasma and GNOME pair the
+running window with the launcher and show the right icon; Plasma's menu cache
+is refreshed with \fBkbuildsycoca6\fR or \fBkbuildsycoca5\fR when present. Both
+commands are disabled when running from an AppImage.
 .SH SESSION RESTORE
 On a normal exit FoxTerm stores the open tabs in the
 \fB[SETTINGS] activeProfile\fR and \fB[RESTORE]\fR registry sections: the
