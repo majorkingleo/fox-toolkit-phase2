@@ -230,7 +230,7 @@ FXIMPLEMENT(TerminalWindow,FXMainWindow,TerminalWindowMap,ARRAYNUMBER(TerminalWi
 
 
 // Construct
-TerminalWindow::TerminalWindow(FXApp* a,const FXTerminalLaunch& l,const FXString& active,FXbool withtab,FXbool withrestore):FXMainWindow(a,"FoxTerm",nullptr,nullptr,DECOR_ALL,settingInt(a,"x",80),settingInt(a,"y",80),settingInt(a,"w",900),settingInt(a,"h",620)),frame(nullptr),launch(l),activeprofile(active),current(-1),contexttab(-1),themePreset(0),autostart(withtab),skin(SKIN_NORMAL),transparencyMode(TRANSPARENCY_OFF),backgroundOpacity(100),fontZoom(0),restore(withrestore),showTimestamps(true),idleGapSeconds(300),statusmessage(false),historydialog(nullptr),formathelpdialog(nullptr),transparencymenu(nullptr),bigicon(nullptr),smallicon(nullptr){
+TerminalWindow::TerminalWindow(FXApp* a,const FXTerminalLaunch& l,const FXString& active,FXbool withtab,FXbool withrestore):FXMainWindow(a,"FoxTerm",nullptr,nullptr,DECOR_ALL,settingInt(a,"x",80),settingInt(a,"y",80),settingInt(a,"w",900),settingInt(a,"h",620)),frame(nullptr),launch(l),activeprofile(active),current(-1),contexttab(-1),themePreset(0),autostart(withtab),skin(SKIN_NORMAL),transparencyMode(TRANSPARENCY_OFF),backgroundOpacity(70),fontZoom(0),restore(withrestore),showTimestamps(true),idleGapSeconds(300),statusmessage(false),historydialog(nullptr),formathelpdialog(nullptr),transparencymenu(nullptr),bigicon(nullptr),smallicon(nullptr){
   {
     FXRegistry& reg=a->reg();
     const FXchar* skinname=reg.readStringEntry("APPEARANCE","skin","lcars");
@@ -368,10 +368,10 @@ TerminalWindow::TerminalWindow(FXApp* a,const FXTerminalLaunch& l,const FXString
     // 100% is visually identical to the old Off mode
     transparencyMode=TRANSPARENCY_BACKGROUND;
     if(reg.existingEntry("APPEARANCE","backgroundOpacity")){
-      backgroundOpacity=FXCLAMP(0,reg.readIntEntry("APPEARANCE","backgroundOpacity",100),100);
+      backgroundOpacity=FXCLAMP(0,reg.readIntEntry("APPEARANCE","backgroundOpacity",70),100);
       }
     else if(reg.existingEntry("APPEARANCE","opacity")){
-      backgroundOpacity=FXCLAMP(0,reg.readIntEntry("APPEARANCE","opacity",100),100);
+      backgroundOpacity=FXCLAMP(0,reg.readIntEntry("APPEARANCE","opacity",70),100);
       }
     fontZoom=reg.readIntEntry("APPEARANCE","fontZoom",0);
     }
