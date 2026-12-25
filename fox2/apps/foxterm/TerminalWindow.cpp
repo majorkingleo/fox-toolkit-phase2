@@ -506,15 +506,21 @@ void TerminalWindow::create(){
     if(restore && loadRestoredTabs(active)){
       autostart=false;
       selectTab(FXCLAMP(0,active,(FXint)tabs.size()-1));
+      forcePaintTree(this);
       return;
       }
     if(!addTab(launch)){
       showStatus("Could not start the shell");
+      forcePaintTree(this);
       return;
       }
     }
   autostart=false;
   selectTab(0);
+  // Paint the window and the first terminal before the event loop returns so
+  // the first composed frame is the finished LCARS window, including the
+  // per-pixel alpha corners of the terminal background
+  forcePaintTree(this);
   }
 
 
@@ -2339,6 +2345,10 @@ void TerminalWindow::applySkin(){
   // The LCARS frame draws its own title bar and resize edges, but the
   // compositor still needs DECOR_RESIZE so maximize and resize requests work
   setDecorations(on ? DECOR_RESIZE : DECOR_ALL);
+  if(frame) frame->setBackColor(on ? Lcars::black() : getApp()->getTheme()->color(ROLE_WINDOW_BG));
+  if(contents) contents->setBackColor(on ? Lcars::black() : getApp()->getTheme()->color(ROLE_WINDOW_BG));
+  if(tabrow) tabrow->setBackColor(on ? Lcars::black() : getApp()->getTheme()->color(ROLE_WINDOW_BG));
+  if(switcher) switcher->setBackColor(on ? Lcars::black() : getApp()->getTheme()->color(ROLE_WINDOW_BG));
   if(frame) frame->setLcars(on);
   if(tabbar) tabbar->setLcars(on);
   if(newbutton) newbutton->setLcars(on);

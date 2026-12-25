@@ -372,6 +372,10 @@ void presentAlphaShell(FXAlphaShell* s){
   blend.SourceConstantAlpha=255;
   blend.AlphaFormat=AC_SRC_ALPHA;
   UpdateLayeredWindow(s->shell,nullptr,&dst,&size,presentdc,&src,0,&blend,ULW_ALPHA);
+  // A rounded shell is cut in the bitmap, not by a region; the region is only
+  // dropped once the first masked frame has been presented, so the window
+  // never shows its unpainted rectangular surface in between
+  fxwin32SyncRegion((FXID)s->shell);
   }
 
 
@@ -442,7 +446,6 @@ void fxwin32AlphaSetWidget(FXID window,FXbool on){
     if(!s->dc){ delete s; return; }
     if(!resizeAlphaShell(s)){ destroyAlphaShell(s); return; }
     SetProp(shell,FXALPHASHELLPROP,(HANDLE)s);
-    fxwin32SyncRegion(shell);       // A rounded shell is cut in the bitmap, not by a region
 
     // Whole-window opacity (SetLayeredWindowAttributes) and UpdateLayeredWindow exclude each other:
     // drop the layered state of the window opacity mode before the shell presents its own bitmap
