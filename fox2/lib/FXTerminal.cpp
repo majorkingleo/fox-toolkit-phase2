@@ -287,15 +287,14 @@ FXTerminalColorScheme::FXTerminalColorScheme(){
   }
 
 
-// Pick a readable default foreground on a colored background: the default
-// text color can be as bright as the background when an application sets only
-// a background color
-static FXColor readableDefaultColor(FXColor fg,FXColor bg){
+// Pick a readable foreground on a colored background: a background set by an
+// application can have nearly the brightness of its foreground (for example
+// blue on green in dircolors), so fall back to black or white
+static FXColor readableColor(FXColor fg,FXColor bg){
   FXint fgb=(FXREDVAL(fg)*299+FXGREENVAL(fg)*587+FXBLUEVAL(fg)*114)/1000;
   FXint bgb=(FXREDVAL(bg)*299+FXGREENVAL(bg)*587+FXBLUEVAL(bg)*114)/1000;
-  if(bgb>128 && fgb>128) return FXRGB(0,0,0);
-  if(bgb<80 && fgb<80) return FXRGB(255,255,255);
-  return fg;
+  if(FXABS(fgb-bgb)>=120) return fg;
+  return bgb>128 ? FXRGB(0,0,0) : FXRGB(255,255,255);
   }
 
 
@@ -1981,8 +1980,8 @@ long FXTerminal::onPaint(FXObject*,FXSelector,void* ptr){
       if(x>event->rect.x+event->rect.w) break;
       fg=resolveColor(priv,cell.fg,priv->defaultfg);
       bg=resolveColor(priv,cell.bg,priv->defaultbg);
-      if(cell.fg==TERMCOLOR_DEFAULT_FG) fg=readableDefaultColor(fg,bg);
       if(cell.attr&TERMATTR_REVERSE){ FXColor t=fg; fg=bg; bg=t; }
+      if(cell.bg!=TERMCOLOR_DEFAULT_BG || (cell.attr&TERMATTR_REVERSE)) fg=readableColor(fg,bg);
       if(isSelected(priv,r,c)){ fg=priv->seltextcolor; bg=priv->selbackcolor; }
       text=cellTextAt(priv,r,c);
 
@@ -2005,8 +2004,8 @@ long FXTerminal::onPaint(FXObject*,FXSelector,void* ptr){
           if(usesFallback(priv,neighbor) || !advancesOneCell(priv,neighbor)) break;
           nfg=resolveColor(priv,neighbor.fg,priv->defaultfg);
           nbg=resolveColor(priv,neighbor.bg,priv->defaultbg);
-          if(neighbor.fg==TERMCOLOR_DEFAULT_FG) nfg=readableDefaultColor(nfg,nbg);
           if(neighbor.attr&TERMATTR_REVERSE){ FXColor t=nfg; nfg=nbg; nbg=t; }
+          if(neighbor.bg!=TERMCOLOR_DEFAULT_BG || (neighbor.attr&TERMATTR_REVERSE)) nfg=readableColor(nfg,nbg);
           if(isSelected(priv,r,c2)){ nfg=priv->seltextcolor; nbg=priv->selbackcolor; }
           if(nfg!=fg || nbg!=bg) break;
           piece=cellTextAt(priv,r,c2);
