@@ -270,6 +270,24 @@ static FXbool alphaMasksCorners(HWND window){
   }
 
 
+// Suppress the DWM frame a resizable window gets on Windows 11: the thin
+// border and the system rounding would otherwise show around the rounded
+// window region of a shaped shell
+static void applyDwmShape(HWND window){
+  typedef HRESULT (WINAPI *DWMSETWINDOWATTRIBUTEPROC)(HWND,DWORD,LPCVOID,DWORD);
+  HMODULE dwm=LoadLibraryA("dwmapi.dll");
+  DWMSETWINDOWATTRIBUTEPROC setattribute;
+  if(!dwm) return;
+  setattribute=(DWMSETWINDOWATTRIBUTEPROC)GetProcAddress(dwm,"DwmSetWindowAttribute");
+  if(setattribute){
+    DWORD corner=1;                 // DWMWCP_DONOTROUND
+    DWORD border=0xFFFFFFFEu;       // DWMWA_COLOR_NONE
+    setattribute(window,33,&corner,sizeof(corner));
+    setattribute(window,34,&border,sizeof(border));
+    }
+  }
+
+
 // Build the window region from the client-space rounded rectangle and the
 // current non-client offset
 static void applyCornerRadius(HWND window,FXCornerRadius *cr){
@@ -278,6 +296,7 @@ static void applyCornerRadius(HWND window,FXCornerRadius *cr){
   fxclientOffset(window,dx,dy);
   cr->offx=dx;
   cr->offy=dy;
+  if(GetAncestor(window,GA_ROOT)==window) applyDwmShape(window);
   if(alphaMasksCorners(window)){
     cr->region=false;
     SetWindowRgn(window,nullptr,false);
