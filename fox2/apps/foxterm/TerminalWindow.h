@@ -449,6 +449,9 @@ public:
     };
 public:
 
+  /// Register the fixed width fonts bundled with FoxTerm
+  static void registerBundledFonts();
+
   /// Destructor
   virtual ~TerminalWindow();
   };

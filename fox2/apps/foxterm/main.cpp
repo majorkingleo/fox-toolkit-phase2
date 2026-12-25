@@ -182,6 +182,7 @@ int main(int argc,char* argv[]){
     theme.setBonaFidesDark();
     application.setTheme(theme);
     }
+  TerminalWindow::registerBundledFonts();
   {
     Profiles profiles;
     FXint selected;

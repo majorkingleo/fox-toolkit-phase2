@@ -141,29 +141,34 @@ static FXString joinPath(const FXString& dir,const FXString& name){
   }
 
 
-// Locate Antonio in the bundled font directory
-static FXString findLcarsTitleFontFile(){
+// Locate a file in the bundled font directory
+FXString LcarsFrame::findFontFile(const FXString& relative){
   const FXchar* env=getenv("FOXTERM_FONT_DIR");
-  FXString rel=joinPath("Antonio","Antonio[wght].ttf");
   FXString exe=FXSystem::getExecFilename();
   FXString dir=exe.empty() ? FXString::null : FXPath::directory(exe);
   FXString candidates[10];
   FXint count=0;
   if(env && env[0]){
-    candidates[count++]=joinPath(FXString(env),rel);
-    candidates[count++]=joinPath(joinPath(FXString(env),"fonts"),rel);
+    candidates[count++]=joinPath(FXString(env),relative);
+    candidates[count++]=joinPath(joinPath(FXString(env),"fonts"),relative);
     }
   if(!dir.empty()){
-    candidates[count++]=joinPath(joinPath(dir,"fonts"),rel);
-    candidates[count++]=joinPath(joinPath(joinPath(dir,".."),"fonts"),rel);
-    candidates[count++]=joinPath(joinPath(joinPath(joinPath(dir,".."),"share"),"foxterm"),joinPath("fonts",rel));
+    candidates[count++]=joinPath(joinPath(dir,"fonts"),relative);
+    candidates[count++]=joinPath(joinPath(joinPath(dir,".."),"fonts"),relative);
+    candidates[count++]=joinPath(joinPath(joinPath(joinPath(dir,".."),"share"),"foxterm"),joinPath("fonts",relative));
     }
-  candidates[count++]=joinPath(joinPath("/usr/local/share/foxterm","fonts"),rel);
-  candidates[count++]=joinPath(joinPath("/usr/share/foxterm","fonts"),rel);
+  candidates[count++]=joinPath(joinPath("/usr/local/share/foxterm","fonts"),relative);
+  candidates[count++]=joinPath(joinPath("/usr/share/foxterm","fonts"),relative);
   for(FXint i=0; i<count; i++){
     if(FXStat::isFile(candidates[i])) return candidates[i];
     }
   return FXString::null;
+  }
+
+
+// Locate Antonio in the bundled font directory
+static FXString findLcarsTitleFontFile(){
+  return LcarsFrame::findFontFile(joinPath("Antonio","Antonio[wght].ttf"));
   }
 
 

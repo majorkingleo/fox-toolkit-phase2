@@ -154,6 +154,9 @@ public:
   /// Show a history row time in the footer clock; 0 shows the current time
   void setHistoryTime(FXTime time);
 
+  /// Locate a file relative to the bundled fonts directory
+  static FXString findFontFile(const FXString& relative);
+
   /// Default configuration of a rail entry (left slots then bottom slots)
   static void defaultRailEntry(FXint slot,LcarsRailEntry& entry);
 

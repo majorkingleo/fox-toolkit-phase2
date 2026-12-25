@@ -593,7 +593,7 @@ static const FXchar* const terminalfaces[]={
   "DejaVu Sans Mono","Droid Sans Mono","Fira Code","Fira Mono","Hack",
   "IBM Plex Mono","Inconsolata","JetBrains Mono","Liberation Mono",
   "Lucida Console","Menlo","Meslo LG L","Meslo LG M","Meslo LG S","Monaco",
-  "Noto Sans Mono","PT Mono","Roboto Mono","SF Mono","Source Code Pro",
+  "Noto Sans Mono","PT Mono","Roboto Mono","SF Mono","Share Tech Mono","Source Code Pro",
   "Terminus","Ubuntu Mono","Victor Mono"
   };
 

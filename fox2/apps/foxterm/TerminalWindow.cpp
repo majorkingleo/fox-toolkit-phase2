@@ -44,6 +44,103 @@ static FXString formatHistoryTime(FXTime stamp){
   }
 
 
+// Register the fixed width fonts shipped in the FoxTerm fonts directory
+void TerminalWindow::registerBundledFonts(){
+  static const FXchar* files[]={
+    "FiraCode/FiraCode[wght].ttf",
+    "Hack/Hack-Regular.ttf",
+    "Hack/Hack-Bold.ttf",
+    "Hack/Hack-Italic.ttf",
+    "JetBrainsMono/JetBrainsMono[wght].ttf",
+    "ShareTechMono/ShareTechMono-Regular.ttf"
+    };
+  for(FXuint i=0; i<ARRAYNUMBER(files); i++){
+    FXString file=LcarsFrame::findFontFile(files[i]);
+    if(!file.empty()) FXFont::addFontFile(file);
+    }
+  }
+
+
+// Return the license file of a fixed width font shipped with FoxTerm
+static FXString bundledFontLicenseFile(const FXString& face){
+  static const struct {
+    const FXchar *face;
+    const FXchar *file;
+    } licenses[]={
+    {"Fira Code","FiraCode/OFL.txt"},
+    {"Hack","Hack/LICENSE.md"},
+    {"JetBrains Mono","JetBrainsMono/OFL.txt"},
+    {"Share Tech Mono","ShareTechMono/OFL.txt"}
+    };
+  FXString wanted=face.before('[').trimEnd();
+  if(wanted.empty()) return FXString::null;
+  for(FXuint i=0; i<ARRAYNUMBER(licenses); i++){
+    if(FXString::comparecase(wanted.text(),licenses[i].face)==0) return LcarsFrame::findFontFile(licenses[i].file);
+    }
+  return FXString::null;
+  }
+
+
+// Open a dialog with the license text of a bundled font
+static void showFontLicense(FXWindow* owner,const FXString& face){
+  FXString path=bundledFontLicenseFile(face);
+  FXString text;
+  FXFile file;
+  if(path.empty()){
+    FXMessageBox::information(owner,MBOX_OK,"Font License","The selected font is not shipped with FoxTerm.");
+    return;
+    }
+  if(file.open(path,FXIO::Reading)){
+    FXchar buffer[4096];
+    FXival n;
+    while((n=file.readBlock(buffer,sizeof(buffer)))>0) text.append(buffer,(FXint)n);
+    }
+  if(text.empty()){
+    FXMessageBox::warning(owner,MBOX_OK,"Font License","Could not read %s",path.text());
+    return;
+    }
+  // FXText takes plain newlines; the license files may carry CRLF line ends
+  FXString normalized;
+  for(FXint i=0; i<text.length(); i++){
+    FXchar ch=text[i];
+    if(ch=='\r'){
+      if(i+1<text.length() && text[i+1]=='\n') continue;
+      ch='\n';
+      }
+    normalized+=ch;
+    }
+  FXDialogBox dialog(owner,FXString("Font License - ")+face,FXuint(DECOR_TITLE)|FXuint(DECOR_BORDER)|FXuint(DECOR_RESIZE)|FXuint(DECOR_CLOSE),0,0,720,560);
+  FXVerticalFrame *body=new FXVerticalFrame(&dialog,FXuint(LAYOUT_FILL_X)|FXuint(LAYOUT_FILL_Y),0,0,0,0,8,8,8,8,6,6);
+  FXText *view=new FXText(body,nullptr,0,FXuint(TEXT_READONLY)|FXuint(TEXT_WORDWRAP)|FXuint(LAYOUT_FILL_X)|FXuint(LAYOUT_FILL_Y));
+  view->setVisibleRows(30);
+  view->setVisibleColumns(80);
+  view->setText(normalized);
+  FXHorizontalFrame *buttons=new FXHorizontalFrame(body,FXuint(LAYOUT_FILL_X)|FXuint(PACK_UNIFORM_WIDTH));
+  FXButton *close=new FXButton(buttons,"&Close",nullptr,&dialog,FXDialogBox::ID_CANCEL,FXuint(BUTTON_INITIAL)|FXuint(BUTTON_DEFAULT)|FXuint(FRAME_RAISED)|FXuint(FRAME_THICK)|FXuint(LAYOUT_RIGHT));
+  close->setFocus();
+  dialog.execute(PLACEMENT_OWNER);
+  }
+
+
+// Button target that opens the license of the font selected in the combo
+class FontLicenseTarget : public FXObject {
+public:
+  enum { ID_LICENSE=1 };
+  FXWindow *owner;
+  FXComboBox *combo;
+  FontLicenseTarget(FXWindow* o=nullptr):FXObject(),owner(o),combo(nullptr){}
+  long handle(FXObject*,FXSelector sel,void*){
+    if(FXSELTYPE(sel)==SEL_COMMAND && FXSELID(sel)==ID_LICENSE){
+      FXString face;
+      if(combo && combo->getCurrentItem()>0) face=combo->getItem(combo->getCurrentItem());
+      showFontLicense(owner,face);
+      return 1;
+      }
+    return 0;
+    }
+  };
+
+
 // Return the destination argument of a foreground ssh command line, or empty
 static FXString sshDestination(const FXString& command){
   std::vector<FXString> args;
@@ -1678,6 +1775,9 @@ long TerminalWindow::onCmdSettings(FXObject*,FXSelector,void*){
     FXint fontindex=FXTerminal::findTerminalFont(profile->fontFace);
     if(fontindex>=0) fontcombo->setCurrentItem(fontindex+1);
     }
+  FontLicenseTarget fontlicense(&dialog);
+  fontlicense.combo=fontcombo;
+  new FXButton(row,"?\tLicense of the selected font",nullptr,&fontlicense,FontLicenseTarget::ID_LICENSE,FXuint(FRAME_RAISED)|FXuint(FRAME_THICK)|FXuint(LAYOUT_CENTER_Y)|FXuint(LAYOUT_FIX_WIDTH),0,0,26,0);
   row=new FXHorizontalFrame(body,LAYOUT_FILL_X);
   new FXLabel(row,"Scrollback:",nullptr,FXuint(LAYOUT_FIX_WIDTH)|FXuint(LAYOUT_CENTER_Y)|FXuint(JUSTIFY_RIGHT),0,0,140,0);
   scrollback=new FXSpinner(row,7,nullptr,0,FXuint(SPIN_NORMAL)|FXuint(LAYOUT_CENTER_Y));
