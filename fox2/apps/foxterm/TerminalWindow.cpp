@@ -174,6 +174,7 @@ FXDEFMAP(TerminalWindow) TerminalWindowMap[]={
   FXMAPFUNC(SEL_COMMAND,TerminalWindow::ID_RAIL_CLEAR,TerminalWindow::onCmdRailClear),
   FXMAPFUNC(SEL_COMMAND,TerminalWindow::ID_RAIL_FORMAT_HELP,TerminalWindow::onCmdRailFormatHelp),
   FXMAPFUNC(SEL_UPDATE,TerminalWindow::ID_RAIL_CLEAR,TerminalWindow::onUpdRailClear),
+  FXMAPFUNC(SEL_UPDATE,TerminalWindow::ID_RAIL_CONFIGURE_RAIL,TerminalWindow::onUpdRailConfigureRail),
   FXMAPFUNC(SEL_COMMAND,TerminalWindow::ID_FONT_PREVIEW,TerminalWindow::onCmdFontPreview),
   FXMAPFUNC(SEL_CHANGED,TerminalWindow::ID_FONT_PREVIEW,TerminalWindow::onCmdFontPreview),
   FXMAPFUNCS(SEL_COMMAND,TerminalWindow::ID_BGOPACITY0,TerminalWindow::ID_BGOPACITY_LAST,TerminalWindow::onCmdBackgroundOpacity),
@@ -2214,7 +2215,7 @@ public:
 // Configure the number of buttons (and the width) of the left or bottom rail
 long TerminalWindow::onCmdRailConfigureRail(FXObject*,FXSelector,void*){
   FXint slot=frame->getRailMenuSlot();
-  if(slot<0 || slot>=LCARS_RAIL_TOTAL_SLOTS) return 1;
+  if(slot<0 || slot>=LCARS_RAIL_HEADER_SLOT) return 1;
   FXbool bottom=(slot>=LCARS_RAIL_SLOTS && slot<LCARS_RAIL_HEADER_SLOT);
   FXDialogBox dialog(this,bottom ? "Configure Bottom Rail" : "Configure Left Rail",FXuint(DECOR_TITLE)|FXuint(DECOR_BORDER));
   FXVerticalFrame *body=new FXVerticalFrame(&dialog,FXuint(LAYOUT_FILL_X)|FXuint(LAYOUT_FILL_Y),0,0,0,0,8,8,8,8,6,6);
@@ -2274,6 +2275,14 @@ static FXbool mandatoryRailSlot(FXint slot){
 // Clear is not offered for the mandatory corner entries
 long TerminalWindow::onUpdRailClear(FXObject* sender,FXSelector,void*){
   return setEnabled(sender,this,!mandatoryRailSlot(frame->getRailMenuSlot()));
+  }
+
+
+// Configure Rail applies to the left and bottom rails; the header corner and
+// the right rail block have no count or width
+long TerminalWindow::onUpdRailConfigureRail(FXObject* sender,FXSelector,void*){
+  FXint slot=frame->getRailMenuSlot();
+  return setEnabled(sender,this,0<=slot && slot<LCARS_RAIL_HEADER_SLOT);
   }
 
 

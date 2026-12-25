@@ -276,6 +276,7 @@ public:
   long onCmdRailClear(FXObject*,FXSelector,void*);
   long onCmdRailFormatHelp(FXObject*,FXSelector,void*);
   long onUpdRailClear(FXObject*,FXSelector,void*);
+  long onUpdRailConfigureRail(FXObject*,FXSelector,void*);
 
   /// Preview a font choice on the matching open tabs
   long onCmdFontPreview(FXObject*,FXSelector,void*);
