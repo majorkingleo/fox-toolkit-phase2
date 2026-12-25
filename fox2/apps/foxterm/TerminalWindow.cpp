@@ -1983,7 +1983,7 @@ void TerminalWindow::loadRail(){
     frame->setRailEntry(i,e);
     }
   frame->setLeftCount(reg.readIntEntry("LCARS_RAIL","leftcount",LCARS_RAIL_SLOTS));
-  frame->setBottomCount(reg.readIntEntry("LCARS_RAIL","bottomcount",LCARS_BOTTOM_SLOTS));
+  frame->setBottomCount(reg.readIntEntry("LCARS_RAIL","bottomcount",LCARS_BOTTOM_DEFAULT));
   frame->setLeftWidth(reg.readIntEntry("LCARS_RAIL","leftwidth",0));
   if(firstsetup){
     FXint count=resetLeftRailShells(frame);

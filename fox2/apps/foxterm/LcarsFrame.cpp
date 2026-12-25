@@ -78,7 +78,7 @@ LcarsFrame::LcarsFrame(FXComposite* p,FXuint opts,FXint x,FXint y,FXint w,FXint 
   railFont=nullptr;
   titleFontDpi=0;
   leftcount=LCARS_RAIL_SLOTS;
-  bottomcount=LCARS_BOTTOM_SLOTS;
+  bottomcount=LCARS_BOTTOM_DEFAULT;
   leftwidth=0;
   flags|=FLAG_ENABLED|FLAG_SHOWN;
   }
@@ -88,7 +88,7 @@ LcarsFrame::LcarsFrame(FXComposite* p,FXuint opts,FXint x,FXint y,FXint w,FXint 
 // access captions on the bottom
 void LcarsFrame::defaultRailEntry(FXint slot,LcarsRailEntry& entry){
   static const FXchar* bottomlabels[LCARS_BOTTOM_SLOTS]={
-    "LCARS // FOXTERM","DATE","TAB","PROFILE","FOOTER" };
+    "LCARS // FOXTERM","DATE","","","FOOTER" };
   entry=LcarsRailEntry();
   if(slot<0 || slot>=LCARS_RAIL_TOTAL_SLOTS) return;
   if(slot==LCARS_RAIL_HEADER_SLOT){
@@ -124,12 +124,9 @@ void LcarsFrame::defaultRailEntry(FXint slot,LcarsRailEntry& entry){
     entry.type=LCARS_RAIL_CLOCK;
     entry.format=FXString::null;
     }
-  else if(b==2) entry.type=LCARS_RAIL_TABS;
-  else if(b==3) entry.type=LCARS_RAIL_PROFILE;
-  else if(b==LCARS_BOTTOM_SLOTS-1){
-    // Rightmost footer widget: shows history time when scrolled, else label
+  else if(b==2 || b==LCARS_BOTTOM_SLOTS-1){
+    // Footer widget: shows history time when scrolled, else label
     entry.type=LCARS_RAIL_FOOTER;
-    entry.label="FOOTER";
     entry.format=FXString::null;
     }
   }
