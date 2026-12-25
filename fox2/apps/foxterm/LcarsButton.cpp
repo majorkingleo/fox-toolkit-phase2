@@ -56,8 +56,9 @@ long LcarsPillButton::onPaint(FXObject* sender,FXSelector sel,void* ptr){
   FXDCWindow dc(this,event);
   FXFont *f=font ? font : getApp()->getRoleFont(FONT_UI,getWindowDPI());
   FXColor face=pillColor;
+  FXbool down=(state==STATE_DOWN || (flags&FLAG_PRESSED));
   if(!isEnabled()) face=Lcars::dim();
-  else if(state==STATE_DOWN || (flags&FLAG_PRESSED)) face=Lcars::gold();
+  else if(down) face=Lcars::flash();
   else if(underCursor()) face=Lcars::peach();
   // Same vertical inset as the LCARS tab bars, so the pill matches their height
   FXint inset=(FXint)(3*getDisplayScale()+0.5);
@@ -72,7 +73,7 @@ long LcarsPillButton::onPaint(FXObject* sender,FXSelector sel,void* ptr){
     FXint tx=FXMAX(0,(width-tw)/2);
     FXint ty=inset+(pillh+f->getFontAscent()-f->getFontDescent())/2;
     dc.setFont(f);
-    dc.setForeground(Lcars::ink());
+    dc.setForeground(down ? Lcars::black() : Lcars::ink());
     dc.drawText(tx,ty,label);
     }
   return 1;
@@ -171,9 +172,12 @@ long LcarsPillMenuButton::onPaint(FXObject* sender,FXSelector sel,void* ptr){
   FXDCWindow dc(this,event);
   FXFont *f=font ? font : getApp()->getRoleFont(FONT_UI,getWindowDPI());
   FXColor face=pillColor;
+  FXbool down=(state==STATE_DOWN || (flags&FLAG_PRESSED));
   if(!isEnabled()) face=Lcars::dim();
+  else if(down) face=Lcars::flash();
   else if(state) face=Lcars::gold();
   else if(underCursor()) face=Lcars::peach();
+  FXColor textcolor=down ? Lcars::black() : Lcars::ink();
   if(rail){
     // Flat block with a small arrow on top and the label as stacked capitals
     FXFont *rf=railFont ? railFont : f;
@@ -181,7 +185,7 @@ long LcarsPillMenuButton::onPaint(FXObject* sender,FXSelector sel,void* ptr){
     dc.fillRectangle(0,0,width,height);
     dc.setForeground(face);
     dc.fillRectangle(0,0,width,height);
-    dc.setForeground(Lcars::ink());
+    dc.setForeground(textcolor);
     FXint aw=FXMAX(5,width/4);
     FXint ah=FXMAX(5,aw);
     FXint ay=FXMAX(3,width/6);
@@ -236,7 +240,7 @@ long LcarsPillMenuButton::onPaint(FXObject* sender,FXSelector sel,void* ptr){
     FXint total=tw+aw+gap;
     FXint start=FXMAX(2,(width-total)/2);
     FXint cy=height/2;
-    dc.setForeground(Lcars::ink());
+    dc.setForeground(textcolor);
     FXPoint points[3];
     points[0].x=(FXshort)(start);
     points[0].y=(FXshort)(cy-aw/2);

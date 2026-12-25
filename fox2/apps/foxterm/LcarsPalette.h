@@ -26,6 +26,7 @@ inline FXColor orange(){ return FXRGB(240,120,32); }
 inline FXColor peach(){ return FXRGB(255,180,122); }
 inline FXColor gold(){ return FXRGB(255,214,112); }
 inline FXColor paleYellow(){ return FXRGB(255,231,160); }
+inline FXColor flash(){ return FXRGB(255,245,230); }
 inline FXColor blue(){ return FXRGB(101,150,201); }
 inline FXColor purple(){ return FXRGB(166,124,190); }
 inline FXColor pink(){ return FXRGB(230,150,190); }

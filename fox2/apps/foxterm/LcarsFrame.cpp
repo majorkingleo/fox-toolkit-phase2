@@ -900,8 +900,8 @@ void LcarsFrame::paintHeader(FXDCWindow& dc,FXint w){
 
   // Left cap block with the mandatory corner entry; carries the top-left elbow
   FXbool hdown=(pressedButton==301 && hoverButton==301);
-  FXColor capface=hdown ? Lcars::ink() : (hoverButton==301) ? Lcars::text() : Lcars::gold();
-  FXColor capink=hdown ? Lcars::text() : Lcars::ink();
+  FXColor capface=hdown ? Lcars::flash() : (hoverButton==301) ? Lcars::text() : Lcars::gold();
+  FXColor capink=hdown ? Lcars::black() : Lcars::ink();
   drawBlock(dc,0,0,lw,h-gap,capface,corner,0,0,0);
   if(capfont){
     FXString cap=railCaption(LCARS_RAIL_HEADER_SLOT);
@@ -962,10 +962,10 @@ void LcarsFrame::paintButtons(FXDCWindow& dc,FXint){
     if(!buttonBounds(which,x,y,w,h)) continue;
     FXColor face=(which==1) ? Lcars::blue() : (which==2) ? Lcars::purple() : Lcars::red();
     FXbool down=(pressedButton==which && hoverButton==which);
-    if(down) face=Lcars::ink();
+    if(down) face=Lcars::flash();
     else if(hoverButton==which) face=(which==3) ? FXRGB(236,130,112) : Lcars::paleYellow();
     drawBlock(dc,x,y,w,h,face,0,0,0,0);
-    drawVerticalText(dc,x,y+sc(2),h-sc(4),names[which-1],down ? Lcars::text() : Lcars::ink());
+    drawVerticalText(dc,x,y+sc(2),h-sc(4),names[which-1],down ? Lcars::black() : Lcars::ink());
     }
   }
 
@@ -1041,7 +1041,7 @@ void LcarsFrame::paintRails(FXDCWindow& dc,FXint w,FXint h){
     FXbool down=(pressedButton==101+i && hoverButton==101+i);
     FXColor face=colors[i%ARRAYNUMBER(colors)];
     FXColor ink=Lcars::ink();
-    if(down){ face=Lcars::ink(); ink=Lcars::text(); }
+    if(down){ face=Lcars::flash(); ink=Lcars::black(); }
     else if(active && hoverButton==101+i) face=Lcars::text();
     drawBlock(dc,sx,sy,sw,sh,face,0,0,0,0);
     FXString cap=railCaption(i);
@@ -1070,11 +1070,11 @@ void LcarsFrame::paintRails(FXDCWindow& dc,FXint w,FXint h){
     const LcarsRailEntry& e=railEntries[LCARS_RAIL_RIGHT_SLOT];
     FXbool active=(e.type==LCARS_RAIL_RESET || (e.type==LCARS_RAIL_COMMAND && !e.command.empty()));
     FXbool down=(pressedButton==401 && hoverButton==401);
-    FXColor face=down ? Lcars::ink() : (active && hoverButton==401) ? Lcars::text() : Lcars::orange();
+    FXColor face=down ? Lcars::flash() : (active && hoverButton==401) ? Lcars::text() : Lcars::orange();
     drawBlock(dc,sx,sy,sw,sh,face,0,0,0,0);
     FXString cap=railCaption(LCARS_RAIL_RIGHT_SLOT);
     if(!cap.empty()){
-      drawVerticalText(dc,sx,sy+sc(2),sh-sc(4),cap,down ? Lcars::text() : Lcars::ink());
+      drawVerticalText(dc,sx,sy+sc(2),sh-sc(4),cap,down ? Lcars::black() : Lcars::ink());
       }
     }
   paintButtons(dc,w);
@@ -1103,7 +1103,7 @@ void LcarsFrame::paintFooter(FXDCWindow& dc,FXint w,FXint h){
     FXbool down=(pressedButton==201+i && hoverButton==201+i);
     FXColor face=colors[i];
     FXColor ink=Lcars::ink();
-    if(down){ face=Lcars::ink(); ink=Lcars::text(); }
+    if(down){ face=Lcars::flash(); ink=Lcars::black(); }
     else if(active && hoverButton==201+i) face=Lcars::text();
     FXbool last=(i==bcount-1);
     drawBlock(dc,sx,sy,sw,sh,face,0,0,last?corner:0,(i==0)?corner:0);
