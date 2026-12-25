@@ -1500,7 +1500,29 @@ void TerminalWindow::saveSession(){
 // Show or hide the scrollback timestamp in the normal-skin footer line
 void TerminalWindow::updateFooter(){
   FXString text;
-  if(!status || statusmessage) return;
+  if(!status) return;
+  if(statusmessage){
+    // A skin switch while a status is active moves it between the built-in
+    // line and the LCARS FOOTER widget
+    if(skin==SKIN_LCARS){
+      if(status->shown()){
+        status->hide();
+        contents->recalc();
+        layout();
+        }
+      if(frame) frame->setFooterStatus(status->getText());
+      }
+    else{
+      if(frame) frame->setFooterStatus(FXString::null);
+      if(!status->shown()){
+        status->show();
+        contents->recalc();
+        layout();
+        }
+      }
+    return;
+    }
+  if(frame) frame->setFooterStatus(FXString::null);
   if(skin!=SKIN_LCARS && 0<=current && current<(FXint)tabs.size() && tabs[current].view){
     if(!tabs[current].view->isFollowOutput()) text=formatHistoryTime(tabs[current].view->getVisibleHistoryTime());
     }
@@ -1520,14 +1542,26 @@ void TerminalWindow::updateFooter(){
   }
 
 
-// Show the status line; a transient text hides itself again after a while
+// Show the status line; a transient text hides itself again after a while.  In
+// the LCARS skin the FOOTER widget of the bottom rail carries the message.
 void TerminalWindow::showStatus(const FXString& text,FXbool transient){
   statusmessage=true;
   status->setText(text);
-  if(!status->shown()){
-    status->show();
-    contents->recalc();
-    layout();
+  if(skin==SKIN_LCARS){
+    if(status->shown()){
+      status->hide();
+      contents->recalc();
+      layout();
+      }
+    if(frame) frame->setFooterStatus(text);
+    }
+  else{
+    if(frame) frame->setFooterStatus(FXString::null);
+    if(!status->shown()){
+      status->show();
+      contents->recalc();
+      layout();
+      }
     }
   getApp()->removeTimeout(this,ID_STATUSHIDE);
   if(transient) getApp()->addTimeout(this,FXSEL(SEL_TIMEOUT,ID_STATUSHIDE),FXTime(4000000000LL));
@@ -1538,6 +1572,7 @@ void TerminalWindow::showStatus(const FXString& text,FXbool transient){
 void TerminalWindow::hideStatus(){
   statusmessage=false;
   getApp()->removeTimeout(this,ID_STATUSHIDE);
+  if(frame) frame->setFooterStatus(FXString::null);
   updateFooter();
   }
 

@@ -566,8 +566,11 @@ FXbool LcarsFrame::updateClocks(){
     else if(railEntries[i].type==LCARS_RAIL_FOOTER){
       FXchar buffer[128];
       FXString text;
-      // At the live bottom there is no history time: show the footer label
-      if(historyTime>0){
+      // A transient status message takes precedence over the history time
+      if(!footerStatus.empty()){
+        text=footerStatus;
+        }
+      else if(historyTime>0){
         time_t when=(time_t)(historyTime/1000000000LL);
         const FXchar* format=railEntries[i].format.empty() ? "%c" : railEntries[i].format.text();
         struct tm local=*localtime(&when);
@@ -592,6 +595,15 @@ FXbool LcarsFrame::updateClocks(){
 void LcarsFrame::setHistoryTime(FXTime time){
   if(historyTime!=time){
     historyTime=time;
+    if(updateClocks() && lcars) update();
+    }
+  }
+
+
+// Show a status message in the FOOTER widget of the bottom rail
+void LcarsFrame::setFooterStatus(const FXString& text){
+  if(footerStatus!=text){
+    footerStatus=text;
     if(updateClocks() && lcars) update();
     }
   }

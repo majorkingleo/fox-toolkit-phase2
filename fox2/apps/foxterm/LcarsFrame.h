@@ -60,6 +60,7 @@ protected:
   FXWindow *content;
   FXString  profile;
   FXString  headerTitle;
+  FXString  footerStatus;
   FXTime    historyTime;
   FXint     tabCount;
   FXbool    lcars;
@@ -153,6 +154,9 @@ public:
 
   /// Show a history row time in the footer clock; 0 shows the current time
   void setHistoryTime(FXTime time);
+
+  /// Show a transient status message in the FOOTER rail widget; empty clears it
+  void setFooterStatus(const FXString& text);
 
   /// Locate a file relative to the bundled fonts directory
   static FXString findFontFile(const FXString& relative);
