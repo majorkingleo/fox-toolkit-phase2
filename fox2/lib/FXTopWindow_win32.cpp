@@ -665,9 +665,32 @@ FXbool FXTopWindow::startDrag(){
   }
 
 
-// Start an interactive resize; the application resizes the window itself
-FXbool FXTopWindow::startResize(FXint){
-  return false;
+// Start an interactive resize through the Windows sizing loop so the pointer
+// keeps tracking and the window repaints smoothly while the button is held
+FXbool FXTopWindow::startResize(FXint edge){
+  WPARAM hit=0;
+  POINT pt;
+  if(!xid) return false;
+  if((edge&(RESIZE_EDGE_LEFT|RESIZE_EDGE_RIGHT))==(RESIZE_EDGE_LEFT|RESIZE_EDGE_RIGHT)) return false;
+  if((edge&(RESIZE_EDGE_TOP|RESIZE_EDGE_BOTTOM))==(RESIZE_EDGE_TOP|RESIZE_EDGE_BOTTOM)) return false;
+  if(edge&RESIZE_EDGE_LEFT){
+    hit=(edge&RESIZE_EDGE_TOP) ? HTTOPLEFT : (edge&RESIZE_EDGE_BOTTOM) ? HTBOTTOMLEFT : HTLEFT;
+    }
+  else if(edge&RESIZE_EDGE_RIGHT){
+    hit=(edge&RESIZE_EDGE_TOP) ? HTTOPRIGHT : (edge&RESIZE_EDGE_BOTTOM) ? HTBOTTOMRIGHT : HTRIGHT;
+    }
+  else if(edge&RESIZE_EDGE_TOP){
+    hit=HTTOP;
+    }
+  else if(edge&RESIZE_EDGE_BOTTOM){
+    hit=HTBOTTOM;
+    }
+  if(!hit) return false;
+  if(!GetCursorPos(&pt)) return false;
+  ScreenToClient((HWND)xid,&pt);
+  ReleaseCapture();
+  SendMessage((HWND)xid,WM_NCLBUTTONDOWN,hit,MAKELPARAM(pt.x,pt.y));
+  return true;
   }
 
 

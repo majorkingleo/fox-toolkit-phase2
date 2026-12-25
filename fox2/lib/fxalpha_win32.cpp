@@ -353,6 +353,11 @@ void presentAlphaShell(FXAlphaShell* s){
   if(fxwin32GetCornerRadius((FXID)s->shell,crradius,crx,cry,crw,crh) && resizePresentBuffer(s)){
     memcpy(s->showpixels,s->pixels,count*sizeof(FXColor));
     maskWindowCorners(s->showpixels,s->width,s->height,crradius,crx+s->offx,cry+s->offy,crw,crh);
+    // Keep the rounded-off corner pixels hit-testable: a layered window passes
+    // clicks on fully transparent pixels through to the window behind
+    for(FXuval i=0; i<count; i++){
+      if((s->showpixels[i]&0xff000000u)==0) s->showpixels[i]=0x01000000u;
+      }
     presentdc=s->showdc;
     }
   GetWindowRect(s->shell,&wr);
