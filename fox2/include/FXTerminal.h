@@ -269,6 +269,9 @@ public:
   /// Return the font size steps
   FXint getFontZoom() const;
 
+  /// Return the actual font size in deci-points
+  FXint getFontSize() const;
+
   /// Return the number of installed well-known terminal fonts
   static FXint getTerminalFontCount();
 

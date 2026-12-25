@@ -1407,6 +1407,13 @@ FXint FXTerminal::getFontZoom() const {
   }
 
 
+// Return the actual font size in deci-points
+FXint FXTerminal::getFontSize() const {
+  if(!priv || !priv->font) return 0;
+  return priv->font->getActualFontDesc().size;
+  }
+
+
 // Return the selected font face, or empty for the theme fixed-pitch font
 FXString FXTerminal::getFontFace() const {
   return priv ? priv->fontface : FXString::null;

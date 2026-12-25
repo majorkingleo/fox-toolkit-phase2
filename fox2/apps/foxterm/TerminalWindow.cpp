@@ -1927,9 +1927,12 @@ long TerminalWindow::onCmdFontPreview(FXObject* sender,FXSelector,void*){
 long TerminalWindow::onCmdFontZoom(FXObject* sender,FXSelector,void*){
   FXTerminal *view=static_cast<FXTerminal*>(sender);
   FXString text;
+  FXint size;
   if(!view || current<0 || current>=(FXint)tabs.size() || tabs[current].view!=view) return 1;
   fontZoom=view->getFontZoom();
-  text.format("Font size: %d%%",100+fontZoom*10);
+  size=view->getFontSize();
+  if(size%10==0) text.format("Font size: %d pt",size/10);
+  else text.format("Font size: %d.%d pt",size/10,size%10);
   showStatus(text);
   return 1;
   }
