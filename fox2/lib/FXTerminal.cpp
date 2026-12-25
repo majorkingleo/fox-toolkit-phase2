@@ -1397,6 +1397,7 @@ void FXTerminal::setFontZoom(FXint steps){
   recalc();
   layout();
   update();
+  if(priv->notify) priv->notify->tryHandle(this,FXSEL(SEL_CHANGED,ID_FONTZOOM),nullptr);
   }
 
 

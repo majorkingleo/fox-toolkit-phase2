@@ -283,6 +283,9 @@ public:
   /// Preview a font choice on the matching open tabs
   long onCmdFontPreview(FXObject*,FXSelector,void*);
 
+  /// Show the selected font size in the footer
+  long onCmdFontZoom(FXObject*,FXSelector,void*);
+
   /// Select the background opacity percentage
   long onCmdBackgroundOpacity(FXObject*,FXSelector,void*);
 

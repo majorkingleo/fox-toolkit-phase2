@@ -306,6 +306,7 @@ FXDEFMAP(TerminalWindow) TerminalWindowMap[]={
   FXMAPFUNCS(SEL_COMMAND,TerminalWindow::ID_TERMINALMODE0,TerminalWindow::ID_TERMINALMODE_LAST,TerminalWindow::onCmdTerminalMode),
   FXMAPFUNCS(SEL_UPDATE,TerminalWindow::ID_TERMINALMODE0,TerminalWindow::ID_TERMINALMODE_LAST,TerminalWindow::onUpdTerminalMode),
   FXMAPFUNC(SEL_CHANGED,FXTerminal::ID_ENCODING_LOSS,TerminalWindow::onCmdEncodingLoss),
+  FXMAPFUNC(SEL_CHANGED,FXTerminal::ID_FONTZOOM,TerminalWindow::onCmdFontZoom),
   FXMAPFUNC(SEL_COMMAND,TerminalWindow::ID_LOG_SESSION,TerminalWindow::onCmdLogSession),
   FXMAPFUNC(SEL_UPDATE,TerminalWindow::ID_LOG_SESSION,TerminalWindow::onUpdLogSession),
   FXMAPFUNC(SEL_COMMAND,TerminalWindow::ID_SESSION_HISTORY,TerminalWindow::onCmdHistory),
@@ -1883,6 +1884,18 @@ long TerminalWindow::onCmdFontPreview(FXObject* sender,FXSelector,void*){
   for(size_t i=0; i<tabs.size(); i++){
     if(tabs[i].profileid==activeprofile) tabs[i].view->setFontFace(face);
     }
+  return 1;
+  }
+
+
+// Report the selected font size in the footer when the user zooms a tab
+long TerminalWindow::onCmdFontZoom(FXObject* sender,FXSelector,void*){
+  FXTerminal *view=static_cast<FXTerminal*>(sender);
+  FXString text;
+  if(!view || current<0 || current>=(FXint)tabs.size() || tabs[current].view!=view) return 1;
+  fontZoom=view->getFontZoom();
+  text.format("Font size: %d%%",100+fontZoom*10);
+  showStatus(text);
   return 1;
   }
 
