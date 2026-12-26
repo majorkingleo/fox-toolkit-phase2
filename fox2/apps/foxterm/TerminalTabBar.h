@@ -80,6 +80,7 @@ protected:
   void paintButtons(FXDCWindow& dc);
   void paintLcars(FXDCWindow& dc,FXEvent* event);
   void drawActivity(FXDCWindow& dc,FXint cx,FXint baseline,FXColor color) const;
+  void drawCloseCross(FXDCWindow& dc,FXint cx,FXint cy,FXint radius,FXColor color) const;
 public:
   enum {
     ID_TAB=FXPacker::ID_LAST,

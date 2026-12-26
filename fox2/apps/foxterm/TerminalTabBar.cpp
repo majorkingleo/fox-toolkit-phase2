@@ -517,6 +517,21 @@ void TerminalTabBar::drawActivity(FXDCWindow& dc,FXint cx,FXint baseline,FXColor
   }
 
 
+// Close cross with the same stroke width as the activity dots, antialiased
+void TerminalTabBar::drawCloseCross(FXDCWindow& dc,FXint cx,FXint cy,FXint radius,FXColor color) const {
+  FXint width=FXMAX(2,px(this,2));
+  FXbool oldaa=dc.getAntialias();
+  FXuint oldwidth=dc.getLineWidth();
+  dc.setAntialias(true);
+  dc.setLineWidth(width);
+  dc.setForeground(color);
+  dc.drawLine(cx-radius,cy-radius,cx+radius,cy+radius);
+  dc.drawLine(cx-radius,cy+radius,cx+radius,cy-radius);
+  dc.setLineWidth(oldwidth);
+  dc.setAntialias(oldaa);
+  }
+
+
 // True when any tab carries the activity indicator
 FXbool TerminalTabBar::hasActivity() const {
   for(size_t i=0; i<activity.size(); i++){
@@ -620,12 +635,7 @@ void TerminalTabBar::paintLcars(FXDCWindow& dc,FXEvent* event){
           getApp()->getStyle()->drawRoundedRectangle(dc,closex,inset,closew,pillh,closeradius,closeface,closeface,0);
           }
         else{
-          FXint cross=px(this,3);
-          FXint cxp=right-px(this,12);
-          FXint cyp=inset+pillh/2;
-          dc.setForeground(Lcars::ink());
-          dc.drawLine(cxp-cross,cyp-cross,cxp+cross,cyp+cross);
-          dc.drawLine(cxp-cross,cyp+cross,cxp+cross,cyp-cross);
+          drawCloseCross(dc,right-px(this,12),inset+pillh/2,px(this,3),Lcars::ink());
           }
         }
       left=right;
@@ -691,8 +701,7 @@ long TerminalTabBar::onPaint(FXObject*,FXSelector,void* ptr){
           dc.drawText(left+px(this,8),baseline,caption);
           }
         if(isActivity(i)) drawActivity(dc,right-px(this,20),baseline,titlecolor);
-        dc.drawLine(right-px(this,11)-cross,tabheight/2-cross,right-px(this,11)+cross,tabheight/2+cross);
-        dc.drawLine(right-px(this,11)-cross,tabheight/2+cross,right-px(this,11)+cross,tabheight/2-cross);
+        drawCloseCross(dc,right-px(this,11),tabheight/2,cross,titlecolor);
         }
       left=right;
       }
