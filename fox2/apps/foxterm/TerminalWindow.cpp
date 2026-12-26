@@ -2393,6 +2393,54 @@ long TerminalWindow::onCmdRailRun(FXObject*,FXSelector,void* ptr){
 static void setupClockFormatHelp(FXDialogBox& dialog);
 
 
+// Enable only the fields that the chosen rail entry type actually uses
+class RailEntryTypeTarget : public FXObject {
+public:
+  enum { ID_TYPE=1 };
+  FXComboBox *typecombo;
+  FXTextField *labelfield;
+  FXTextField *commandfield;
+  FXTextField *formatfield;
+  FXButton *helpbutton;
+  RailEntryTypeTarget():FXObject(),typecombo(nullptr),labelfield(nullptr),commandfield(nullptr),formatfield(nullptr),helpbutton(nullptr){}
+  void updateFields(){
+    FXint type=typecombo ? typecombo->getCurrentItem() : LCARS_RAIL_LABEL;
+    FXbool uselabel=false;
+    FXbool usecommand=false;
+    FXbool useformat=false;
+    switch(type){
+      case LCARS_RAIL_LABEL:
+        uselabel=true;
+        break;
+      case LCARS_RAIL_COMMAND:
+        uselabel=true;
+        usecommand=true;
+        break;
+      case LCARS_RAIL_CLOCK:
+      case LCARS_RAIL_FOOTER:
+        useformat=true;
+        break;
+      case LCARS_RAIL_RESET:
+        uselabel=true;
+        break;
+      default:
+        break;
+      }
+    if(labelfield){ if(uselabel) labelfield->enable(); else labelfield->disable(); }
+    if(commandfield){ if(usecommand) commandfield->enable(); else commandfield->disable(); }
+    if(formatfield){ if(useformat) formatfield->enable(); else formatfield->disable(); }
+    if(helpbutton){ if(useformat) helpbutton->enable(); else helpbutton->disable(); }
+    }
+  long handle(FXObject*,FXSelector sel,void*){
+    if((FXSELTYPE(sel)==SEL_COMMAND || FXSELTYPE(sel)==SEL_CHANGED) && FXSELID(sel)==ID_TYPE){
+      updateFields();
+      return 1;
+      }
+    return 0;
+    }
+  };
+
+
 // Edit the entry the popup was opened for
 long TerminalWindow::onCmdRailConfigure(FXObject*,FXSelector,void*){
   FXint slot=frame->getRailMenuSlot();
@@ -2406,7 +2454,8 @@ long TerminalWindow::onCmdRailConfigure(FXObject*,FXSelector,void*){
   FXHorizontalFrame *row;
   row=new FXHorizontalFrame(body,LAYOUT_FILL_X);
   new FXLabel(row,"Type:",nullptr,FXuint(LAYOUT_FIX_WIDTH)|FXuint(LAYOUT_CENTER_Y)|FXuint(JUSTIFY_RIGHT),0,0,110,0);
-  FXComboBox *typecombo=new FXComboBox(row,14,nullptr,0,FXuint(COMBOBOX_NORMAL)|FXuint(LAYOUT_FILL_X)|FXuint(LAYOUT_CENTER_Y));
+  RailEntryTypeTarget typetarget;
+  FXComboBox *typecombo=new FXComboBox(row,14,&typetarget,RailEntryTypeTarget::ID_TYPE,FXuint(COMBOBOX_NORMAL)|FXuint(LAYOUT_FILL_X)|FXuint(LAYOUT_CENTER_Y));
   typecombo->appendItem("Label");
   typecombo->appendItem("Command");
   typecombo->appendItem("Clock");
@@ -2420,15 +2469,21 @@ long TerminalWindow::onCmdRailConfigure(FXObject*,FXSelector,void*){
   new FXLabel(row,"Caption:",nullptr,FXuint(LAYOUT_FIX_WIDTH)|FXuint(LAYOUT_CENTER_Y)|FXuint(JUSTIFY_RIGHT),0,0,110,0);
   FXTextField *labelfield=new FXTextField(row,30,nullptr,0,FXuint(TEXTFIELD_NORMAL)|FXuint(FRAME_SUNKEN)|FXuint(FRAME_THICK)|FXuint(LAYOUT_FILL_X)|FXuint(LAYOUT_CENTER_Y));
   labelfield->setText(e.label);
+  typetarget.typecombo=typecombo;
+  typetarget.labelfield=labelfield;
   row=new FXHorizontalFrame(body,LAYOUT_FILL_X);
   new FXLabel(row,"Command:",nullptr,FXuint(LAYOUT_FIX_WIDTH)|FXuint(LAYOUT_CENTER_Y)|FXuint(JUSTIFY_RIGHT),0,0,110,0);
   FXTextField *commandfield=new FXTextField(row,30,nullptr,0,FXuint(TEXTFIELD_NORMAL)|FXuint(FRAME_SUNKEN)|FXuint(FRAME_THICK)|FXuint(LAYOUT_FILL_X)|FXuint(LAYOUT_CENTER_Y));
   commandfield->setText(e.command);
+  typetarget.commandfield=commandfield;
   row=new FXHorizontalFrame(body,LAYOUT_FILL_X);
   new FXLabel(row,"Clock format:",nullptr,FXuint(LAYOUT_FIX_WIDTH)|FXuint(LAYOUT_CENTER_Y)|FXuint(JUSTIFY_RIGHT),0,0,110,0);
   FXTextField *formatfield=new FXTextField(row,30,nullptr,0,FXuint(TEXTFIELD_NORMAL)|FXuint(FRAME_SUNKEN)|FXuint(FRAME_THICK)|FXuint(LAYOUT_FILL_X)|FXuint(LAYOUT_FILL_Y));
   formatfield->setText(e.format);
-  new FXButton(row,"?\tClock format help",nullptr,this,ID_RAIL_FORMAT_HELP,FXuint(FRAME_RAISED)|FXuint(FRAME_THICK)|FXuint(LAYOUT_FILL_Y)|FXuint(LAYOUT_FIX_WIDTH),0,0,26,0);
+  typetarget.formatfield=formatfield;
+  FXButton *helpbutton=new FXButton(row,"?\tClock format help",nullptr,this,ID_RAIL_FORMAT_HELP,FXuint(FRAME_RAISED)|FXuint(FRAME_THICK)|FXuint(LAYOUT_FILL_Y)|FXuint(LAYOUT_FIX_WIDTH),0,0,26,0);
+  typetarget.helpbutton=helpbutton;
+  typetarget.updateFields();
   new FXLabel(body,"A command entry opens a new tab and runs the command through the shell\nof the active profile.  A clock uses strftime codes, e.g. %H:%M:%S or %a %d.%m.\nTab count and profile show the live figure of the window.",nullptr,FXuint(LAYOUT_FILL_X)|FXuint(JUSTIFY_LEFT));
   FXHorizontalFrame *buttons=new FXHorizontalFrame(body,FXuint(LAYOUT_FILL_X)|FXuint(PACK_UNIFORM_WIDTH));
   new FXButton(buttons,"&OK",nullptr,&dialog,FXDialogBox::ID_ACCEPT,FXuint(BUTTON_INITIAL)|FXuint(BUTTON_DEFAULT)|FXuint(FRAME_RAISED)|FXuint(FRAME_THICK)|FXuint(LAYOUT_RIGHT));
