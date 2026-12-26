@@ -988,9 +988,18 @@ long TerminalWindow::onCmdCloseTab(FXObject*,FXSelector,void* ptr){
   }
 
 
-// New tab
+// New tab; start it in the working directory of the current terminal when the
+// platform can tell us where its child is
 long TerminalWindow::onCmdNewTab(FXObject*,FXSelector,void*){
-  addTab(launch);
+  FXTerminalLaunch l=launch;
+  if(0<=current && current<(FXint)tabs.size()){
+    FXString dir=tabs[current].view->getProcessWorkingDirectory();
+    if(dir.empty() || !FXStat::isDirectory(dir)) dir=tabs[current].view->getWorkingDirectory();
+    if(dir.empty() || !FXStat::isDirectory(dir)) dir=tabs[current].directory;
+    if(dir.empty() || !FXStat::isDirectory(dir)) dir=tabs[current].launch.directory;
+    if(!dir.empty() && FXStat::isDirectory(dir)) l.directory=dir;
+    }
+  addTab(l);
   return 1;
   }
 
