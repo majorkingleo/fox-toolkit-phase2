@@ -2575,7 +2575,7 @@ long FXTerminal::onMotion(FXObject*,FXSelector,void* ptr){
   cellAtPoint(this,priv,event->win_x,event->win_y,row,col);
   if(priv->mousemode==0){
     FXString url;
-    FXbool over=urlAtCell(priv,row,col,url);
+    FXbool over=(event->state&CONTROLMASK) && urlAtCell(priv,row,col,url);
     FXCursor *cursor=getApp()->getDefaultCursor(over ? DEF_HAND_CURSOR : DEF_ARROW_CURSOR);
     if(getDefaultCursor()!=cursor) setDefaultCursor(cursor);
     return 0;
