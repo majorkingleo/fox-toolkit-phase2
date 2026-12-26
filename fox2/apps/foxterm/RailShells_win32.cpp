@@ -74,7 +74,7 @@ static void addWslCandidate(std::vector<ShellCandidate>& out,const FXString& lab
   }
 
 
-// Read a REG_SZ value; empty when missing
+// Read a REG_SZ or REG_EXPAND_SZ value; empty when missing
 static FXString readRegString(HKEY root,const FXchar* subkey,const FXchar* name,REGSAM view){
   HKEY key=nullptr;
   if(RegOpenKeyExA(root,subkey,0,KEY_READ|view,&key)!=ERROR_SUCCESS) return FXString::null;
@@ -82,9 +82,16 @@ static FXString readRegString(HKEY root,const FXchar* subkey,const FXchar* name,
   DWORD size=sizeof(buffer);
   DWORD type=0;
   FXString result;
-  if(RegQueryValueExA(key,name,nullptr,&type,(LPBYTE)buffer,&size)==ERROR_SUCCESS && type==REG_SZ){
+  if(RegQueryValueExA(key,(name && *name) ? name : nullptr,nullptr,&type,(LPBYTE)buffer,&size)==ERROR_SUCCESS && (type==REG_SZ || type==REG_EXPAND_SZ)){
     buffer[sizeof(buffer)-1]=0;
-    result=buffer;
+    if(type==REG_EXPAND_SZ){
+      FXchar expanded[2048];
+      if(ExpandEnvironmentStringsA(buffer,expanded,sizeof(expanded))>0) result=expanded;
+      else result=buffer;
+      }
+    else{
+      result=buffer;
+      }
     }
   RegCloseKey(key);
   return result;
@@ -207,6 +214,47 @@ static void scanGit(std::vector<ShellCandidate>& shells){
   }
 
 
+static void addPowerShellPath(std::vector<ShellCandidate>& shells,const FXString& exe){
+  FXString lower=exe;
+  if(exe.empty()) return;
+  lower.lower();
+  const FXchar* label=(lower.find("pwsh.exe")>=0) ? "POWERSHELL 7" : "POWERSHELL";
+  addShellCommand(shells,label,exe,"-NoLogo");
+  }
+
+
+static void scanPowerShellRegistry(std::vector<ShellCandidate>& shells){
+  static const FXchar* appnames[]={"pwsh.exe","powershell.exe"};
+  static const HKEY roots[]={HKEY_LOCAL_MACHINE,HKEY_CURRENT_USER};
+  // App Paths covers MSI and Store installs, including a PowerShell 7 in a
+  // versioned or redirected installation directory
+  for(FXuint r=0; r<ARRAYNUMBER(roots); r++){
+    for(FXuint i=0; i<ARRAYNUMBER(appnames); i++){
+      FXString subkey=FXString("SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\")+appnames[i];
+      addPowerShellPath(shells,readRegString(roots[r],subkey.text(),"",0));
+      }
+    }
+  // PowerShellCore MSI installs keep one subkey per installed version
+  for(FXuint r=0; r<ARRAYNUMBER(roots); r++){
+    HKEY key=nullptr;
+    const FXchar* subkey="SOFTWARE\\Microsoft\\PowerShellCore\\InstalledVersions";
+    if(RegOpenKeyExA(roots[r],subkey,0,KEY_READ,&key)!=ERROR_SUCCESS) continue;
+    for(DWORD index=0; ; index++){
+      FXchar name[512];
+      DWORD namesize=sizeof(name);
+      if(RegEnumKeyExA(key,index,name,&namesize,nullptr,nullptr,nullptr,nullptr)!=ERROR_SUCCESS) break;
+      FXString full=FXString(subkey)+"\\"+name;
+      FXString dir=readRegString(roots[r],full.text(),"InstallDir",0);
+      while(!dir.empty() && (dir[dir.length()-1]=='\\' || dir[dir.length()-1]=='/')) dir.trunc(dir.length()-1);
+      if(!dir.empty()) addPowerShellPath(shells,dir+"\\pwsh.exe");
+      }
+    RegCloseKey(key);
+    }
+  // Windows PowerShell records its own executable in its ShellIds key
+  addPowerShellPath(shells,readRegString(HKEY_LOCAL_MACHINE,"SOFTWARE\\Microsoft\\PowerShell\\1\\ShellIds\\Microsoft.PowerShell","Path",0));
+  }
+
+
 static void scanPowerShell(std::vector<ShellCandidate>& shells){
   FXchar windir[MAX_PATH];
   if(GetWindowsDirectoryA(windir,sizeof(windir))>0){
@@ -216,6 +264,7 @@ static void scanPowerShell(std::vector<ShellCandidate>& shells){
   if(programfiles && *programfiles){
     addShellCommand(shells,"POWERSHELL 7",FXString(programfiles)+"\\PowerShell\\7\\pwsh.exe","-NoLogo");
     }
+  scanPowerShellRegistry(shells);
   }
 
 
