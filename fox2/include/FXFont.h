@@ -154,6 +154,9 @@ protected:
   FXushort  flags;              // Actual flags
   FXshort   angle;              // Angle
   FXint     resolution;         // Font resolution (DPI), 0 for the screen DC
+  FXint     angleAscent;        // Unrotated ascent of an angled font
+  FXint     angleDescent;       // Unrotated descent of an angled font
+  FXint     angleWidth;         // Unrotated max advance of an angled font
   void     *font;               // Info about the font
 private:
   void     *dc;                 // Dummy device context (Windows backend only)

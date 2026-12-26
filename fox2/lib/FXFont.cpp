@@ -171,6 +171,9 @@ FXFont::FXFont(){
   flags=0;
   angle=0;
   resolution=0;
+  angleAscent=0;
+  angleDescent=0;
+  angleWidth=0;
   font=nullptr;
   dc=nullptr;
   }
@@ -193,6 +196,9 @@ FXFont::FXFont(FXApp* a,const FXString& string):FXId(a){
   flags=0;
   angle=0;
   resolution=0;
+  angleAscent=0;
+  angleDescent=0;
+  angleWidth=0;
   font=nullptr;
   dc=nullptr;
   setFont(string);
@@ -216,6 +222,9 @@ FXFont::FXFont(FXApp* a,const FXString& face,FXuint size,FXuint weight,FXuint sl
   flags=0;
   angle=0;
   resolution=0;
+  angleAscent=0;
+  angleDescent=0;
+  angleWidth=0;
   font=nullptr;
   dc=nullptr;
   }
@@ -238,6 +247,9 @@ FXFont::FXFont(FXApp* a,const FXFontDesc& fontdesc):FXId(a),wantedName(fontdesc.
   flags=0;
   angle=0;
   resolution=0;
+  angleAscent=0;
+  angleDescent=0;
+  angleWidth=0;
   font=nullptr;
   dc=nullptr;
   }

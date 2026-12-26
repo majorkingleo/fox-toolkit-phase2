@@ -340,6 +340,34 @@ void* FXFont::match(const FXString& wantfamily,const FXString& wantforge,FXuint 
   fnt=XftFontOpenPattern(DISPLAY(getApp()),p);
   xid=(FXID)fnt;
 
+  // Xft reports zero metrics for a rotated font; match the same pattern once
+  // without the matrix to keep the unrotated ascent, descent and advance
+  if(angle!=0){
+    FcPattern *unrotated=FcPatternDuplicate(pattern);
+    if(unrotated){
+      FcResult metricresult;
+      FcPattern *metricpattern;
+      XftFont *metricfont;
+      FcPatternDel(unrotated,FC_MATRIX);
+      FcConfigSubstitute(0,unrotated,FcMatchPattern);
+      FcDefaultSubstitute(unrotated);
+      metricpattern=FcFontMatch(0,unrotated,&metricresult);
+      FcPatternDestroy(unrotated);
+      if(metricpattern){
+        metricfont=XftFontOpenPattern(DISPLAY(getApp()),metricpattern);
+        if(metricfont){
+          angleAscent=metricfont->ascent;
+          angleDescent=metricfont->descent;
+          angleWidth=metricfont->max_advance_width;
+          XftFontClose(DISPLAY(getApp()),metricfont);
+          }
+        else{
+          FcPatternDestroy(metricpattern);
+          }
+        }
+      }
+    }
+
   FXTRACE(TOPIC_DETAIL,"FXFont::match: fnt(%p)->ascent            = %d\n",fnt,fnt->ascent);
   FXTRACE(TOPIC_DETAIL,"FXFont::match: fnt(%p)->descent           = %d\n",fnt,fnt->descent);
   FXTRACE(TOPIC_DETAIL,"FXFont::match: fnt(%p)->height            = %d\n",fnt,fnt->height);
@@ -1599,7 +1627,7 @@ FXint FXFont::getFontSpacing() const {
   if(font){
 #if defined(HAVE_XFT_H)       ///// XFT /////
     //return ((XftFont*)font)->height;
-    return ((XftFont*)font)->ascent+((XftFont*)font)->descent;
+    return angle ? angleAscent+angleDescent : ((XftFont*)font)->ascent+((XftFont*)font)->descent;
 #else                           ///// XLFD /////
     return ((XFontStruct*)font)->ascent+((XFontStruct*)font)->descent;
 #endif
@@ -1681,7 +1709,7 @@ FXint FXFont::getFontWidth() const {
     //FXTRACE(TOPIC_DETAIL,"FXFont::getFontWidth() : \n");
     //FXTRACE(TOPIC_DETAIL,"  angle : %.2f\n",angle*(1.0/64.0));
     //FXTRACE(TOPIC_DETAIL,"  result: %d\n",((XftFont*)font)->max_advance_width);
-    return ((XftFont*)font)->max_advance_width;
+    return angle ? angleWidth : ((XftFont*)font)->max_advance_width;
 #else                           ///// XLFD /////
     return ((XFontStruct*)font)->max_bounds.width;
 #endif
@@ -1700,7 +1728,7 @@ FXint FXFont::getFontHeight() const {
     //FXTRACE(TOPIC_DETAIL,"FXFont::getFontHeight() : \n");
     //FXTRACE(TOPIC_DETAIL,"  angle  : %.2f\n",angle*(1.0/64.0));
     //FXTRACE(TOPIC_DETAIL,"  result : %d\n",((XftFont*)font)->ascent+((XftFont*)font)->descent);
-    return ((XftFont*)font)->ascent+((XftFont*)font)->descent;
+    return angle ? angleAscent+angleDescent : ((XftFont*)font)->ascent+((XftFont*)font)->descent;
 #else                           ///// XLFD /////
     return ((XFontStruct*)font)->ascent+((XFontStruct*)font)->descent;
 #endif
@@ -1716,7 +1744,7 @@ FXint FXFont::getFontAscent() const {
     //FXTRACE(TOPIC_DETAIL,"FXFont::getFontAscent() : \n");
     //FXTRACE(TOPIC_DETAIL,"  angle  : %.2f\n",angle*(1.0/64.0));
     //FXTRACE(TOPIC_DETAIL,"  result : %d\n",((XftFont*)font)->ascent);
-    return ((XftFont*)font)->ascent;
+    return angle ? angleAscent : ((XftFont*)font)->ascent;
 #else                           ///// XLFD /////
     return ((XFontStruct*)font)->ascent;
 #endif
@@ -1732,7 +1760,7 @@ FXint FXFont::getFontDescent() const {
     //FXTRACE(TOPIC_DETAIL,"FXFont::getFontDescent() : \n");
     //FXTRACE(TOPIC_DETAIL,"  angle  : %.2f\n",angle*(1.0/64.0));
     //FXTRACE(TOPIC_DETAIL,"  result : %d\n",((XftFont*)font)->descent);
-    return ((XftFont*)font)->descent;
+    return angle ? angleDescent : ((XftFont*)font)->descent;
 #else                           ///// XLFD /////
     return ((XFontStruct*)font)->descent;
 #endif
@@ -1753,6 +1781,9 @@ FXint FXFont::getCharWidth(const FXwchar ch) const {
 #if defined(HAVE_XFT_H)       ///// XFT /////
     XGlyphInfo extents;
     XftTextExtents32(DISPLAY(getApp()),fxXftFontFor(DISPLAY(getApp()),(XftFont*)font,ch),(const FcChar32*)&ch,1,&extents);
+    if(angle){
+      return (FXint)(Math::sqrt((FXdouble)extents.xOff*extents.xOff+(FXdouble)extents.yOff*extents.yOff)+0.5);
+      }
     return extents.xOff;
 #else                           ///// XLFD /////
     const XFontStruct *fs=(XFontStruct*)font;
@@ -1787,14 +1818,20 @@ FXint FXFont::getTextWidth(const FXchar *string,FXuint length) const {
     const FXchar *ptr=string;
     const FXchar *end=string+length;
     FXint width=0;
+    FXdouble fwidth=0.0;
     FXwchar ch;
     XGlyphInfo extents;
     while(ptr<end){
       ch=wcnxt(ptr);
       XftTextExtents32(DISPLAY(getApp()),fxXftFontFor(DISPLAY(getApp()),(XftFont*)font,ch),(const FcChar32*)&ch,1,&extents);
-      width+=extents.xOff;
+      if(angle){
+        fwidth+=Math::sqrt((FXdouble)extents.xOff*extents.xOff+(FXdouble)extents.yOff*extents.yOff);
+        }
+      else{
+        width+=extents.xOff;
+        }
       }
-    return width;
+    return angle ? (FXint)(fwidth+0.5) : width;
 /*
     // This returns rotated metrics; FOX likes to work with unrotated metrics, so if angle
     // is not 0, we calculate the unrotated baseline; note however that the calculation is
@@ -1875,7 +1912,7 @@ FXint FXFont::getTextHeight(const FXchar *string,FXuint length) const {
 //    FXTRACE(TOPIC_DETAIL,"  angle : %.2f\n",angle*(1.0/64.0));
 //    FXTRACE(TOPIC_DETAIL,"  result: %d\n",((XftFont*)font)->ascent+((XftFont*)font)->descent);
     // Patch from ivan.markov@wizcom.bg
-    return ((XftFont*)font)->ascent+((XftFont*)font)->descent;
+    return angle ? angleAscent+angleDescent : ((XftFont*)font)->ascent+((XftFont*)font)->descent;
 #else                           ///// XLFD /////
 //    XCharStruct chst; int dir,asc,desc;
 //    XTextExtents((XFontStruct*)font,string,length,&dir,&asc,&desc,&chst);
