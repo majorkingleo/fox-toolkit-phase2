@@ -26,6 +26,7 @@ cmake -S fox2 -B /work/build-win32 -G Ninja \
   -DCMAKE_TOOLCHAIN_FILE=/src/packaging/foxterm-lcars/toolchain-mingw-w64.cmake \
   -DCMAKE_BUILD_TYPE=Release \
   -DFOX_PLATFORM=win32 \
+  -DFOXTERM_VERSION="$VERSION" \
   -DFOX_BUILD_TESTS=ON \
   -DFOX_WITH_OPENGL=OFF \
   -DFOX_WITH_JXL=OFF \

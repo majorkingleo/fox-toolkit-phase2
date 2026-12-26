@@ -26,6 +26,7 @@ for platform in wayland x11; do
   cmake -S fox2 -B "/work/build-$platform" -G Ninja \
     -DCMAKE_BUILD_TYPE=Release \
     -DFOX_PLATFORM="$platform" \
+  -DFOXTERM_VERSION="$VERSION" \
     -DFOX_BUILD_TESTS=ON \
     -DFOX_WITH_OPENGL=OFF \
     -DFOX_WITH_JXL=OFF \

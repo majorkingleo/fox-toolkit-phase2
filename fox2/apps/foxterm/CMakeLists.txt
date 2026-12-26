@@ -1,3 +1,25 @@
+# Release version shown in the About box.  The release scripts pass it in;
+# a local build asks scripts/foxterm-version.sh, which reads the git tag.
+set(FOXTERM_VERSION "" CACHE STRING "FOXTerm release version")
+if(FOXTERM_VERSION STREQUAL "")
+  find_program(FOXTERM_BASH bash)
+  if(FOXTERM_BASH)
+    execute_process(
+      COMMAND "${FOXTERM_BASH}" "${CMAKE_CURRENT_SOURCE_DIR}/../../../scripts/foxterm-version.sh"
+      OUTPUT_VARIABLE FOXTERM_VERSION
+      OUTPUT_STRIP_TRAILING_WHITESPACE
+      ERROR_QUIET
+      RESULT_VARIABLE FOXTERM_VERSION_RESULT)
+    if(NOT FOXTERM_VERSION_RESULT EQUAL 0)
+      set(FOXTERM_VERSION "")
+    endif()
+  endif()
+endif()
+if(FOXTERM_VERSION STREQUAL "")
+  set(FOXTERM_VERSION "development")
+endif()
+message(STATUS "FOXTerm version: ${FOXTERM_VERSION}")
+
 add_executable(foxterm
   icons.h
   HistoryDialog.cpp
@@ -13,6 +35,7 @@ add_executable(foxterm
   desktopicon.cpp
   main.cpp)
 target_link_libraries(foxterm PRIVATE FOX::FOX m)
+target_compile_definitions(foxterm PRIVATE FOXTERM_VERSION_STRING="${FOXTERM_VERSION}")
 if(WIN32)
   target_link_libraries(foxterm PRIVATE ole32 uuid shell32)
   file(TO_NATIVE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/foxterm.ico" FOXTERM_ICON_NATIVE)

@@ -406,6 +406,9 @@ public:
 
   /// Show About
   long onCmdAbout(FXObject*,FXSelector,void*);
+
+  /// Open the project page from the About dialog
+  long onCmdAboutUrl(FXObject*,FXSelector,void*);
 public:
   enum {
     ID_TITLE=FXMainWindow::ID_LAST,
@@ -456,6 +459,7 @@ public:
     ID_SKIN_NORMAL,
     ID_SKIN_LCARS,
     ID_ABOUT,
+    ID_ABOUT_URL,
     ID_QUIT,
     ID_FONT_PREVIEW,
     ID_CREATE_DESKTOP_ICON,

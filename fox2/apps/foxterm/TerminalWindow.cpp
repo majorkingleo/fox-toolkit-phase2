@@ -36,6 +36,10 @@
 
 using namespace FX;
 
+#ifndef FOXTERM_VERSION_STRING
+#define FOXTERM_VERSION_STRING "development"
+#endif
+
 /*******************************************************************************/
 
 // Format a scrollback row timestamp with the locale date and time format
@@ -326,6 +330,7 @@ FXDEFMAP(TerminalWindow) TerminalWindowMap[]={
   FXMAPFUNC(SEL_COMMAND,TerminalWindow::ID_SKIN_NORMAL,TerminalWindow::onSkin),
   FXMAPFUNC(SEL_COMMAND,TerminalWindow::ID_SKIN_LCARS,TerminalWindow::onSkin),
   FXMAPFUNC(SEL_COMMAND,TerminalWindow::ID_ABOUT,TerminalWindow::onCmdAbout),
+  FXMAPFUNC(SEL_COMMAND,TerminalWindow::ID_ABOUT_URL,TerminalWindow::onCmdAboutUrl),
   FXMAPFUNC(SEL_COMMAND,TerminalWindow::ID_QUIT,TerminalWindow::onCmdQuit),
   FXMAPFUNC(SEL_SIGNAL,TerminalWindow::ID_QUIT,TerminalWindow::onSignalQuit),
   FXMAPFUNC(SEL_CONFIGURE,0,TerminalWindow::onConfigure),
@@ -2704,8 +2709,27 @@ void TerminalWindow::setSkinSettings(FXint value){
 
 // About
 long TerminalWindow::onCmdAbout(FXObject*,FXSelector,void*){
-  FXMessageBox::information(this,MBOX_OK,"About FoxTerm","FoxTerm\nA FOX terminal widget application.\nCopyright (C) 2026 Martin Oberzalek");
+  static const FXchar projecturl[]="https://github.com/majorkingleo/fox-toolkit-phase2";
+  FXDialogBox dialog(this,"About FOXTerm LCARS",FXuint(DECOR_TITLE)|FXuint(DECOR_BORDER));
+  FXVerticalFrame *body=new FXVerticalFrame(&dialog,FXuint(LAYOUT_FILL_X)|FXuint(LAYOUT_FILL_Y),0,0,0,0,18,18,14,14,8,8);
+  FXString heading;
+  heading.format("FOXTerm LCARS %s",FOXTERM_VERSION_STRING);
+  new FXLabel(body,heading,nullptr,FXuint(JUSTIFY_LEFT)|FXuint(LAYOUT_FILL_X));
+  new FXLabel(body,"A LCARS-styled terminal emulator built on the FOX toolkit.",nullptr,FXuint(JUSTIFY_LEFT)|FXuint(LAYOUT_FILL_X));
+  new FXLabel(body,"Copyright (C) 2026 Martin Oberzalek",nullptr,FXuint(JUSTIFY_LEFT)|FXuint(LAYOUT_FILL_X));
+  new FXButton(body,projecturl,nullptr,this,ID_ABOUT_URL,FXuint(BUTTON_TOOLBAR)|FXuint(JUSTIFY_LEFT)|FXuint(LAYOUT_FILL_X));
+  FXHorizontalFrame *buttons=new FXHorizontalFrame(body,FXuint(LAYOUT_FILL_X)|FXuint(PACK_UNIFORM_WIDTH));
+  FXButton *close=new FXButton(buttons,"&Close",nullptr,&dialog,FXDialogBox::ID_CANCEL,FXuint(BUTTON_INITIAL)|FXuint(BUTTON_DEFAULT)|FXuint(FRAME_RAISED)|FXuint(FRAME_THICK)|FXuint(LAYOUT_RIGHT));
+  close->setFocus();
+  dialog.execute(PLACEMENT_OWNER);
   return 1;
+  }
+
+
+// Open the project page from the About dialog
+long TerminalWindow::onCmdAboutUrl(FXObject* sender,FXSelector sel,void*){
+  static FXString url="https://github.com/majorkingleo/fox-toolkit-phase2";
+  return onCmdOpenUrl(sender,sel,&url);
   }
 
 
