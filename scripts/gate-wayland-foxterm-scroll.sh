@@ -18,15 +18,16 @@
 #   2. Shift+PageUp reaches the red block, so scrolling back shows older rows;
 #   3. Shift+PageDown returns to the end: green again, no red;
 #   4. while scrolled up, new output must not move the view;
-#   5. after returning to the end, new output is followed again;
-#   6. lines printed after the output overflowed the grid land on the rows
+#   5. typing while scrolled up returns to the input line at the end;
+#   6. after returning to the end, new output is followed again;
+#   7. lines printed after the output overflowed the grid land on the rows
 #      under each other, at the bottom: a red, a blue and a yellow line, one
 #      second apart, are a cell height apart and the yellow one is the last
 #      row above the cursor.  Once the scroll bar showed, every layout resized
 #      the screen wide and narrow again (and reflowed it, which also lost the
 #      cursor row), so output printed afterwards ended up in the middle of the
 #      grid.
-#   7. a full-screen program (the alternate screen, the way vim opens it) starts
+#   8. a full-screen program (the alternate screen, the way vim opens it) starts
 #      at the first row, and no row of the shell's screen is painted above it.
 #
 #   ./scripts/gate-wayland-foxterm-scroll.sh
@@ -43,7 +44,7 @@ BIN=
 RUN=tmp/sway-foxterm-scroll
 
 usage(){
-  sed -n '2,33p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+  sed -n '2,34p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
   }
 
 while [ $# -gt 0 ]; do
@@ -199,8 +200,18 @@ type_line(){
 
 echo "==> phase 1: output longer than the grid follows to its end"
 # The child prints a red block, a green block, and one green line per line it
-# reads, so new output can be triggered from the keyboard
+# reads, so new output can be triggered from the keyboard.  A file trigger
+# prints a line without keyboard input, for the check that new output does not
+# move a view that is scrolled up.
+export FOXTERM_GATE_TRIGGER="$RUN/trigger"
 "$BIN" --execute /bin/sh -c '
+( while :; do
+    if [ -f "$FOXTERM_GATE_TRIGGER" ]; then
+      rm -f "$FOXTERM_GATE_TRIGGER"
+      printf "\033[42mEXT\033[0m\n"
+    fi
+    sleep 0.1
+  done ) &
 n=0; while [ $n -lt 120 ]; do printf "\033[41mRED%03d\033[0m\n" $n; n=$((n+1)); done
 n=0; while [ $n -lt 120 ]; do printf "\033[42mGRN%03d\033[0m\n" $n; n=$((n+1)); done
 while read x; do printf "\033[42mMOR %s\033[0m\n" "$x"; done
@@ -242,7 +253,8 @@ echo "==> phase 4: while scrolled up, new output does not move the view"
 wtype -s 250 -M shift -k Page_Up -m shift
 sleep 0.4
 grim "$RUN/frame-held-a.png" 2>>"$RUN/grim.log" || note "grim could not capture the held frame"
-type_line 'while-up'
+touch "$FOXTERM_GATE_TRIGGER"
+sleep 0.8
 grim "$RUN/frame-held-b.png" 2>>"$RUN/grim.log" || note "grim could not capture the second held frame"
 moved=$(frame_difference "$RUN/frame-held-a.png" "$RUN/frame-held-b.png" 2>/dev/null)
 if [ "${moved:-99999}" -lt 40 ]; then
@@ -251,7 +263,25 @@ else
   note "new output moved a view that was scrolled up ($moved pixels differ)"
   fi
 
-echo "==> phase 5: back at the end, new output is followed again"
+echo "==> phase 5: typing while scrolled up returns to the input line"
+for i in 1 2 3 4; do
+  wtype -s 250 -M shift -k Page_Up -m shift
+  sleep 0.3
+  done
+sleep 0.4
+grim "$RUN/frame-typing-a.png" 2>>"$RUN/grim.log" || note "grim could not capture the scrolled frame before typing"
+expect_block "$RUN/frame-typing-a.png" red "scrolling up"
+type_line 'back-down'
+grim "$RUN/frame-typing-b.png" 2>>"$RUN/grim.log" || note "grim could not capture the frame after typing"
+expect_block "$RUN/frame-typing-b.png" green "typing while scrolled up"
+moved=$(frame_difference "$RUN/frame-typing-a.png" "$RUN/frame-typing-b.png" 2>/dev/null)
+if [ "${moved:-0}" -gt 200 ]; then
+  echo "    the view returned to the input line ($moved pixels differ)"
+else
+  note "typing while scrolled up did not return to the end ($moved pixels differ)"
+  fi
+
+echo "==> phase 6: back at the end, new output is followed again"
 for i in 1 2 3; do
   wtype -s 200 -M shift -k Page_Down -m shift
   sleep 0.3
@@ -268,7 +298,7 @@ else
   fi
 alive || note "the application ended during the scroll checks"
 
-echo "==> phase 6: lines printed after the overflow land under each other"
+echo "==> phase 7: lines printed after the overflow land under each other"
 kill "$app_pid" 2>/dev/null; wait "$app_pid" 2>/dev/null; app_pid=""
 "$BIN" --execute /bin/sh -c '
 n=0; while [ $n -lt 120 ]; do printf "\033[42mGRN%03d\033[0m\n" $n; n=$((n+1)); done
@@ -279,7 +309,7 @@ sleep 300
 ' >"$RUN/app2.log" 2>&1 &
 app_pid=$!
 if ! wait_title "FoxTerm - Terminal" 80; then
-  note "no FoxTerm window appeared for phase 6"
+  note "no FoxTerm window appeared for phase 7"
 else
   sleep 4.5
   grim "$RUN/frame-rows.png" 2>>"$RUN/grim.log" || note "grim could not capture the row frame"
@@ -316,10 +346,10 @@ PY
       note "the last printed line is in the middle of the grid (y $yellow of $height)"
       fi
     fi
-  alive || note "the application ended during phase 6"
+  alive || note "the application ended during phase 7"
   fi
 
-echo "==> phase 7: a full-screen program starts at the first row"
+echo "==> phase 8: a full-screen program starts at the first row"
 # vim enters the alternate screen with \e[?1049h then \e[H\e[2J and paints its
 # first line at row 1.  The shell's scrollback must not be painted on that
 # screen: the row above the first line used to be the last scrollback row, which
@@ -334,7 +364,7 @@ sleep 300
 ' >"$RUN/app3.log" 2>&1 &
 app_pid=$!
 if ! wait_title "FoxTerm - Terminal" 80; then
-  note "no FoxTerm window appeared for phase 7"
+  note "no FoxTerm window appeared for phase 8"
 else
   sleep 2
   grim "$RUN/frame-alt.png" 2>>"$RUN/grim.log" || note "grim could not capture the alternate screen"

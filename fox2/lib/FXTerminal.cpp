@@ -1652,6 +1652,7 @@ FXbool FXTerminal::copySelection(){
 
 // Send pasted text, bracketed when the child asked for it
 static FXbool sendPastedText(FXTerminal *term,FXTerminalPrivate *p,const FXString& text){
+  if(!p->follow) term->scrollToEnd();
   if(p->screen.getPrivateMode(2004)){
     FXString paste="\x1b[200~";
     paste+=text;
@@ -2181,29 +2182,38 @@ long FXTerminal::onKeyPress(FXObject*,FXSelector,void* ptr){
     else if(event->code==KEY_bracketright) control=0x1D;
     else control=0;
     if(control){
+      if(!priv->follow) scrollToEnd();
       return send(FXString(control,1)) ? 1 : 0;
       }
     }
   if(event->code==KEY_Return || event->code==KEY_KP_Enter){
+    if(!priv->follow) scrollToEnd();
     send(FXString("\r"));
     return 1;
     }
   if(event->code==KEY_Tab){
+    if(!priv->follow) scrollToEnd();
     return send(FXString((event->state&SHIFTMASK) ? "\x1b[Z" : "\t")) ? 1 : 0;
     }
   if(event->code==KEY_BackSpace){
+    if(!priv->follow) scrollToEnd();
     return send(FXString("\x7f")) ? 1 : 0;
     }
   if(event->code==KEY_Escape){
+    if(!priv->follow) scrollToEnd();
     return send(FXString("\x1b")) ? 1 : 0;
     }
-  if(sendKeySequence(priv,this,event)) return 1;
+  if(sendKeySequence(priv,this,event)){
+    if(!priv->follow) scrollToEnd();
+    return 1;
+    }
   text=event->text;
   if(!text.empty()){
     if((event->state&ALTMASK) && !(event->state&CONTROLMASK)){
       FXString prefix="\x1b";
       text=prefix+text;
       }
+    if(!priv->follow) scrollToEnd();
     return sendText(text) ? 1 : 0;
     }
   return 0;
