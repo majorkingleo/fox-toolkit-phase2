@@ -185,14 +185,16 @@ static FXbool ensureLcarsTitleFontLoaded(){
   }
 
 
-// Create an Antonio font scaled relative to the UI font; null when missing
+// Create an Antonio font scaled relative to the UI font, with a 10pt base
+// floor so the LCARS chrome keeps the Wayland/X11 size on 9pt Windows fonts;
+// null when missing
 FXFont* LcarsFrame::makeAntonio(FXint num,FXint den,FXuint weight,FXint angle){
   if(!ensureLcarsTitleFontLoaded()) return nullptr;
   FXFont *base=getApp()->getRoleFont(FONT_UI,getWindowDPI());
   if(!base) return nullptr;
   FXFontDesc desc=base->getFontDesc();
   fxstrlcpy(desc.face,"Antonio",sizeof(desc.face));
-  desc.size=(FXushort)(desc.size*num/den);
+  desc.size=(FXushort)(FXMAX((FXint)desc.size,100)*num/den);
   desc.weight=(FXushort)weight;
   desc.flags=(desc.flags&~(FXFont::Mono|FXFont::Cell|FXFont::Fixed))|FXFont::Swiss|FXFont::Scalable;
   FXFont *font=new FXFont(getApp(),desc);
