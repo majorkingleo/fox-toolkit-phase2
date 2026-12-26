@@ -64,6 +64,7 @@ FXDEFMAP(TerminalTabBar) TerminalTabBarMap[]={
   FXMAPFUNC(SEL_MOTION,0,TerminalTabBar::onMotion),
   FXMAPFUNC(SEL_LEAVE,0,TerminalTabBar::onLeave),
   FXMAPFUNC(SEL_MOUSEWHEEL,0,TerminalTabBar::onMouseWheel),
+  FXMAPFUNC(SEL_TIMEOUT,TerminalTabBar::ID_ACTIVITY_TIMER,TerminalTabBar::onActivityTimer),
   FXMAPFUNCS(SEL_COMMAND,TerminalTabBar::ID_MENU_FIRST,TerminalTabBar::ID_MENU_LAST,TerminalTabBar::onCmdMenuTab),
   };
 
@@ -88,6 +89,8 @@ TerminalTabBar::TerminalTabBar(FXComposite* p,FXObject* tgt,FXSelector sel,FXuin
   scrollBack=false;
   scrollForward=false;
   reveal=true;
+  activityAnimating=false;
+  activityHighlight=-1;
   overflowMenu=nullptr;
   flags|=FLAG_ENABLED;
   target=tgt;
@@ -492,19 +495,79 @@ void TerminalTabBar::paintButtons(FXDCWindow& dc){
 
 
 // Vertical dots in the font colour for unseen output in a hidden tab: as
-// thick as the font stroke, with the bottom dot resting on the text baseline
+// thick as the font stroke, with the bottom dot resting on the text baseline.
+// One dot at a time, from top to bottom, is drawn lighter during the sweep.
 void TerminalTabBar::drawActivity(FXDCWindow& dc,FXint cx,FXint baseline,FXColor color) const {
   FXFont *f=getBarFont();
   FXint dot=FXMAX(2,px(this,2));
   FXint caph=f ? f->getFontAscent() : px(this,14);
   FXint step;
+  FXint top;
   FXint i;
+  FXColor light=FXRGB(FXREDVAL(color)+(255-FXREDVAL(color))*3/4,
+                      FXGREENVAL(color)+(245-FXGREENVAL(color))*3/4,
+                      FXBLUEVAL(color)+(230-FXBLUEVAL(color))*3/4);
   caph=FXMAX(caph,3*dot+2);
   step=FXMAX(dot+1,(caph-dot)/5);
-  dc.setForeground(color);
+  top=baseline-dot-4*step;
   for(i=0; i<5; i++){
-    dc.fillEllipse(cx-dot/2,baseline-dot-i*step,dot,dot);
+    dc.setForeground(i==activityHighlight ? light : color);
+    dc.fillEllipse(cx-dot/2,top+i*step,dot,dot);
     }
+  }
+
+
+// True when any tab carries the activity indicator
+FXbool TerminalTabBar::hasActivity() const {
+  for(size_t i=0; i<activity.size(); i++){
+    if(activity[i]) return true;
+    }
+  return false;
+  }
+
+
+// Run the top-to-bottom sweep once every 300 ms, then pause for one second
+void TerminalTabBar::startActivityAnimation(){
+  if(activityAnimating){
+    update();
+    return;
+    }
+  activityAnimating=true;
+  activityHighlight=0;
+  getApp()->addTimeout(this,FXSEL(SEL_TIMEOUT,ID_ACTIVITY_TIMER),FXTime(60000000LL));
+  update();
+  }
+
+
+// Stop the activity animation and drop the highlight
+void TerminalTabBar::stopActivityAnimation(){
+  activityAnimating=false;
+  activityHighlight=-1;
+  getApp()->removeTimeout(this,FXSEL(SEL_TIMEOUT,ID_ACTIVITY_TIMER));
+  update();
+  }
+
+
+// Timer of the activity dots animation
+long TerminalTabBar::onActivityTimer(FXObject*,FXSelector,void*){
+  if(!hasActivity()){
+    stopActivityAnimation();
+    return 1;
+    }
+  if(activityHighlight<0){
+    activityHighlight=0;
+    getApp()->addTimeout(this,FXSEL(SEL_TIMEOUT,ID_ACTIVITY_TIMER),FXTime(60000000LL));
+    }
+  else if(activityHighlight<4){
+    activityHighlight++;
+    getApp()->addTimeout(this,FXSEL(SEL_TIMEOUT,ID_ACTIVITY_TIMER),FXTime(60000000LL));
+    }
+  else{
+    activityHighlight=-1;
+    getApp()->addTimeout(this,FXSEL(SEL_TIMEOUT,ID_ACTIVITY_TIMER),FXTime(1000000000LL));
+    }
+  update();
+  return 1;
   }
 
 
@@ -715,6 +778,7 @@ long TerminalTabBar::onMouseWheel(FXObject*,FXSelector,void* ptr){
 void TerminalTabBar::setTitles(const std::vector<FXString>& text){
   titles=text;
   activity.assign(titles.size(),0);
+  if(activityAnimating) stopActivityAnimation();
   if(current>=(FXint)titles.size()) current=FXMAX(0,(FXint)titles.size()-1);
   if(hover>=(FXint)titles.size()) hover=-1;
   reveal=true;
@@ -739,6 +803,7 @@ void TerminalTabBar::removeTitle(FXint index){
   titles.erase(titles.begin()+index);
   if(index<(FXint)activity.size()) activity.erase(activity.begin()+index);
   if(activity.size()>titles.size()) activity.resize(titles.size());
+  if(activityAnimating && !hasActivity()) stopActivityAnimation();
   if(current>=(FXint)titles.size()) current=FXMAX(0,(FXint)titles.size()-1);
   if(hover>=0 && hover>=(FXint)titles.size()) hover=-1;
   if(hover==index) hover=-1;
@@ -775,7 +840,15 @@ void TerminalTabBar::setActivity(FXint index,FXbool on){
   if(index>=(FXint)activity.size()) return;
   if(activity[index]!=value){
     activity[index]=value;
-    update();
+    if(value){
+      startActivityAnimation();
+      }
+    else if(!hasActivity()){
+      stopActivityAnimation();
+      }
+    else{
+      update();
+      }
     }
   }
 
@@ -802,6 +875,7 @@ void TerminalTabBar::setCurrent(FXint index){
 
 // Destructor
 TerminalTabBar::~TerminalTabBar(){
+  if(getApp()) getApp()->removeTimeout(this);
   delete overflowMenu;
   overflowMenu=nullptr;
   font=(FXFont*)-1L;

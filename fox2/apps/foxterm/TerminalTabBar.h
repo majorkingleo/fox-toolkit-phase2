@@ -61,10 +61,15 @@ protected:
   FXbool               scrollBack;
   FXbool               scrollForward;
   FXbool               reveal;
+  FXbool               activityAnimating;
+  FXint                activityHighlight;
   FXMenuPane          *overflowMenu;
 protected:
   TerminalTabBar():font(nullptr),titleFont(nullptr),current(0),hover(-1),hotButton(0),shift(0),scrollStep(0),buttonSize(0),viewX(0),viewW(0),lastWidth(0),lcars(false),overflow(false),scrollBack(false),scrollForward(false),reveal(true),overflowMenu(nullptr){}
   FXFont* getBarFont() const { return (lcars && titleFont) ? titleFont : font; }
+  FXbool hasActivity() const;
+  void startActivityAnimation();
+  void stopActivityAnimation();
   FXint tabWidth(FXint index) const;
   FXint tabAt(FXint x) const;
   FXbool closeAt(FXint index,FXint x) const;
@@ -82,6 +87,7 @@ public:
     ID_CONTEXT_TAB,
     ID_MENU_FIRST,
     ID_MENU_LAST=ID_MENU_FIRST+200,
+    ID_ACTIVITY_TIMER,
     ID_LAST
     };
 public:
@@ -121,6 +127,9 @@ public:
 
   /// Scroll tabs with the mouse wheel
   long onMouseWheel(FXObject*,FXSelector,void*);
+
+  /// Advance the activity dots animation
+  long onActivityTimer(FXObject*,FXSelector,void*);
 
   /// Select a tab from the overflow menu
   long onCmdMenuTab(FXObject*,FXSelector,void*);
