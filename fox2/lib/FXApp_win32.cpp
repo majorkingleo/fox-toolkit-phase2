@@ -1449,20 +1449,22 @@ Alt key seems to repeat.
         }
       return 0;
 
-    // Safeguard it in the clipboard
+    // Safeguard it in the clipboard before the owner window goes away: render
+    // every delayed format while the clipboard is still open, without
+    // emptying it first, so the data outlives the source widget
     case WM_RENDERALLFORMATS:
       if(clipboardWindow){
-        OpenClipboard((HWND)hwnd);
-        EmptyClipboard();
-        UINT iFormat=0;
-        while((iFormat=EnumClipboardFormats(iFormat))!=0){
-          event.type=SEL_CLIPBOARD_REQUEST;
-          event.time=GetMessageTime();
-          event.target=iFormat;
-          if(clipboardWindow->handle(this,FXSEL(SEL_CLIPBOARD_REQUEST,0),&event)) refresh();
-          FXTRACE(TOPIC_EVENT,"Window %d being requested for CLIPBOARD DATA of type %d\n",hwnd,wParam);
+        if(OpenClipboard((HWND)hwnd)){
+          UINT iFormat=0;
+          while((iFormat=EnumClipboardFormats(iFormat))!=0){
+            event.type=SEL_CLIPBOARD_REQUEST;
+            event.time=GetMessageTime();
+            event.target=iFormat;
+            if(clipboardWindow->handle(this,FXSEL(SEL_CLIPBOARD_REQUEST,0),&event)) refresh();
+            FXTRACE(TOPIC_EVENT,"Window %d being requested for CLIPBOARD DATA of type %d\n",hwnd,wParam);
+            }
+          CloseClipboard();
           }
-        CloseClipboard();
         }
       return 0;
 

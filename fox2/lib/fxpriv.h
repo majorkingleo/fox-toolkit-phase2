@@ -93,6 +93,7 @@ extern void fxshadowSync(FXID window);
 extern void fxshadowDestroy(FXID window);
 extern void fxwin32SyncRegion(FXID window);
 extern FXbool fxwin32GetCornerRadius(FXID window,FXint& radius,FXint& x,FXint& y,FXint& w,FXint& h);
+extern void fxwin32SaveClipboard(FXWindow* window);
 
 // Win32 per-pixel background alpha state
 extern void fxwin32AlphaSetWidget(FXID window,FXbool on);

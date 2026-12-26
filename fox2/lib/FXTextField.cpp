@@ -48,6 +48,7 @@
 #include "FXCursor.h"
 #include "FXTextField.h"
 #include "FXComposeContext.h"
+#include "fxpriv.h"
 
 /*
   Notes:
@@ -2419,6 +2420,9 @@ void FXTextField::load(FXStream& store){
 
 // Clean up
 FXTextField::~FXTextField(){
+#if defined(WIN32)
+  if(getApp() && getApp()->getClipboardWindow()==this) fxwin32SaveClipboard(this);
+#endif
   getApp()->removeTimeout(this,ID_BLINK);
   getApp()->removeTimeout(this,ID_AUTOSCROLL);
   font=(FXFont*)-1L;

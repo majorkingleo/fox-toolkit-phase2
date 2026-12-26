@@ -188,6 +188,25 @@ void FXApp::selectionGetTypes(const FXWindow*,FXDragType*& types,FXuint& numtype
 /*******************************************************************************/
 
 
+// Render all delayed clipboard formats before the owner window is destroyed,
+// so copied text survives closing the dialog that produced it
+void fxwin32SaveClipboard(FXWindow* window){
+  FXEvent event;
+  HWND hwnd;
+  UINT format;
+  if(!window || !(hwnd=(HWND)window->id())) return;
+  if(!OpenClipboard(hwnd)) return;
+  event.type=SEL_CLIPBOARD_REQUEST;
+  event.time=GetMessageTime();
+  format=0;
+  while((format=EnumClipboardFormats(format))!=0){
+    event.target=format;
+    window->handle(window->getApp(),FXSEL(SEL_CLIPBOARD_REQUEST,0),&event);
+    }
+  CloseClipboard();
+  }
+
+
 // Change CLIPBOARD selection data
 void FXApp::clipboardSetData(const FXWindow*,FXDragType type,FXuchar* data,FXuint size){
   // CF_TEXT and CF_UNICODETEXT must be NUL terminated; many readers derive the

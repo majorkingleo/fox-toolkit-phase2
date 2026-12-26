@@ -53,6 +53,7 @@
 #include "FXText.h"
 #include "FXComposeContext.h"
 #include "icons.h"
+#include "fxpriv.h"
 
 /*
   Notes:
@@ -6504,6 +6505,9 @@ void FXText::load(FXStream& store){
 
 // Clean up
 FXText::~FXText(){
+#if defined(WIN32)
+  if(getApp() && getApp()->getClipboardWindow()==this) fxwin32SaveClipboard(this);
+#endif
   getApp()->removeTimeout(this,ID_BLINK);
   getApp()->removeTimeout(this,ID_FLASH);
   getApp()->removeTimeout(this,ID_TIPTIMER);
