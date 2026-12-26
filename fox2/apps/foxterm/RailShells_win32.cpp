@@ -134,7 +134,6 @@ static void scanWsl(std::vector<ShellCandidate>& shells){
   FXString wsl=FXString(windir)+"\\System32\\wsl.exe";
   if(!shellFileExists(wsl)) return;
   HKEY key=nullptr;
-  FXint count=0;
   if(RegOpenKeyExA(HKEY_CURRENT_USER,"Software\\Microsoft\\Windows\\CurrentVersion\\Lxss",0,KEY_READ,&key)==ERROR_SUCCESS){
     for(DWORD index=0; ; index++){
       FXchar subname[512];
@@ -149,11 +148,9 @@ static void scanWsl(std::vector<ShellCandidate>& shells){
       // part of the name and fail with WSL_E_DISTRO_NOT_FOUND
       FXString command="wsl.exe -d "+distro;
       addWslCandidate(shells,"WSL "+distro,command);
-      count++;
       }
     RegCloseKey(key);
     }
-  if(count==0) addWslCandidate(shells,"WSL","wsl.exe");
   }
 
 
