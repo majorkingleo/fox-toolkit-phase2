@@ -225,6 +225,7 @@ FXDEFMAP(FXTerminal) FXTerminalMap[]={
   FXMAPFUNC(SEL_RIGHTBUTTONPRESS,0,FXTerminal::onRightBtnPress),
   FXMAPFUNC(SEL_RIGHTBUTTONRELEASE,0,FXTerminal::onRightBtnRelease),
   FXMAPFUNC(SEL_MOTION,0,FXTerminal::onMotion),
+  FXMAPFUNC(SEL_LEAVE,0,FXTerminal::onLeave),
   FXMAPFUNC(SEL_MOUSEWHEEL,0,FXTerminal::onMouseWheel),
   FXMAPFUNC(SEL_FOCUSIN,0,FXTerminal::onFocusIn),
   FXMAPFUNC(SEL_FOCUSOUT,0,FXTerminal::onFocusOut),
@@ -813,6 +814,127 @@ static FXint columnForByte(FXTerminalPrivate *p,FXint row,FXint offset){
     bytes+=part.length();
     }
   return FXMAX(0,p->screen.getColumns()-1);
+  }
+
+
+// One detected URL on an absolute row, in inclusive cell columns
+struct FXTerminalLink {
+  FXint    row;
+  FXint    startcol;
+  FXint    endcol;
+  FXString url;
+  };
+
+
+// Characters that may appear inside a URL in terminal text
+static FXbool isUrlChar(FXchar ch){
+  unsigned char c=(unsigned char)ch;
+  if((c>='a' && c<='z') || (c>='A' && c<='Z') || (c>='0' && c<='9')) return true;
+  return c && strchr("-._~:/?#[]@!$&*+,;=%",c)!=nullptr;
+  }
+
+
+static FXbool hasPrefixAt(const FXString& line,FXint pos,const FXchar* prefix){
+  FXint len=(FXint)strlen(prefix);
+  if(pos<0 || pos+len>(FXint)line.length()) return false;
+  return FXString::comparecase(line.mid(pos,len),prefix)==0;
+  }
+
+
+// Find the URLs on the logical line containing the given absolute row; append
+// one link per row the URL covers so wrapped links stay clickable
+static void findLinksForRow(FXTerminalPrivate *p,FXint row,std::vector<FXTerminalLink>& links){
+  static const FXchar* schemes[]={"https://","http://","ftps://","ftp://","file://","ssh://","git://","mailto:","www."};
+  std::vector<FXint> byteRow;
+  std::vector<FXint> byteCol;
+  FXString line;
+  FXint total;
+  FXint first;
+  FXint last;
+  links.clear();
+  if(!p) return;
+  total=totalRows(p);
+  if(row<0 || row>=total) return;
+  first=row;
+  while(first>0 && rowAt(p,first-1).wrapped) first--;
+  last=first;
+  while(last+1<total && rowAt(p,last).wrapped) last++;
+  if(last-first>256) last=first+256;
+  for(FXint r=first; r<=last; r++){
+    const FXTerminalRow& termrow=rowAt(p,r);
+    for(FXint c=0; c<p->screen.getColumns(); c++){
+      FXString piece;
+      if(c<(FXint)termrow.cells.size() && termrow.cells[c].width==0) continue;
+      piece=cellTextAt(p,r,c);
+      if(piece.empty()) piece.assign(" ",1);
+      for(FXint k=0; k<(FXint)piece.length(); k++){
+        byteRow.push_back(r);
+        byteCol.push_back(c);
+        }
+      line+=piece;
+      }
+    }
+  for(FXint pos=0; pos<(FXint)line.length(); ){
+    FXint scheme=0;
+    FXint end;
+    FXint start=pos;
+    FXbool ok=false;
+    if(pos>0 && (isUrlChar(line[pos-1]) || line[pos-1]=='@')){
+      pos++;
+      continue;
+      }
+    for(FXuint i=0; i<ARRAYNUMBER(schemes); i++){
+      if(hasPrefixAt(line,pos,schemes[i])){
+        scheme=(FXint)strlen(schemes[i]);
+        break;
+        }
+      }
+    if(scheme==0){
+      pos++;
+      continue;
+      }
+    end=pos+scheme;
+    while(end<(FXint)line.length() && isUrlChar(line[end])) end++;
+    while(end>start && (line[end-1]=='.' || line[end-1]==',' || line[end-1]==';' ||
+                        line[end-1]==':' || line[end-1]=='!' || line[end-1]=='?')) end--;
+    if(end<=pos+scheme) ok=false;
+    else if(hasPrefixAt(line,pos,"www.")) ok=(end-pos)>4;
+    else if(hasPrefixAt(line,pos,"mailto:")) ok=line.mid(pos+scheme,end-pos-scheme).find('@')>=0;
+    else ok=true;
+    if(ok && !byteRow.empty()){
+      FXint r1=byteRow[pos];
+      FXint c1=byteCol[pos];
+      FXint r2=byteRow[end-1];
+      FXint c2=byteCol[end-1];
+      FXString url=line.mid(pos,end-pos);
+      if(hasPrefixAt(line,pos,"www.")) url="https://"+url;
+      if(row>=r1 && row<=r2){
+        FXTerminalLink link;
+        link.row=row;
+        link.startcol=(row==r1) ? c1 : 0;
+        link.endcol=(row==r2) ? c2 : FXMAX(0,p->screen.getColumns()-1);
+        link.url=url;
+        links.push_back(link);
+        }
+      pos=end;
+      }
+    else{
+      pos++;
+      }
+    }
+  }
+
+
+static FXbool urlAtCell(FXTerminalPrivate *p,FXint row,FXint col,FXString& url){
+  std::vector<FXTerminalLink> links;
+  findLinksForRow(p,row,links);
+  for(size_t i=0; i<links.size(); i++){
+    if(links[i].row==row && links[i].startcol<=col && col<=links[i].endcol){
+      url=links[i].url;
+      return true;
+      }
+    }
+  return false;
   }
 
 
@@ -2037,6 +2159,7 @@ long FXTerminal::onPaint(FXObject*,FXSelector,void* ptr){
   FXbool translucent;
   FXString text;
   std::vector<FXTerminalDeferred> deferred;
+  std::vector<FXTerminalLink> links;
   if(!priv) return 0;
   translucent=(priv->transparency==TRANSPARENCY_BACKGROUND);
   if(translucent){
@@ -2080,6 +2203,7 @@ long FXTerminal::onPaint(FXObject*,FXSelector,void* ptr){
     y=priv->margintop+(r-firstrow)*priv->cellh;
     if(y+priv->cellh<event->rect.y || y>event->rect.y+event->rect.h) continue;
     deferred.clear();
+    findLinksForRow(priv,r,links);
     for(c=0; c<priv->screen.getColumns(); ){
       const FXTerminalCell& cell=(c<(FXint)row.cells.size()) ? row.cells[c] : priv->screen.getCell(0,0);
       FXint span=cell.width;
@@ -2163,6 +2287,19 @@ long FXTerminal::onPaint(FXObject*,FXSelector,void* ptr){
         dc.drawLine(x,y+priv->cellh/2,x+cells*priv->cellw-1,y+priv->cellh/2);
         }
       c+=cells;
+      }
+    for(size_t i=0; i<links.size(); i++){
+      const FXTerminalLink& link=links[i];
+      FXint lx=priv->marginleft+link.startcol*priv->cellw;
+      FXint lw=(link.endcol-link.startcol+1)*priv->cellw;
+      const FXTerminalCell& linkcell=(link.startcol<(FXint)row.cells.size()) ? row.cells[link.startcol] : priv->screen.getCell(0,0);
+      fg=resolveColor(priv,linkcell.fg,priv->defaultfg);
+      bg=resolveColor(priv,linkcell.bg,priv->defaultbg);
+      if(linkcell.attr&TERMATTR_REVERSE){ FXColor t=fg; fg=bg; bg=t; }
+      if(linkcell.bg!=TERMCOLOR_DEFAULT_BG || (linkcell.attr&TERMATTR_REVERSE)) fg=readableColor(fg,bg);
+      if(isSelected(priv,r,link.startcol)) fg=priv->seltextcolor;
+      dc.setForeground(fg);
+      dc.drawLine(lx,y+priv->cellh-2,lx+FXMAX(1,lw)-1,y+priv->cellh-2);
       }
     for(size_t i=0; i<deferred.size(); i++){
       dc.setClipRectangle(deferred[i].x,y,deferred[i].width,priv->cellh);
@@ -2304,13 +2441,19 @@ long FXTerminal::onLeftBtnPress(FXObject*,FXSelector,void* ptr){
   FXint col;
   if(!priv) return 0;
   handle(this,FXSEL(SEL_FOCUS_SELF,0),ptr);
+  cellAtPoint(this,priv,event->win_x,event->win_y,row,col);
+  if((event->state&CONTROLMASK)){
+    FXString url;
+    if(urlAtCell(priv,row,col,url)){
+      if(priv->notify) priv->notify->tryHandle(this,FXSEL(SEL_COMMAND,ID_OPEN_URL),&url);
+      return 1;
+      }
+    }
   if(priv->screen.getMouseMode() && !(event->state&SHIFTMASK)){
-    cellAtPoint(this,priv,event->win_x,event->win_y,row,col);
     sendMouseReport(priv,this,0,row,col,false);
     priv->mousereport=true;
     return 1;
     }
-  cellAtPoint(this,priv,event->win_x,event->win_y,row,col);
   grab();
   if(event->click_count>=3){
     priv->mousemode=3;
@@ -2428,8 +2571,15 @@ long FXTerminal::onMotion(FXObject*,FXSelector,void* ptr){
   FXEvent* event=(FXEvent*)ptr;
   FXint row;
   FXint col;
-  if(!priv || priv->mousemode==0) return 0;
+  if(!priv) return 0;
   cellAtPoint(this,priv,event->win_x,event->win_y,row,col);
+  if(priv->mousemode==0){
+    FXString url;
+    FXbool over=urlAtCell(priv,row,col,url);
+    FXCursor *cursor=getApp()->getDefaultCursor(over ? DEF_HAND_CURSOR : DEF_ARROW_CURSOR);
+    if(getDefaultCursor()!=cursor) setDefaultCursor(cursor);
+    return 0;
+    }
   if(priv->screen.getMouseMode() && priv->mousereport){
     sendMouseReport(priv,this,32,row,col,false);
     return 1;
@@ -2438,6 +2588,16 @@ long FXTerminal::onMotion(FXObject*,FXSelector,void* ptr){
   claimPrimarySelection(this,priv);
   update();
   return 1;
+  }
+
+
+// Restore the arrow cursor when the pointer leaves the terminal
+long FXTerminal::onLeave(FXObject* sender,FXSelector sel,void* ptr){
+  if(priv){
+    FXCursor *cursor=getApp()->getDefaultCursor(DEF_ARROW_CURSOR);
+    if(getDefaultCursor()!=cursor) setDefaultCursor(cursor);
+    }
+  return FXScrollArea::onLeave(sender,sel,ptr);
   }
 
 

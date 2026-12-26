@@ -93,7 +93,8 @@ struct FXAPI FXTerminalLaunch {
 * The widget does not display dialogs or decide process-close policy; it sends
 * ID_EXITED, ID_BELL, ID_TITLE and ID_CLIPBOARD to its target as SEL_COMMAND,
 * ID_ACTIVITY as SEL_CHANGED when output arrived, ID_FONTZOOM as SEL_CHANGED
-* when the font zoom changes, and ID_ENCODING_LOSS
+* when the font zoom changes, ID_OPEN_URL as SEL_COMMAND with a pointer to the
+* URL string when Ctrl+left clicks a detected URL, and ID_ENCODING_LOSS
 * as SEL_CHANGED when a key or a paste had to reach the
 * child as '?' because the encoding cannot express it.  A different selector
 * type keeps the notification out of the id space the window uses for its own
@@ -125,6 +126,7 @@ public:
     ID_TERMINAL_SEARCH_CHANGED,
     ID_ENCODING_LOSS,
     ID_FONTZOOM,
+    ID_OPEN_URL,
     ID_READ,
     ID_WRITE,
     ID_BLINK,
@@ -458,6 +460,9 @@ public:
 
   /// Handle mouse motion
   long onMotion(FXObject*,FXSelector,void*);
+
+  /// Restore the default cursor when the pointer leaves
+  long onLeave(FXObject*,FXSelector,void*);
 
   /// Handle mouse wheel
   long onMouseWheel(FXObject*,FXSelector,void*);

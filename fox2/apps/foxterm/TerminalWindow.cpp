@@ -29,6 +29,10 @@
 #include "HistoryDialog.h"
 #include "icons.h"
 #include <time.h>
+#if defined(WIN32)
+#include <windows.h>
+#include <shellapi.h>
+#endif
 
 using namespace FX;
 
@@ -252,6 +256,7 @@ FXDEFMAP(TerminalWindow) TerminalWindowMap[]={
   FXMAPFUNC(SEL_COMMAND,FXTerminal::ID_BELL,TerminalWindow::onCmdBell),
   FXMAPFUNC(SEL_COMMAND,FXTerminal::ID_EXITED,TerminalWindow::onCmdExited),
   FXMAPFUNC(SEL_COMMAND,FXTerminal::ID_CLIPBOARD,TerminalWindow::onCmdClipboard),
+  FXMAPFUNC(SEL_COMMAND,FXTerminal::ID_OPEN_URL,TerminalWindow::onCmdOpenUrl),
   FXMAPFUNC(SEL_CHANGED,FXTerminal::ID_ACTIVITY,TerminalWindow::onCmdActivity),
   FXMAPFUNC(SEL_COMMAND,TerminalWindow::ID_NEW_TAB,TerminalWindow::onCmdNewTab),
   FXMAPFUNC(SEL_COMMAND,TerminalWindow::ID_NEW_WINDOW,TerminalWindow::onCmdNewWindow),
@@ -926,6 +931,40 @@ long TerminalWindow::onCmdClipboard(FXObject* sender,FXSelector,void*){
   if(index>=0 && !tabs[index].view->takeClipboardRequest().empty()){
     showStatus("Clipboard request blocked");
     }
+  return 1;
+  }
+
+
+// Open a URL detected in the terminal with the platform handler
+long TerminalWindow::onCmdOpenUrl(FXObject*,FXSelector,void* ptr){
+  FXString *url=static_cast<FXString*>(ptr);
+  if(!url || url->empty()) return 1;
+#if defined(WIN32)
+  FXString text=*url;
+  FXint length=text.length()+1;
+  FXnchar* wide=nullptr;
+  if(allocElms(wide,length)){
+    utf2ncs(wide,text.text(),length,text.length());
+    ShellExecuteW(nullptr,L"open",wide,nullptr,nullptr,SW_SHOWNORMAL);
+    freeElms(wide);
+    }
+#elif defined(__APPLE__)
+  FXString quoted="'";
+  for(FXint i=0; i<url->length(); i++){
+    if((*url)[i]=='\'') quoted+="'\\''";
+    else quoted+=(*url)[i];
+    }
+  quoted+="'";
+  FXSystem::system("open "+quoted+" >/dev/null 2>&1 &");
+#else
+  FXString quoted="'";
+  for(FXint i=0; i<url->length(); i++){
+    if((*url)[i]=='\'') quoted+="'\\''";
+    else quoted+=(*url)[i];
+    }
+  quoted+="'";
+  FXSystem::system("xdg-open "+quoted+" >/dev/null 2>&1 &");
+#endif
   return 1;
   }
 

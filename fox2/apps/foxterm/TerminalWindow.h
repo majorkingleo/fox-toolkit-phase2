@@ -197,6 +197,7 @@ public:
 
   /// Update one tab title
   long onCmdTitle(FXObject*,FXSelector,void*);
+  long onCmdOpenUrl(FXObject*,FXSelector,void*);
 
   /// Ring the bell
   long onCmdBell(FXObject*,FXSelector,void*);
