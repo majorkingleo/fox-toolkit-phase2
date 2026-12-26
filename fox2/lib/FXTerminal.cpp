@@ -2402,7 +2402,15 @@ long FXTerminal::onKeyPress(FXObject*,FXSelector,void* ptr){
     }
   if(event->code==KEY_Return || event->code==KEY_KP_Enter){
     if(!priv->follow) scrollToEnd();
-    send(FXString("\r"));
+    FXint mods=1+((event->state&SHIFTMASK)?1:0)+((event->state&ALTMASK)?2:0)+((event->state&CONTROLMASK)?4:0);
+    if(mods>1 && priv->screen.getModifyOtherKeys()>=1){
+      FXString sequence;
+      sequence.format("\x1b[27;%d;13~",mods);
+      send(sequence);
+      }
+    else{
+      send(FXString("\r"));
+      }
     return 1;
     }
   if(event->code==KEY_Tab){

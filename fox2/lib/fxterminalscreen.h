@@ -177,6 +177,7 @@ protected:
   FXint                     lastRow;       // Last printed row
   FXint                     lastCol;       // Last printed column
   FXint                     bellCount;     // Number of BEL events
+  FXint                     modifyotherkeys; // xterm modifyOtherKeys mode, 0 off
   FXbool                    trackscrolls;
   std::vector<FXTerminalScrollOp> scrollops;
   FXString                  title;         // Window title
@@ -404,6 +405,12 @@ public:
 
   /// Set an ANSI mode; returns true if the mode is recognized
   FXbool setAnsiMode(FXint mode,FXbool on);
+
+  /// Set the xterm modifyOtherKeys mode, 0..2
+  void setModifyOtherKeys(FXint mode){ modifyotherkeys=FXCLAMP(0,mode,2); }
+
+  /// Return the xterm modifyOtherKeys mode
+  FXint getModifyOtherKeys() const { return modifyotherkeys; }
 
   /// Set application keypad mode
   void setApplicationKeypad(FXbool on);

@@ -611,6 +611,9 @@ void FXTerminalParser::dispatchCsi(FXchar final){
       break;
     case 'm':
       if(privateprefix==0) parseSgr(csi);
+      else if(privateprefix=='>' && param(0,0)==4){
+        t.setModifyOtherKeys(paramCount()>1 ? param(1,0) : 0);
+        }
       break;
     case 'n':
       if(privateprefix=='?'){

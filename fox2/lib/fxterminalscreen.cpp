@@ -67,7 +67,7 @@ static FXTerminalRow makeBlankRow(FXint width){
 /*******************************************************************************/
 
 // Construct the screen
-FXTerminalScreen::FXTerminalScreen():kind(TERMINAL_XTERM),columns(80),rows(24),scrollcap(10000),cursorrow(0),cursorcol(0),saverow(0),savecol(0),saveattr(0),savefg(TERMCOLOR_DEFAULT_FG),savebg(TERMCOLOR_DEFAULT_BG),savewrap(false),top(0),bottom(23),cursorstyle(TERMCURSOR_DEFAULT),curattr(0),curfg(TERMCOLOR_DEFAULT_FG),curbg(TERMCOLOR_DEFAULT_BG),modes(TERMMODE_WRAP|TERMMODE_CURSORVISIBLE|TERMMODE_CURSORBLINK),wrapPending(false),altActive(false),hasSaved(false),lastValid(false),lastRow(0),lastCol(0),bellCount(0),trackscrolls(false),clock(0),sink(nullptr){
+FXTerminalScreen::FXTerminalScreen():kind(TERMINAL_XTERM),columns(80),rows(24),scrollcap(10000),cursorrow(0),cursorcol(0),saverow(0),savecol(0),saveattr(0),savefg(TERMCOLOR_DEFAULT_FG),savebg(TERMCOLOR_DEFAULT_BG),savewrap(false),top(0),bottom(23),cursorstyle(TERMCURSOR_DEFAULT),curattr(0),curfg(TERMCOLOR_DEFAULT_FG),curbg(TERMCOLOR_DEFAULT_BG),modes(TERMMODE_WRAP|TERMMODE_CURSORVISIBLE|TERMMODE_CURSORBLINK),wrapPending(false),altActive(false),hasSaved(false),lastValid(false),lastRow(0),lastCol(0),bellCount(0),modifyotherkeys(0),trackscrolls(false),clock(0),sink(nullptr){
   reset(kind);
   }
 
@@ -114,6 +114,7 @@ void FXTerminalScreen::resetState(FXint terminalkind){
   modes=TERMMODE_WRAP|TERMMODE_CURSORVISIBLE|TERMMODE_CURSORBLINK;
   wrapPending=false;
   altActive=false;
+  modifyotherkeys=0;
   hasSaved=false;
   lastValid=false;
   lastRow=0;
