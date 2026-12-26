@@ -491,19 +491,20 @@ void TerminalTabBar::paintButtons(FXDCWindow& dc){
   }
 
 
-// Three vertical dots in the font colour for unseen output in a hidden tab:
-// as thick as the font stroke and as tall as a line of the tab font
-void TerminalTabBar::drawActivity(FXDCWindow& dc,FXint cx,FXint cy,FXColor color) const {
+// Vertical dots in the font colour for unseen output in a hidden tab: as
+// thick as the font stroke, with the bottom dot resting on the text baseline
+void TerminalTabBar::drawActivity(FXDCWindow& dc,FXint cx,FXint baseline,FXColor color) const {
   FXFont *f=getBarFont();
   FXint dot=FXMAX(2,px(this,2));
   FXint caph=f ? f->getFontAscent() : px(this,14);
   FXint step;
+  FXint i;
   caph=FXMAX(caph,3*dot+2);
-  step=FXMAX(dot+1,(caph-dot)/2);
+  step=FXMAX(dot+1,(caph-dot)/5);
   dc.setForeground(color);
-  dc.fillEllipse(cx-dot/2,cy-step-dot/2,dot,dot);
-  dc.fillEllipse(cx-dot/2,cy-dot/2,dot,dot);
-  dc.fillEllipse(cx-dot/2,cy+step-dot/2,dot,dot);
+  for(i=0; i<5; i++){
+    dc.fillEllipse(cx-dot/2,baseline-dot-i*step,dot,dot);
+    }
   }
 
 
@@ -540,11 +541,12 @@ void TerminalTabBar::paintLcars(FXDCWindow& dc,FXEvent* event){
           }
         FXColor titlecolor=active ? Lcars::text() : Lcars::ink();
         FXString caption=elideTitle(titles[i],f,FXMAX(0,pillw-px(this,34)));
+        FXint baseline=inset+(pillh+f->getFontAscent()-f->getFontDescent())/2;
         dc.setForeground(titlecolor);
         if(!caption.empty()){
-          dc.drawText(pillx+px(this,8),inset+(pillh+f->getFontAscent()-f->getFontDescent())/2,caption);
+          dc.drawText(pillx+px(this,8),baseline,caption);
           }
-        if(isActivity(i)) drawActivity(dc,right-px(this,21),inset+pillh/2,titlecolor);
+        if(isActivity(i)) drawActivity(dc,right-px(this,21),baseline,titlecolor);
         if(active){
           // The active tab is plain title text with a vertical close pill
           FXint closew=FXMAX(px(this,6),px(this,8));
@@ -619,11 +621,12 @@ long TerminalTabBar::onPaint(FXObject*,FXSelector,void* ptr){
         FXint cross=px(this,3);
         FXColor titlecolor=theme->color(i==current ? ROLE_TEXT : ROLE_TEXT_DISABLED);
         FXString caption=elideTitle(titles[i],font,FXMAX(0,w-px(this,34)));
+        FXint baseline=(tabheight+font->getFontAscent())/2;
         dc.setForeground(titlecolor);
         if(!caption.empty()){
-          dc.drawText(left+px(this,8),(tabheight+font->getFontAscent())/2,caption);
+          dc.drawText(left+px(this,8),baseline,caption);
           }
-        if(isActivity(i)) drawActivity(dc,right-px(this,20),tabheight/2,titlecolor);
+        if(isActivity(i)) drawActivity(dc,right-px(this,20),baseline,titlecolor);
         dc.drawLine(right-px(this,11)-cross,tabheight/2-cross,right-px(this,11)+cross,tabheight/2+cross);
         dc.drawLine(right-px(this,11)-cross,tabheight/2+cross,right-px(this,11)+cross,tabheight/2-cross);
         }

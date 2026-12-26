@@ -74,7 +74,7 @@ protected:
   void showOverflowMenu();
   void paintButtons(FXDCWindow& dc);
   void paintLcars(FXDCWindow& dc,FXEvent* event);
-  void drawActivity(FXDCWindow& dc,FXint cx,FXint cy,FXColor color) const;
+  void drawActivity(FXDCWindow& dc,FXint cx,FXint baseline,FXColor color) const;
 public:
   enum {
     ID_TAB=FXPacker::ID_LAST,
