@@ -526,15 +526,16 @@ FXbool TerminalTabBar::hasActivity() const {
   }
 
 
-// Run the top-to-bottom sweep once every 300 ms, then pause for one second
+// Wait a second, run the top-to-bottom sweep once every 300 ms, then pause
+// for one second
 void TerminalTabBar::startActivityAnimation(){
   if(activityAnimating){
     update();
     return;
     }
   activityAnimating=true;
-  activityHighlight=0;
-  getApp()->addTimeout(this,FXSEL(SEL_TIMEOUT,ID_ACTIVITY_TIMER),FXTime(60000000LL));
+  activityHighlight=-1;
+  getApp()->addTimeout(this,FXSEL(SEL_TIMEOUT,ID_ACTIVITY_TIMER),FXTime(1000000000LL));
   update();
   }
 
