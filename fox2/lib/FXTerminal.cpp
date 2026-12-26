@@ -411,6 +411,79 @@ static void claimPrimarySelection(FXTerminal *term,FXTerminalPrivate *p){
   }
 
 
+// Map an absolute row through one scroll operation; -1 when its content left
+static FXint mapScrolledRow(const FXTerminalScrollOp& op,FXint row){
+  if(row<op.trimmed) return -1;
+  row-=op.trimmed;
+  if(op.retained) return row;
+  if(row<op.first || row>op.last) return row;
+  if(op.up){
+    if(row<op.first+op.count) return -1;
+    return row-op.count;
+    }
+  if(row>op.last-op.count) return -1;
+  return row+op.count;
+  }
+
+
+// Keep the selection attached to its text while the screen scrolls
+static void applyScrollOps(FXTerminalPrivate *p){
+  std::vector<FXTerminalScrollOp> ops;
+  p->screen.takeScrollOps(ops);
+  if(ops.empty() || p->selstartrow<0 || p->selendrow<0) return;
+  for(size_t i=0; i<ops.size(); i++){
+    const FXTerminalScrollOp& op=ops[i];
+    FXint r1=p->selstartrow;
+    FXint c1=p->selstartcol;
+    FXint r2=p->selendrow;
+    FXint c2=p->selendcol;
+    FXint nr1;
+    FXint nr2;
+    if(r1>r2){
+      FXint tr=r1; r1=r2; r2=tr;
+      FXint tc=c1; c1=c2; c2=tc;
+      }
+    nr1=mapScrolledRow(op,r1);
+    nr2=mapScrolledRow(op,r2);
+    if(nr1<0 && nr2<0){
+      p->selstartrow=p->selstartcol=p->selendrow=p->selendcol=-1;
+      p->anchorrow=p->anchorcol=-1;
+      return;
+      }
+    if(nr1<0){
+      if(op.retained){
+        nr1=0;
+        c1=0;
+        }
+      else if(op.up){
+        nr1=op.first;
+        c1=0;
+        }
+      else{
+        p->selstartrow=p->selstartcol=p->selendrow=p->selendcol=-1;
+        p->anchorrow=p->anchorcol=-1;
+        return;
+        }
+      }
+    if(nr2<0){
+      if(!op.retained && !op.up){
+        nr2=op.last;
+        c2=FXMAX(0,p->screen.getColumns()-1);
+        }
+      else{
+        p->selstartrow=p->selstartcol=p->selendrow=p->selendcol=-1;
+        p->anchorrow=p->anchorcol=-1;
+        return;
+        }
+      }
+    p->selstartrow=nr1;
+    p->selstartcol=c1;
+    p->selendrow=nr2;
+    p->selendcol=c2;
+    }
+  }
+
+
 // Map a content row to the first visible row
 static FXint firstVisibleRow(FXTerminal *term,FXTerminalPrivate *p){
   FXint first=(-term->getContentY())/FXMAX(1,p->cellh);
@@ -766,6 +839,7 @@ FXTerminal::FXTerminal(FXComposite *p,FXObject* tgt,FXSelector sel,FXuint opts,F
     priv->padding=defaultPadding(getApp());
     priv->marginleft=priv->marginright=priv->margintop=priv->marginbottom=priv->padding;
     }
+  priv->screen.setScrollTracking(true);
   priv->font=getApp()->getRoleFont(FONT_MONO);
   priv->term="xterm-256color";
   updateMetrics(priv);
@@ -1131,6 +1205,7 @@ void FXTerminal::feed(const FXString& bytes){
   priv->screen.setClock(FXThread::time());
   priv->parser.feed(bytes);
   while(priv->screen.takeResponse(reply)) send(reply);
+  applyScrollOps(priv);
   updateNotifications();
   if(output && priv->notify) priv->notify->tryHandle(this,FXSEL(SEL_CHANGED,ID_ACTIVITY),nullptr);
   updateContentSize();
@@ -2523,6 +2598,7 @@ long FXTerminal::onRead(FXObject*,FXSelector,void*){
     priv->parser.feed(buffer,(FXint)count);
     while(priv->screen.takeResponse(reply)) send(reply);
     }
+  applyScrollOps(priv);
   if(count<0){
     FXInputHandle handle=priv->pty.getWakeHandle();
     if(priv->readwatch && handle){ getApp()->removeInput(handle,INPUT_READ); priv->readwatch=false; }

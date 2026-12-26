@@ -117,6 +117,17 @@ struct FXTerminalRow {
   };
 
 
+/// One scroll of the screen content, for keeping the selection attached to text
+struct FXTerminalScrollOp {
+  FXint  first;                        // First row of the region, zero based
+  FXint  last;                         // Last row of the region, zero based
+  FXint  count;                        // Rows scrolled
+  FXint  trimmed;                      // Oldest scrollback rows dropped
+  FXbool up;                           // Content moved up
+  FXbool retained;                     // Rows moved into scrollback
+  };
+
+
 /// Sink receiving committed rows and session events from the screen
 struct FXTerminalHistorySink {
   virtual void rowCommitted(const FXTerminalRow& row)=0;
@@ -166,6 +177,8 @@ protected:
   FXint                     lastRow;       // Last printed row
   FXint                     lastCol;       // Last printed column
   FXint                     bellCount;     // Number of BEL events
+  FXbool                    trackscrolls;
+  std::vector<FXTerminalScrollOp> scrollops;
   FXString                  title;         // Window title
   FXString                  workingdir;    // Reported working directory
   FXString                  hyperlink;     // Current OSC 8 hyperlink
@@ -478,6 +491,12 @@ public:
 
   /// Append plain text lines to the scrollback; used to reopen session history
   void appendHistoryText(const FXString& text,FXTime stamp=0);
+
+  /// Record scrolling for selection tracking
+  void setScrollTracking(FXbool on){ trackscrolls=on; }
+
+  /// Take the scroll operations recorded since the last call
+  void takeScrollOps(std::vector<FXTerminalScrollOp>& ops);
 
   /// Return true if the cell is a wide continuation
   FXbool isContinuation(FXint row,FXint col) const;

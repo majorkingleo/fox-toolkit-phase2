@@ -67,7 +67,7 @@ static FXTerminalRow makeBlankRow(FXint width){
 /*******************************************************************************/
 
 // Construct the screen
-FXTerminalScreen::FXTerminalScreen():kind(TERMINAL_XTERM),columns(80),rows(24),scrollcap(10000),cursorrow(0),cursorcol(0),saverow(0),savecol(0),saveattr(0),savefg(TERMCOLOR_DEFAULT_FG),savebg(TERMCOLOR_DEFAULT_BG),savewrap(false),top(0),bottom(23),cursorstyle(TERMCURSOR_DEFAULT),curattr(0),curfg(TERMCOLOR_DEFAULT_FG),curbg(TERMCOLOR_DEFAULT_BG),modes(TERMMODE_WRAP|TERMMODE_CURSORVISIBLE|TERMMODE_CURSORBLINK),wrapPending(false),altActive(false),hasSaved(false),lastValid(false),lastRow(0),lastCol(0),bellCount(0),clock(0),sink(nullptr){
+FXTerminalScreen::FXTerminalScreen():kind(TERMINAL_XTERM),columns(80),rows(24),scrollcap(10000),cursorrow(0),cursorcol(0),saverow(0),savecol(0),saveattr(0),savefg(TERMCOLOR_DEFAULT_FG),savebg(TERMCOLOR_DEFAULT_BG),savewrap(false),top(0),bottom(23),cursorstyle(TERMCURSOR_DEFAULT),curattr(0),curfg(TERMCOLOR_DEFAULT_FG),curbg(TERMCOLOR_DEFAULT_BG),modes(TERMMODE_WRAP|TERMMODE_CURSORVISIBLE|TERMMODE_CURSORBLINK),wrapPending(false),altActive(false),hasSaved(false),lastValid(false),lastRow(0),lastCol(0),bellCount(0),trackscrolls(false),clock(0),sink(nullptr){
   reset(kind);
   }
 
@@ -92,6 +92,7 @@ void FXTerminalScreen::resetState(FXint terminalkind){
   primaryLines.clear();
   clusters.clear();
   responses.clear();
+  scrollops.clear();
   title.clear();
   workingdir.clear();
   hyperlink.clear();
@@ -885,13 +886,22 @@ void FXTerminalScreen::scrollDown(FXint count){
 // Scroll a region up, optionally retaining the removed rows
 void FXTerminalScreen::scrollRegionUp(FXint first,FXint last,FXint count,FXbool history){
   FXint y;
+  FXint trimmed=0;
+  FXbool retained;
   if(count<=0 || first<0 || last>=rows || last<first) return;
   count=FXMIN(count,last-first+1);
-  if(history && !altActive && first==0 && last==rows-1){
+  retained=history && !altActive && first==0 && last==rows-1 && scrollcap>0;
+  if(retained){
+    FXint before=(FXint)scrollback.size();
     for(y=0; y<count; y++) dumpRowToHistory(lines[first+y]);
+    trimmed=before+count-(FXint)scrollback.size();
     }
   for(y=first; y<=last-count; y++) lines[y]=lines[y+count];
   for(y=last-count+1; y<=last; y++) lines[y]=blankRow();
+  if(trackscrolls && (!retained || trimmed>0)){
+    FXTerminalScrollOp op={first,last,count,trimmed,true,retained};
+    scrollops.push_back(op);
+    }
   }
 
 
@@ -902,6 +912,10 @@ void FXTerminalScreen::scrollRegionDown(FXint first,FXint last,FXint count){
   count=FXMIN(count,last-first+1);
   for(y=last; y>=first+count; y--) lines[y]=lines[y-count];
   for(y=first; y<first+count; y++) lines[y]=blankRow();
+  if(trackscrolls){
+    FXTerminalScrollOp op={first,last,count,0,false,false};
+    scrollops.push_back(op);
+    }
   }
 
 
@@ -1286,6 +1300,13 @@ static FXwchar decodeTextCodepoint(const FXString& text,FXint& pos){
     ch=(ch<<6)|(c&0x3F);
     }
   return ch;
+  }
+
+
+// Take the scroll operations recorded since the last call
+void FXTerminalScreen::takeScrollOps(std::vector<FXTerminalScrollOp>& ops){
+  ops.swap(scrollops);
+  scrollops.clear();
   }
 
 
