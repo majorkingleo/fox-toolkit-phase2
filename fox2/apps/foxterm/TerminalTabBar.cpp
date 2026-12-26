@@ -491,14 +491,25 @@ void TerminalTabBar::paintButtons(FXDCWindow& dc){
   }
 
 
-// Small warm dot with a dark outline for unseen output in a hidden tab
+// Three warm dots in a dark capsule for unseen output in a hidden tab; the
+// capsule keeps them readable on colored pills and the gold dots stay visible
+// on the black active tab
 void TerminalTabBar::drawActivity(FXDCWindow& dc,FXint cx,FXint cy) const {
-  FXint outer=FXMAX(5,px(this,7));
-  FXint inner=FXMAX(3,outer-2);
-  dc.setForeground(Lcars::ink());
-  dc.fillEllipse(cx-outer/2,cy-outer/2,outer,outer);
+  FXFont *f=getBarFont();
+  FXint dot=FXMAX(2,px(this,2));
+  FXint capw=dot+px(this,4);
+  FXint caph=f ? f->getFontHeight() : px(this,14);
+  FXint capx=cx-capw/2;
+  FXint capy;
+  FXint step;
+  caph=FXMIN(height-px(this,6),FXMAX(caph,3*dot+4));
+  capy=cy-caph/2;
+  getApp()->getStyle()->drawRoundedRectangle(dc,capx,capy,capw,caph,FXMIN(capw,caph)/2,Lcars::ink(),Lcars::ink(),0);
+  step=FXMAX(dot+1,(caph-dot)/3);
   dc.setForeground(Lcars::gold());
-  dc.fillEllipse(cx-inner/2,cy-inner/2,inner,inner);
+  dc.fillEllipse(cx-dot/2,cy-step-dot/2,dot,dot);
+  dc.fillEllipse(cx-dot/2,cy-dot/2,dot,dot);
+  dc.fillEllipse(cx-dot/2,cy+step-dot/2,dot,dot);
   }
 
 
