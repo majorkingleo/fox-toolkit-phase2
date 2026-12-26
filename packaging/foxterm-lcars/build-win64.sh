@@ -76,6 +76,15 @@ packaging/foxterm-lcars/check-win32-dlls.sh \
   --copy-from /usr/x86_64-w64-mingw32/bin \
   "$stage"
 
+echo "== strip executable and DLLs =="
+strip=x86_64-w64-mingw32-strip
+"$strip" --strip-all "$stage/foxterm.exe"
+for dll in "$stage"/*.dll; do
+  [ -f "$dll" ] || continue
+  "$strip" --strip-unneeded "$dll"
+done
+ls -l "$stage"/*.exe "$stage"/*.dll
+
 echo "== zip =="
 mkdir -p /src/dist
 zipfile="/src/dist/foxterm-lcars-$VERSION-win64.zip"
