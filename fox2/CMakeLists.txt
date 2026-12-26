@@ -3,6 +3,10 @@ cmake_minimum_required(VERSION 3.16)
 # Version of the code (keep in sync with configure.ac)
 project(FOX VERSION 2.0.0 LANGUAGES CXX)
 
+if(WIN32)
+  enable_language(RC)
+endif()
+
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_BINARY_DIR)
   message(FATAL_ERROR "In-source builds are not supported; use: cmake -S . -B <builddir>")
 endif()
