@@ -803,6 +803,40 @@ static FXString selectedText(FXTerminalPrivate *p){
   }
 
 
+// Fingerprint the selected rows from their content revisions.  A redraw by a
+// full-screen application changes the revision of every row it writes, while
+// the terminal's own scrollback keeps the revision of a row as it moves.
+static FXulong selectionFingerprint(FXTerminalPrivate *p){
+  FXint r1,c1,r2,c2;
+  FXulong h=1469598103934665603ULL;
+  normalizeSelection(p,r1,c1,r2,c2);
+  if(r1<0) return 0;
+  for(FXint row=r1; row<=r2; row++){
+    FXulong value=rowAt(p,row).revision;
+    for(FXint i=0; i<8; i++){
+      h^=(value&0xFF);
+      h*=1099511628211ULL;
+      value>>=8;
+      }
+    }
+  return h;
+  }
+
+
+// Drop a selection whose selected cells changed underneath it, as happens when
+// a full-screen application redraws or scrolls its own screen
+static void verifySelectionUnchanged(FXTerminal *term,FXTerminalPrivate *p,FXbool hadselection,FXulong before){
+  if(!hadselection) return;
+  if(p->selstartrow>=0 && p->selendrow>=0 && selectionFingerprint(p)==before) return;
+  p->selstartrow=p->selstartcol=p->selendrow=p->selendcol=-1;
+  p->anchorrow=p->anchorcol=-1;
+  if(term){
+    claimPrimarySelection(term,p);
+    term->update();
+    }
+  }
+
+
 // Find the cell column for a byte offset in a row
 static FXint columnForByte(FXTerminalPrivate *p,FXint row,FXint offset){
   FXint bytes=0;
@@ -1323,11 +1357,16 @@ FXint FXTerminal::findEncoding(const FXString& name){
 void FXTerminal::feed(const FXString& bytes){
   FXString reply;
   FXbool output=!bytes.empty();
+  FXbool hadselection;
+  FXulong selectionbefore;
   if(!priv) return;
+  hadselection=priv->selstartrow>=0 && priv->selendrow>=0;
+  selectionbefore=hadselection ? selectionFingerprint(priv) : 0;
   priv->screen.setClock(FXThread::time());
   priv->parser.feed(bytes);
   while(priv->screen.takeResponse(reply)) send(reply);
   applyScrollOps(priv);
+  verifySelectionUnchanged(this,priv,hadselection,selectionbefore);
   updateNotifications();
   if(output && priv->notify) priv->notify->tryHandle(this,FXSEL(SEL_CHANGED,ID_ACTIVITY),nullptr);
   updateContentSize();
@@ -2758,7 +2797,11 @@ long FXTerminal::onRead(FXObject*,FXSelector,void*){
   FXchar buffer[16384];
   FXival count;
   FXbool output=false;
+  FXbool hadselection;
+  FXulong selectionbefore;
   if(!priv) return 0;
+  hadselection=priv->selstartrow>=0 && priv->selendrow>=0;
+  selectionbefore=hadselection ? selectionFingerprint(priv) : 0;
   priv->screen.setClock(FXThread::time());
   while((count=priv->pty.read(buffer,sizeof(buffer)))>0){
     FXString reply;
@@ -2767,6 +2810,7 @@ long FXTerminal::onRead(FXObject*,FXSelector,void*){
     while(priv->screen.takeResponse(reply)) send(reply);
     }
   applyScrollOps(priv);
+  verifySelectionUnchanged(this,priv,hadselection,selectionbefore);
   if(count<0){
     FXInputHandle handle=priv->pty.getWakeHandle();
     if(priv->readwatch && handle){ getApp()->removeInput(handle,INPUT_READ); priv->readwatch=false; }

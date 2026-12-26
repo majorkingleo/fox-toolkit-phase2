@@ -113,7 +113,8 @@ struct FXTerminalRow {
   FXbool wrapped;                      // Row continues on the next row
   FXbool committed;                    // Row was already sent to the history sink
   FXTime stamp;                        // Time the row was first written
-  FXTerminalRow():wrapped(false),committed(false),stamp(0){ }
+  FXuint revision;                     // Changes whenever cells of this row change
+  FXTerminalRow():wrapped(false),committed(false),stamp(0),revision(0){ }
   };
 
 
@@ -193,6 +194,7 @@ protected:
   FXTerminalHistorySink    *sink;          // Optional history sink
 protected:
   FXTerminalRow blankRow() const;
+  void touchRow(FXint row);
   FXTerminalCell blankCell(FXbool erase) const;
   FXTerminalCell makeCell(FXwchar ch,FXuint fg,FXuint bg,FXushort attr,FXushort width=1) const;
   void putGlyph(FXwchar ch,FXint width);

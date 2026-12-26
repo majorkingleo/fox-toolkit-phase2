@@ -47,10 +47,18 @@ static void appendCodepoint(FXString& text,FXwchar ch){
   }
 
 
+// Hand out a fresh row revision, so every new or edited row is distinguishable
+static FXuint nextRowRevision(){
+  static FXuint revision=0;
+  return ++revision;
+  }
+
+
 // Make a blank row of the given width
 static FXTerminalRow makeBlankRow(FXint width){
   FXTerminalCell cell;
   FXTerminalRow row;
+  row.revision=nextRowRevision();
   row.committed=false;
   cell.fg=TERMCOLOR_DEFAULT_FG;
   cell.bg=TERMCOLOR_DEFAULT_BG;
@@ -142,6 +150,12 @@ void FXTerminalScreen::setTerminalKind(FXint terminalkind){
 // Return a blank row for the current width
 FXTerminalRow FXTerminalScreen::blankRow() const {
   return makeBlankRow(columns);
+  }
+
+
+// Mark a screen row as changed since the last selection check
+void FXTerminalScreen::touchRow(FXint row){
+  if(0<=row && row<(FXint)lines.size()) lines[row].revision=nextRowRevision();
   }
 
 
@@ -621,6 +635,7 @@ void FXTerminalScreen::putGlyph(FXwchar ch,FXint width){
       cluster+=mark;
       idx=clusterIndex(cluster);
       if(idx>0) lines[lastRow].cells[lastCol].cluster=idx;
+      touchRow(lastRow);
       }
     return;
     }
@@ -653,6 +668,7 @@ void FXTerminalScreen::putGlyph(FXwchar ch,FXint width){
     cell.cluster=0;
     lines[cursorrow].cells[cursorcol+1]=cell;
     }
+  touchRow(cursorrow);
   lastValid=true;
   lastRow=cursorrow;
   lastCol=cursorcol;
@@ -935,9 +951,11 @@ void FXTerminalScreen::eraseInDisplay(FXint mode){
   if(mode==0){
     lines[cursorrow].committed=false;
     for(j=cursorcol; j<columns; j++) lines[cursorrow].cells[j]=blank;
+    touchRow(cursorrow);
     for(i=cursorrow+1; i<rows; i++){
       lines[i].cells.assign(columns,blank);
       lines[i].wrapped=false;
+      touchRow(i);
       }
     }
   else if(mode==1){
@@ -945,14 +963,17 @@ void FXTerminalScreen::eraseInDisplay(FXint mode){
       lines[i].committed=false;
       lines[i].cells.assign(columns,blank);
       lines[i].wrapped=false;
+      touchRow(i);
       }
     for(j=0; j<=cursorcol && j<columns; j++) lines[cursorrow].cells[j]=blank;
+    touchRow(cursorrow);
     }
   else if(mode==2){
     for(i=0; i<rows; i++){
       lines[i].committed=false;
       lines[i].cells.assign(columns,blank);
       lines[i].wrapped=false;
+      touchRow(i);
       }
     }
   lastValid=false;
@@ -973,6 +994,7 @@ void FXTerminalScreen::eraseInLine(FXint mode){
   else if(mode==2){
     for(j=0; j<columns; j++) lines[cursorrow].cells[j]=blank;
     }
+  touchRow(cursorrow);
   lastValid=false;
   }
 
@@ -983,6 +1005,7 @@ void FXTerminalScreen::eraseCharacters(FXint count){
   FXint j;
   count=FXCLAMP(0,count,columns-cursorcol);
   for(j=0; j<count; j++) lines[cursorrow].cells[cursorcol+j]=blank;
+  touchRow(cursorrow);
   lastValid=false;
   }
 
@@ -995,6 +1018,7 @@ void FXTerminalScreen::insertCharacters(FXint count){
   if(count<=0) return;
   for(j=columns-1; j>=cursorcol+count; j--) lines[cursorrow].cells[j]=lines[cursorrow].cells[j-count];
   for(j=0; j<count; j++) lines[cursorrow].cells[cursorcol+j]=blank;
+  touchRow(cursorrow);
   lastValid=false;
   }
 
@@ -1007,6 +1031,7 @@ void FXTerminalScreen::deleteCharacters(FXint count){
   if(count<=0) return;
   for(j=cursorcol; j<columns-count; j++) lines[cursorrow].cells[j]=lines[cursorrow].cells[j+count];
   for(j=columns-count; j<columns; j++) lines[cursorrow].cells[j]=blank;
+  touchRow(cursorrow);
   lastValid=false;
   }
 
