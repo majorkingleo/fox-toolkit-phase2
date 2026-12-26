@@ -39,7 +39,7 @@ static FXint px(const FXWindow* window,FXint value){
 static FXString elideTitle(const FXString& text,FXFont* font,FXint width){
   if(text.empty() || width<=0 || !font) return FXString::null;
   if(font->getTextWidth(text)<=width) return text;
-  FXString tail="...";
+  FXString tail="\xe2\x80\xa6";
   FXint tailw=font->getTextWidth(tail);
   FXint maxw=width-tailw;
   FXint best=0;
