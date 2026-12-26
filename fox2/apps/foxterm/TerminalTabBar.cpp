@@ -152,7 +152,7 @@ FXint TerminalTabBar::tabWidth(FXint index) const {
   FXFont *f=getBarFont();
   FXint w;
   if(index<0 || index>=(FXint)titles.size() || !f) return 80;
-  w=f->getTextWidth(titles[index])+px(this,44);
+  w=f->getTextWidth(titles[index])+px(this,38);
   return FXCLAMP(px(this,70),w,px(this,220));
   }
 
@@ -491,22 +491,16 @@ void TerminalTabBar::paintButtons(FXDCWindow& dc){
   }
 
 
-// Three warm dots in a dark capsule for unseen output in a hidden tab; the
-// capsule keeps them readable on colored pills and the gold dots stay visible
-// on the black active tab
-void TerminalTabBar::drawActivity(FXDCWindow& dc,FXint cx,FXint cy) const {
+// Three vertical dots in the font colour for unseen output in a hidden tab:
+// as thick as the font stroke and as tall as a line of the tab font
+void TerminalTabBar::drawActivity(FXDCWindow& dc,FXint cx,FXint cy,FXColor color) const {
   FXFont *f=getBarFont();
   FXint dot=FXMAX(2,px(this,2));
-  FXint capw=dot+px(this,4);
-  FXint caph=f ? f->getFontHeight() : px(this,14);
-  FXint capx=cx-capw/2;
-  FXint capy;
+  FXint caph=f ? f->getFontAscent() : px(this,14);
   FXint step;
-  caph=FXMIN(height-px(this,6),FXMAX(caph,3*dot+4));
-  capy=cy-caph/2;
-  getApp()->getStyle()->drawRoundedRectangle(dc,capx,capy,capw,caph,FXMIN(capw,caph)/2,Lcars::ink(),Lcars::ink(),0);
-  step=FXMAX(dot+1,(caph-dot)/3);
-  dc.setForeground(Lcars::gold());
+  caph=FXMAX(caph,3*dot+2);
+  step=FXMAX(dot+1,(caph-dot)/2);
+  dc.setForeground(color);
   dc.fillEllipse(cx-dot/2,cy-step-dot/2,dot,dot);
   dc.fillEllipse(cx-dot/2,cy-dot/2,dot,dot);
   dc.fillEllipse(cx-dot/2,cy+step-dot/2,dot,dot);
@@ -544,12 +538,13 @@ void TerminalTabBar::paintLcars(FXDCWindow& dc,FXEvent* event){
         if(!active){
           getApp()->getStyle()->drawRoundedRectangle(dc,pillx,inset,pillw,pillh,radius,face,face,0);
           }
-        FXString caption=elideTitle(titles[i],f,FXMAX(0,pillw-px(this,40)));
-        dc.setForeground(active ? Lcars::text() : Lcars::ink());
+        FXColor titlecolor=active ? Lcars::text() : Lcars::ink();
+        FXString caption=elideTitle(titles[i],f,FXMAX(0,pillw-px(this,34)));
+        dc.setForeground(titlecolor);
         if(!caption.empty()){
           dc.drawText(pillx+px(this,8),inset+(pillh+f->getFontAscent()-f->getFontDescent())/2,caption);
           }
-        if(isActivity(i)) drawActivity(dc,right-px(this,21),inset+pillh/2);
+        if(isActivity(i)) drawActivity(dc,right-px(this,21),inset+pillh/2,titlecolor);
         if(active){
           // The active tab is plain title text with a vertical close pill
           FXint closew=FXMAX(px(this,6),px(this,8));
@@ -622,12 +617,13 @@ long TerminalTabBar::onPaint(FXObject*,FXSelector,void* ptr){
           dc.fillRectangle(left,0,w,2);
           }
         FXint cross=px(this,3);
-        FXString caption=elideTitle(titles[i],font,FXMAX(0,w-px(this,40)));
-        dc.setForeground(theme->color(i==current ? ROLE_TEXT : ROLE_TEXT_DISABLED));
+        FXColor titlecolor=theme->color(i==current ? ROLE_TEXT : ROLE_TEXT_DISABLED);
+        FXString caption=elideTitle(titles[i],font,FXMAX(0,w-px(this,34)));
+        dc.setForeground(titlecolor);
         if(!caption.empty()){
           dc.drawText(left+px(this,8),(tabheight+font->getFontAscent())/2,caption);
           }
-        if(isActivity(i)) drawActivity(dc,right-px(this,20),tabheight/2);
+        if(isActivity(i)) drawActivity(dc,right-px(this,20),tabheight/2,titlecolor);
         dc.drawLine(right-px(this,11)-cross,tabheight/2-cross,right-px(this,11)+cross,tabheight/2+cross);
         dc.drawLine(right-px(this,11)-cross,tabheight/2+cross,right-px(this,11)+cross,tabheight/2-cross);
         }
