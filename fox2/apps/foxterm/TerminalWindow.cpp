@@ -905,7 +905,7 @@ long TerminalWindow::onCmdExited(FXObject* sender,FXSelector,void*){
   // [exited] suffix.  The widget is still inside its own read callback here,
   // so the tab must not be destroyed before the callback returns.
   if(tabProfile(index).closeOnExit){
-    getApp()->addChore(this,FXSEL(SEL_CHORE,ID_CLOSE_ON_EXIT),tabs[index].view);
+    getApp()->addChore(this,ID_CLOSE_ON_EXIT,tabs[index].view);
     return 1;
     }
   if(tabs[index].title.find(" [exited]")<0) tabs[index].title+=" [exited]";

@@ -60,16 +60,18 @@ struct FXPtyPrivate {
   HANDLE      inputevent;             // Auto reset, wakes the writer
   HANDLE      reader;
   HANDLE      writer;
+  HANDLE      waiter;                  // Waits for the child process to exit
   DWORD       pid;
   CRITICAL_SECTION lock;
   std::string output;
   std::string input;
   FXbool      eof;
   FXbool      stop;
+  FXbool      exited;
   FXint       exitcode;
   PFNCLOSEPSEUDOCONSOLE closeconsole;
   PFNRESIZEPSEUDOCONSOLE resizeconsole;
-  FXPtyPrivate():hpc(nullptr),inputwrite(nullptr),outputread(nullptr),process(nullptr),job(nullptr),wake(nullptr),inputevent(nullptr),reader(nullptr),writer(nullptr),pid(0),eof(false),stop(false),exitcode(-1),closeconsole(nullptr),resizeconsole(nullptr){
+  FXPtyPrivate():hpc(nullptr),inputwrite(nullptr),outputread(nullptr),process(nullptr),job(nullptr),wake(nullptr),inputevent(nullptr),reader(nullptr),writer(nullptr),waiter(nullptr),pid(0),eof(false),stop(false),exited(false),exitcode(-1),closeconsole(nullptr),resizeconsole(nullptr){
     InitializeCriticalSection(&lock);
     }
   ~FXPtyPrivate(){
@@ -207,6 +209,24 @@ static DWORD WINAPI readerThread(LPVOID data){
   }
 
 
+// Wait for the child process and wake the UI: ConPTY does not close its output
+// pipe when the shell exits, so the reader thread alone never sees EOF
+static DWORD WINAPI exitThread(LPVOID data){
+  FXPtyPrivate *priv=(FXPtyPrivate*)data;
+  HANDLE process=priv->process;
+  if(!process) return 0;
+  WaitForSingleObject(process,INFINITE);
+  // Give the output reader a moment to collect the last ConPTY bytes before
+  // the UI treats the session as ended
+  Sleep(50);
+  EnterCriticalSection(&priv->lock);
+  priv->exited=true;
+  if(priv->wake) SetEvent(priv->wake);
+  LeaveCriticalSection(&priv->lock);
+  return 0;
+  }
+
+
 // Writer thread: drain the input queue to ConPTY
 static DWORD WINAPI writerThread(LPVOID data){
   FXPtyPrivate *priv=(FXPtyPrivate*)data;
@@ -283,6 +303,11 @@ void FXPty::close(){
   if(priv->outputread){ CloseHandle(priv->outputread); priv->outputread=nullptr; }
   if(priv->process){
     WaitForSingleObject(priv->process,1000);
+    if(priv->waiter){
+      WaitForSingleObject(priv->waiter,1000);
+      CloseHandle(priv->waiter);
+      priv->waiter=nullptr;
+      }
     CloseHandle(priv->process);
     priv->process=nullptr;
     }
@@ -395,6 +420,7 @@ FXbool FXPty::start(const FXTerminalLaunch& launch,FXString& error){
   priv->exitcode=-1;
   priv->eof=false;
   priv->stop=false;
+  priv->exited=false;
   priv->closeconsole=closeconsole;
   priv->job=CreateJobObjectW(nullptr,nullptr);
   if(priv->job){
@@ -408,7 +434,8 @@ FXbool FXPty::start(const FXTerminalLaunch& launch,FXString& error){
   if(!priv->wake || !priv->inputevent) goto fail;
   priv->reader=CreateThread(nullptr,0,readerThread,priv,0,nullptr);
   priv->writer=CreateThread(nullptr,0,writerThread,priv,0,nullptr);
-  if(!priv->reader || !priv->writer) goto fail;
+  priv->waiter=CreateThread(nullptr,0,exitThread,priv,0,nullptr);
+  if(!priv->reader || !priv->writer || !priv->waiter) goto fail;
   error.clear();
   return true;
 fail:
@@ -671,7 +698,8 @@ FXival FXPty::read(FXchar* buffer,FXival size){
     LeaveCriticalSection(&priv->lock);
     return count;
     }
-  if(priv->eof){
+  if(priv->eof || priv->exited){
+    ResetEvent(priv->wake);
     LeaveCriticalSection(&priv->lock);
     return -1;
     }
