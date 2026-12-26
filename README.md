@@ -57,6 +57,10 @@ like it belongs, without losing what makes FOX nice?**
   themed window.
 * **It stays FOX.**  Same widgets, same API, same style of code.  A FOX program
   gains the theme without being rewritten.
+* **A real terminal application.**  FOXTerm exercises the toolkit end to end on
+  X11, Wayland and Windows: tabs with activity indicators, profiles, shell
+  discovery, session history, font selection and a full LCARS skin.  Its
+  terminal background is translucent, so the desktop behind it stays visible.
 
 ### The same window, two ways
 
@@ -70,6 +74,16 @@ like it belongs, without losing what makes FOX nice?**
 |---|---|
 | ![The adie editor](screenshots/readme/themed-adie.png) | ![The calculator](screenshots/readme/themed-calculator.png) |
 | `adie`, the FOX editor: themed chrome, a monospace editor font and syntax colouring | the calculator, every button rounded and flat |
+
+### FOXTerm — the LCARS terminal
+
+![FOXTerm running in the LCARS skin with its translucent terminal background showing the desktop behind it](screenshots/readme/foxterm-lcars.jpg)
+
+FOXTerm is the full terminal application built on `FXTerminal`.  The screenshot
+shows the LCARS skin with the terminal's transparent background letting the
+desktop wallpaper through behind the text.  Tabs, the configurable rail, session
+logging, history and clipboards all run on the same FOX 2 widgets as the rest of
+the toolkit.
 
 ### Dark themes
 
@@ -169,14 +183,19 @@ desktop's light/dark preference.
 
 ## Where it stands
 
-This is a playground, not a release: expect rough edges, half-finished widgets
-and a few corners of the toolkit that still paint the old way — the specialised
-dial and knob controls, for instance.  The popup drop shadow exists on Wayland
-and still has to come for X11 and Windows.  The editor's syntax colours are a
-palette of their own and have to be chosen for a dark theme by hand.
+FOX 2 is much more stable than the early experiment: most of the toolkit is
+working and usable day to day on X11, Wayland and Windows, and applications such
+as FOXTerm, the calculator, the editor and the chart demos run on it without
+special-casing the backend.  The themed widget set, high DPI handling, OpenGL on
+Wayland, the native Wayland backend and FOXTerm's LCARS skin are all in active
+use.
 
-The technical notes, including which widget is how far along and why some things
-are harder than they look, are in [docs/](docs/).
+It is still an evolving project rather than a fixed 1.0 release.  Some
+specialised controls and polish remain, such as the dial and knob widgets, a few
+edge cases in the X11 and Windows backends, and hand-tuning of editor syntax
+colours for dark themes, but these are exceptions now rather than the general
+state of the toolkit.  The technical notes, including which widget is how far
+along and why some things are harder than they look, are in [docs/](docs/).
 
 ## Credits and licence
 
