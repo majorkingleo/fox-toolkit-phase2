@@ -92,7 +92,8 @@ struct FXAPI FXTerminalLaunch {
 * copy, paste, scrolling, cursor blinking and mouse reporting are handled here.
 * The widget does not display dialogs or decide process-close policy; it sends
 * ID_EXITED, ID_BELL, ID_TITLE and ID_CLIPBOARD to its target as SEL_COMMAND,
-* and ID_FONTZOOM as SEL_CHANGED when the font zoom changes, and ID_ENCODING_LOSS
+* ID_ACTIVITY as SEL_CHANGED when output arrived, ID_FONTZOOM as SEL_CHANGED
+* when the font zoom changes, and ID_ENCODING_LOSS
 * as SEL_CHANGED when a key or a paste had to reach the
 * child as '?' because the encoding cannot express it.  A different selector
 * type keeps the notification out of the id space the window uses for its own
@@ -127,6 +128,7 @@ public:
     ID_READ,
     ID_WRITE,
     ID_BLINK,
+    ID_ACTIVITY,
     ID_LAST
     };
 public:

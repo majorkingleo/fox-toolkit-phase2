@@ -46,6 +46,7 @@ protected:
   FXFont              *titleFont;
   std::vector<FXString> titles;
   std::vector<FXint>    widths;
+  std::vector<FXuchar>  activity;
   FXint                current;
   FXint                hover;
   FXint                hotButton;
@@ -73,6 +74,7 @@ protected:
   void showOverflowMenu();
   void paintButtons(FXDCWindow& dc);
   void paintLcars(FXDCWindow& dc,FXEvent* event);
+  void drawActivity(FXDCWindow& dc,FXint cx,FXint cy) const;
 public:
   enum {
     ID_TAB=FXPacker::ID_LAST,
@@ -146,6 +148,12 @@ public:
 
   /// Return one title
   const FXString& getTitle(FXint index) const;
+
+  /// Mark a tab as having unseen output; the active tab is never marked
+  void setActivity(FXint index,FXbool on);
+
+  /// Return true when a tab carries the activity indicator
+  FXbool isActivity(FXint index) const;
 
   /// Return number of tabs
   FXint getNumTabs() const { return (FXint)titles.size(); }

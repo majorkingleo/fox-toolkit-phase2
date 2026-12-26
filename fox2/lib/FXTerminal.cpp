@@ -1126,11 +1126,13 @@ FXint FXTerminal::findEncoding(const FXString& name){
 // Parse child output
 void FXTerminal::feed(const FXString& bytes){
   FXString reply;
+  FXbool output=!bytes.empty();
   if(!priv) return;
   priv->screen.setClock(FXThread::time());
   priv->parser.feed(bytes);
   while(priv->screen.takeResponse(reply)) send(reply);
   updateNotifications();
+  if(output && priv->notify) priv->notify->tryHandle(this,FXSEL(SEL_CHANGED,ID_ACTIVITY),nullptr);
   updateContentSize();
   recalc();
   update();
@@ -2512,10 +2514,12 @@ long FXTerminal::onSelectionRequest(FXObject* sender,FXSelector sel,void* ptr){
 long FXTerminal::onRead(FXObject*,FXSelector,void*){
   FXchar buffer[16384];
   FXival count;
+  FXbool output=false;
   if(!priv) return 0;
   priv->screen.setClock(FXThread::time());
   while((count=priv->pty.read(buffer,sizeof(buffer)))>0){
     FXString reply;
+    output=true;
     priv->parser.feed(buffer,(FXint)count);
     while(priv->screen.takeResponse(reply)) send(reply);
     }
@@ -2524,6 +2528,7 @@ long FXTerminal::onRead(FXObject*,FXSelector,void*){
     if(priv->readwatch && handle){ getApp()->removeInput(handle,INPUT_READ); priv->readwatch=false; }
     }
   updateNotifications();
+  if(output && priv->notify) priv->notify->tryHandle(this,FXSEL(SEL_CHANGED,ID_ACTIVITY),nullptr);
   updateContentSize();
   if(!priv->exitnotified && !priv->pty.isRunning()){
     priv->exitnotified=true;

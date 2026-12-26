@@ -56,6 +56,7 @@ struct TerminalTab {
   FXString          title;
   FXString          directory;
   FXbool            exited;
+  FXbool            armed;      // Output in this tab may raise the activity dot
   FXint             exitcode;
   FXTerminalLogWriter *log;     // Session log writer, owned by the tab
   FXString          logid;      // Session log id, kept for history restore
@@ -197,6 +198,9 @@ public:
 
   /// Ring the bell
   long onCmdBell(FXObject*,FXSelector,void*);
+
+  /// Output arrived from the child: mark a hidden tab as active
+  long onCmdActivity(FXObject*,FXSelector,void*);
 
   /// Show process exit state, and apply the close-on-exit policy
   long onCmdExited(FXObject*,FXSelector,void*);

@@ -152,7 +152,7 @@ FXint TerminalTabBar::tabWidth(FXint index) const {
   FXFont *f=getBarFont();
   FXint w;
   if(index<0 || index>=(FXint)titles.size() || !f) return 80;
-  w=f->getTextWidth(titles[index])+px(this,32);
+  w=f->getTextWidth(titles[index])+px(this,44);
   return FXCLAMP(px(this,70),w,px(this,220));
   }
 
@@ -381,6 +381,7 @@ void TerminalTabBar::showOverflowMenu(){
     }
   for(i=0; i<n && i<=ID_MENU_LAST-ID_MENU_FIRST; i++){
     label=titles[i].empty() ? FXString::value("Tab %d",i+1) : titles[i];
+    if(isActivity(i)) label="* "+label;
     new FXMenuCommand(overflowMenu,label,nullptr,this,FXSEL(SEL_COMMAND,ID_MENU_FIRST+i));
     }
   overflowMenu->create();
@@ -490,6 +491,17 @@ void TerminalTabBar::paintButtons(FXDCWindow& dc){
   }
 
 
+// Small warm dot with a dark outline for unseen output in a hidden tab
+void TerminalTabBar::drawActivity(FXDCWindow& dc,FXint cx,FXint cy) const {
+  FXint outer=FXMAX(5,px(this,7));
+  FXint inner=FXMAX(3,outer-2);
+  dc.setForeground(Lcars::ink());
+  dc.fillEllipse(cx-outer/2,cy-outer/2,outer,outer);
+  dc.setForeground(Lcars::gold());
+  dc.fillEllipse(cx-inner/2,cy-inner/2,inner,inner);
+  }
+
+
 // Paint the LCARS strip: dark background, black active tab with an amber
 // outline, colored inactive pills and matching overflow buttons.
 void TerminalTabBar::paintLcars(FXDCWindow& dc,FXEvent* event){
@@ -521,11 +533,12 @@ void TerminalTabBar::paintLcars(FXDCWindow& dc,FXEvent* event){
         if(!active){
           getApp()->getStyle()->drawRoundedRectangle(dc,pillx,inset,pillw,pillh,radius,face,face,0);
           }
-        FXString caption=elideTitle(titles[i],f,FXMAX(0,pillw-px(this,28)));
+        FXString caption=elideTitle(titles[i],f,FXMAX(0,pillw-px(this,40)));
         dc.setForeground(active ? Lcars::text() : Lcars::ink());
         if(!caption.empty()){
           dc.drawText(pillx+px(this,8),inset+(pillh+f->getFontAscent()-f->getFontDescent())/2,caption);
           }
+        if(isActivity(i)) drawActivity(dc,right-px(this,21),inset+pillh/2);
         if(active){
           // The active tab is plain title text with a vertical close pill
           FXint closew=FXMAX(px(this,6),px(this,8));
@@ -598,11 +611,12 @@ long TerminalTabBar::onPaint(FXObject*,FXSelector,void* ptr){
           dc.fillRectangle(left,0,w,2);
           }
         FXint cross=px(this,3);
-        FXString caption=elideTitle(titles[i],font,FXMAX(0,w-px(this,28)));
+        FXString caption=elideTitle(titles[i],font,FXMAX(0,w-px(this,40)));
         dc.setForeground(theme->color(i==current ? ROLE_TEXT : ROLE_TEXT_DISABLED));
         if(!caption.empty()){
           dc.drawText(left+px(this,8),(tabheight+font->getFontAscent())/2,caption);
           }
+        if(isActivity(i)) drawActivity(dc,right-px(this,20),tabheight/2);
         dc.drawLine(right-px(this,11)-cross,tabheight/2-cross,right-px(this,11)+cross,tabheight/2+cross);
         dc.drawLine(right-px(this,11)-cross,tabheight/2+cross,right-px(this,11)+cross,tabheight/2-cross);
         }
@@ -690,6 +704,7 @@ long TerminalTabBar::onMouseWheel(FXObject*,FXSelector,void* ptr){
 // Replace all titles
 void TerminalTabBar::setTitles(const std::vector<FXString>& text){
   titles=text;
+  activity.assign(titles.size(),0);
   if(current>=(FXint)titles.size()) current=FXMAX(0,(FXint)titles.size()-1);
   if(hover>=(FXint)titles.size()) hover=-1;
   reveal=true;
@@ -701,6 +716,7 @@ void TerminalTabBar::setTitles(const std::vector<FXString>& text){
 // Append a title
 void TerminalTabBar::addTitle(const FXString& text){
   titles.push_back(text);
+  activity.push_back(0);
   reveal=true;
   layout();
   update();
@@ -711,6 +727,8 @@ void TerminalTabBar::addTitle(const FXString& text){
 void TerminalTabBar::removeTitle(FXint index){
   if(index<0 || index>=(FXint)titles.size()) return;
   titles.erase(titles.begin()+index);
+  if(index<(FXint)activity.size()) activity.erase(activity.begin()+index);
+  if(activity.size()>titles.size()) activity.resize(titles.size());
   if(current>=(FXint)titles.size()) current=FXMAX(0,(FXint)titles.size()-1);
   if(hover>=0 && hover>=(FXint)titles.size()) hover=-1;
   if(hover==index) hover=-1;
@@ -736,6 +754,25 @@ const FXString& TerminalTabBar::getTitle(FXint index) const {
   static const FXString empty;
   if(index<0 || index>=(FXint)titles.size()) return empty;
   return titles[index];
+  }
+
+
+// Mark a tab as having unseen output
+void TerminalTabBar::setActivity(FXint index,FXbool on){
+  FXuchar value=on ? 1 : 0;
+  if(index<0) return;
+  if(activity.size()<titles.size()) activity.resize(titles.size(),0);
+  if(index>=(FXint)activity.size()) return;
+  if(activity[index]!=value){
+    activity[index]=value;
+    update();
+    }
+  }
+
+
+// Return true when a tab carries the activity indicator
+FXbool TerminalTabBar::isActivity(FXint index) const {
+  return 0<=index && index<(FXint)activity.size() && activity[index]!=0;
   }
 
 

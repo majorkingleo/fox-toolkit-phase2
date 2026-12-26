@@ -252,6 +252,7 @@ FXDEFMAP(TerminalWindow) TerminalWindowMap[]={
   FXMAPFUNC(SEL_COMMAND,FXTerminal::ID_BELL,TerminalWindow::onCmdBell),
   FXMAPFUNC(SEL_COMMAND,FXTerminal::ID_EXITED,TerminalWindow::onCmdExited),
   FXMAPFUNC(SEL_COMMAND,FXTerminal::ID_CLIPBOARD,TerminalWindow::onCmdClipboard),
+  FXMAPFUNC(SEL_CHANGED,FXTerminal::ID_ACTIVITY,TerminalWindow::onCmdActivity),
   FXMAPFUNC(SEL_COMMAND,TerminalWindow::ID_NEW_TAB,TerminalWindow::onCmdNewTab),
   FXMAPFUNC(SEL_COMMAND,TerminalWindow::ID_NEW_WINDOW,TerminalWindow::onCmdNewWindow),
   FXMAPFUNC(SEL_CHORE,TerminalWindow::ID_CLOSE_ON_EXIT,TerminalWindow::onChoreCloseTab),
@@ -709,6 +710,9 @@ FXbool TerminalWindow::loadRestoredTabs(FXint& active){
       restored++;
       }
     }
+  // Restored background tabs wait for their first visit before output marks
+  // them; the shells all print their prompt while the window is still loading
+  for(size_t i=0; i<tabs.size(); i++) tabs[i].armed=false;
   active=activeindex;
   return restored>0;
   }
@@ -732,6 +736,7 @@ FXbool TerminalWindow::addTab(FXTerminalLaunch l,FXString profileid,const FXStri
   tab.title="Terminal";
   tab.directory=l.directory;
   tab.exited=false;
+  tab.armed=true;
   tab.exitcode=-1;
   tab.log=nullptr;
   tab.logid=FXString::null;
@@ -781,6 +786,8 @@ FXbool TerminalWindow::confirmCloseTab(FXint){
 void TerminalWindow::selectTab(FXint index){
   if(index<0 || index>=(FXint)tabs.size()) return;
   current=index;
+  tabs[index].armed=true;
+  tabbar->setActivity(index,false);
   switcher->setCurrent(index);
   tabbar->setCurrent(index);
   switcher->layout();
@@ -855,6 +862,17 @@ long TerminalWindow::onCmdTitle(FXObject* sender,FXSelector,void*){
 // Bell
 long TerminalWindow::onCmdBell(FXObject*,FXSelector,void*){
   getApp()->beep();
+  return 1;
+  }
+
+
+// Output arrived from the child: mark a hidden tab so the user sees that
+// something happened there
+long TerminalWindow::onCmdActivity(FXObject* sender,FXSelector,void*){
+  FXint index=findTab(sender);
+  if(index>=0 && index!=current && tabs[index].armed){
+    tabbar->setActivity(index,true);
+    }
   return 1;
   }
 
