@@ -40,7 +40,7 @@ struct ShellCandidate {
   };
 
 
-static void addShellCandidate(std::vector<ShellCandidate>& out,const FXString& label,const FXString& exe){
+static void addShellCommand(std::vector<ShellCandidate>& out,const FXString& label,const FXString& exe,const FXString& args){
   if(!shellFileExists(exe)) return;
   FXString key=exe;
   key.lower();
@@ -49,9 +49,14 @@ static void addShellCandidate(std::vector<ShellCandidate>& out,const FXString& l
     }
   ShellCandidate c;
   c.label=label;
-  c.command=shellQuote(exe)+" --login -i";
+  c.command=args.empty() ? shellQuote(exe) : shellQuote(exe)+" "+args;
   c.key=key;
   out.push_back(c);
+  }
+
+
+static void addShellCandidate(std::vector<ShellCandidate>& out,const FXString& label,const FXString& exe){
+  addShellCommand(out,label,exe,"--login -i");
   }
 
 
@@ -202,12 +207,25 @@ static void scanGit(std::vector<ShellCandidate>& shells){
   }
 
 
+static void scanPowerShell(std::vector<ShellCandidate>& shells){
+  FXchar windir[MAX_PATH];
+  if(GetWindowsDirectoryA(windir,sizeof(windir))>0){
+    addShellCommand(shells,"POWERSHELL",FXString(windir)+"\\System32\\WindowsPowerShell\\v1.0\\powershell.exe","-NoLogo");
+    }
+  const FXchar* programfiles=getenv("ProgramFiles");
+  if(programfiles && *programfiles){
+    addShellCommand(shells,"POWERSHELL 7",FXString(programfiles)+"\\PowerShell\\7\\pwsh.exe","-NoLogo");
+    }
+  }
+
+
 void scanRailShells(std::vector<LcarsRailEntry>& entries){
   std::vector<ShellCandidate> shells;
   scanCygwin(shells);
   scanWsl(shells);
   scanMsys2(shells);
   scanGit(shells);
+  scanPowerShell(shells);
   for(size_t i=0; i<shells.size(); i++){
     LcarsRailEntry entry;
     entry.type=LCARS_RAIL_COMMAND;
