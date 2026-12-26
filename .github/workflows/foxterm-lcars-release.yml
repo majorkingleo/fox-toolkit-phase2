@@ -1,0 +1,98 @@
+name: foxterm-lcars-release
+
+# Builds the FOXTerm LCARS AppImage on Ubuntu 22.04 and the cross-compiled
+# Windows zip in Fedora's MinGW container.  Both jobs call the same container
+# scripts used locally (scripts/build-foxterm-lcars-package.sh), so the CI and
+# local artifacts stay identical.
+#
+# Release tags use the prefix foxterm-lcars-v, for example:
+#   foxterm-lcars-v0.1.0
+#
+# Nothing is published until the publish job runs and every build succeeded.
+
+on:
+  push:
+    tags:
+      - 'foxterm-lcars-v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  DOCKER_BUILDKIT: '1'
+
+jobs:
+  appimage:
+    name: appimage
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: build and verify
+        run: ./scripts/build-foxterm-lcars-package.sh --target appimage
+
+      - name: checksums
+        run: |
+          cd dist
+          sha256sum *.AppImage >> SHA256SUMS.appimage
+          cat SHA256SUMS.appimage
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: appimage
+          path: |
+            dist/*.AppImage
+            dist/SHA256SUMS.appimage
+          if-no-files-found: error
+
+  win64:
+    name: win64
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: build and verify
+        run: ./scripts/build-foxterm-lcars-package.sh --target win64
+
+      - name: checksums
+        run: |
+          cd dist
+          sha256sum *.zip >> SHA256SUMS.win64
+          cat SHA256SUMS.win64
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: win64
+          path: |
+            dist/*.zip
+            dist/SHA256SUMS.win64
+          if-no-files-found: error
+
+  publish:
+    name: publish
+    needs: [appimage, win64]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: list
+        run: ls -l dist
+
+      - name: release
+        uses: softprops/action-gh-release@v3
+        with:
+          files: |
+            dist/*.AppImage
+            dist/*.zip
+            dist/SHA256SUMS.*
+          fail_on_unmatched_files: false
+          draft: true
+          generate_release_notes: true

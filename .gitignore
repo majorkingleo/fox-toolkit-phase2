@@ -5,3 +5,6 @@ dpi-log.txt
 trace.log
 /build/
 /tools/build/
+
+# Release artifacts built by scripts/build-foxterm-lcars-package.sh
+/dist/

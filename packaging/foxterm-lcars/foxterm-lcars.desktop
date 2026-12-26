@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=FOXTerm LCARS
+Comment=LCARS terminal emulator built on the FOX toolkit
+Exec=foxterm-lcars
+Icon=foxterm-lcars
+Terminal=false
+Categories=System;TerminalEmulator;
+StartupWMClass=FoxTerm
