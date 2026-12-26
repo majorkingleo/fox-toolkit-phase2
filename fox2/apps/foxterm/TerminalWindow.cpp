@@ -718,6 +718,16 @@ FXbool TerminalWindow::loadRestoredTabs(FXint& active){
   }
 
 
+// An automatic terminal font uses Share Tech Mono in the LCARS skin when it is
+// installed, and the theme fixed pitch face otherwise
+FXString TerminalWindow::effectiveFontFace(const FXString& face) const {
+  if(face.empty() && skin==SKIN_LCARS && FXTerminal::findTerminalFont("Share Tech Mono")>=0){
+    return "Share Tech Mono";
+    }
+  return face;
+  }
+
+
 // Add one tab and start it.  The launch comes by value: the vector of tabs
 // reallocates in the middle of this function and a reference into it would
 // dangle, which is what a duplicate of a tab used to crash on.
@@ -745,7 +755,7 @@ FXbool TerminalWindow::addTab(FXTerminalLaunch l,FXString profileid,const FXStri
   // encoding of the session it was made from
   found=profiles.find(tab.profileid);
   view->setEncoding(encoding.empty() ? (found>=0 ? profiles.at(found).encoding : FXString("UTF-8")) : encoding);
-  if(found>=0) view->setFontFace(profiles.at(found).fontFace);
+  view->setFontFace(effectiveFontFace(found>=0 ? profiles.at(found).fontFace : FXString::null));
   if(0<=current && current<(FXint)tabs.size()) fontZoom=tabs[current].view->getFontZoom();
   view->setFontZoom(fontZoom);
   tabs.push_back(tab);
@@ -1898,7 +1908,7 @@ long TerminalWindow::onCmdSettings(FXObject*,FXSelector,void*){
       FXint fontindex=fontcombo->getCurrentItem();
       profile->fontFace=fontindex>0 ? fontcombo->getItem(fontindex) : FXString::null;
       for(size_t i=0; i<tabs.size(); i++){
-        if(tabs[i].profileid==profile->id) tabs[i].view->setFontFace(profile->fontFace);
+        if(tabs[i].profileid==profile->id) tabs[i].view->setFontFace(effectiveFontFace(profile->fontFace));
         }
       }
     profile->scrollback=scrollback->getValue();
@@ -1922,7 +1932,7 @@ long TerminalWindow::onCmdSettings(FXObject*,FXSelector,void*){
     }
   else{
     for(size_t i=0; i<tabs.size(); i++){
-      if(tabs[i].profileid==profile->id) tabs[i].view->setFontFace(profile->fontFace);
+      if(tabs[i].profileid==profile->id) tabs[i].view->setFontFace(effectiveFontFace(profile->fontFace));
       }
     }
   fontlicensebutton=nullptr;
@@ -2012,7 +2022,7 @@ long TerminalWindow::onCmdFontPreview(FXObject* sender,FXSelector,void*){
     else fontlicensebutton->disable();
     }
   for(size_t i=0; i<tabs.size(); i++){
-    if(tabs[i].profileid==activeprofile) tabs[i].view->setFontFace(face);
+    if(tabs[i].profileid==activeprofile) tabs[i].view->setFontFace(effectiveFontFace(face));
     }
   return 1;
   }
@@ -2582,8 +2592,11 @@ void TerminalWindow::applySkin(){
   if(newbutton) newbutton->setLcars(on);
   if(menubutton) menubutton->setLcars(on);
   for(size_t i=0; i<tabs.size(); i++){
+    FXint p=profiles.find(tabs[i].profileid);
+    FXString face=p>=0 ? profiles.at(p).fontFace : FXString::null;
     if(on) tabs[i].view->applyColorScheme(Lcars::terminalScheme());
     else tabs[i].view->resetColorScheme();
+    tabs[i].view->setFontFace(effectiveFontFace(face));
     }
   updateSkinMenu();
   if(frame){

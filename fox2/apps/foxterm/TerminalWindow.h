@@ -172,6 +172,8 @@ protected:
   void hideStatus();
   /// Show or hide the scrollback timestamp in the normal-skin footer line
   void updateFooter();
+  /// Resolve an automatic terminal font for the current skin
+  FXString effectiveFontFace(const FXString& face) const;
   const TerminalProfile& tabProfile(FXint index) const;
   FXbool confirmCloseTab(FXint index);
   FXbool confirmCloseWindow();
