@@ -1511,10 +1511,10 @@ FXint FXTerminal::getFontZoom() const {
   }
 
 
-// Return the actual font size in deci-points
+// Return the selected font size in deci-points
 FXint FXTerminal::getFontSize() const {
   if(!priv || !priv->font) return 0;
-  return priv->font->getActualFontDesc().size;
+  return priv->font->getFontDesc().size;
   }
 
 

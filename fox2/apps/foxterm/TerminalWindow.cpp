@@ -480,7 +480,8 @@ TerminalWindow::TerminalWindow(FXApp* a,const FXTerminalLaunch& l,const FXString
     else if(reg.existingEntry("APPEARANCE","opacity")){
       backgroundOpacity=FXCLAMP(0,reg.readIntEntry("APPEARANCE","opacity",85),100);
       }
-    fontZoom=reg.readIntEntry("APPEARANCE","fontZoom",0);
+    if(reg.existingEntry("APPEARANCE","fontZoom")) fontZoom=reg.readIntEntry("APPEARANCE","fontZoom",0);
+    else fontZoom=(skin==SKIN_LCARS) ? 1 : 0;
     }
   newbutton->setPillColor(Lcars::blue());
   menubutton->setPillColor(Lcars::orange());
@@ -2041,8 +2042,8 @@ long TerminalWindow::onCmdFontZoom(FXObject* sender,FXSelector,void*){
     reg.write();
     }
   size=view->getFontSize();
-  if(size%10==0) text.format("Font size: %d pt",size/10);
-  else text.format("Font size: %d.%d pt",size/10,size%10);
+  if(size%10==0) text.format("Font size: %d pt (%d%%)",size/10,100+fontZoom*10);
+  else text.format("Font size: %d.%d pt (%d%%)",size/10,size%10,100+fontZoom*10);
   showStatus(text);
   return 1;
   }
