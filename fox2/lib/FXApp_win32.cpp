@@ -947,6 +947,13 @@ FXival FXApp::dispatchEvent(FXID hwnd,FXuint iMsg,FXuval wParam,FXival lParam){
     case WM_KEYUP:
     case WM_SYSKEYUP:
       FXTRACE(TOPIC_KEYBOARD,"%s virtkey=%c [0x%04x] hi=0x%04x rc=%d\n",iMsg==WM_KEYDOWN?"WM_KEYDOWN":iMsg==WM_KEYUP?"WM_KEYUP":iMsg==WM_SYSKEYDOWN?"WM_SYSKEYDOWN":"WM_SYSKEYUP",wParam,wParam,HIWORD(lParam),LOWORD(lParam));
+
+      // Alt+F4 is a system close command; the focused terminal would otherwise
+      // consume F4 as an escape sequence instead of letting Windows close it
+      if(iMsg==WM_SYSKEYDOWN && wParam==VK_F4){
+        return DefWindowProc((HWND)hwnd,WM_SYSCOMMAND,SC_CLOSE,0);
+        }
+
       event.type=((iMsg==WM_KEYUP)||(iMsg==WM_SYSKEYUP)) ? SEL_KEYRELEASE : SEL_KEYPRESS;
       event.time=GetMessageTime();
       dwpts=GetMessagePos();
