@@ -1,0 +1,126 @@
+# FoxTerm LCARS — TODO from the Windows test report
+
+Source material, read from `/home/martin/Downloads/lcars_test/`:
+
+- `foxterm-lcars-testbericht.html` — run of FoxTerm LCARS 1.0.1 on Windows 11 (2026-12-27)
+- `foxterm-lcars-test-scenario.md` — 140-case test scenario and bug registry
+- `foxterm-lcars-test.ps1` — PowerShell driver
+
+Report summary: **140 tests: 21 passed, 17 failed, 102 skipped**. Many failures
+are cascading from one test-driver defect (see P0), so the first task is to fix
+the driver and re-run before treating the blocked cases as product bugs.
+
+## P0 — Release blockers and report triage
+
+- [ ] **Fix the Windows test driver's launch helper.**
+  `Start-FoxTerm` currently waits while `-not $process.HasExited` and times out
+  for every long-running GUI process, so only `--execute` launches pass. It
+  should wait for a visible FoxTerm window (or timeout only when no window
+  appears) and return the running process.
+  Unblocks: `LB-01`, `LB-03`, `LB-05`, `LB-10`, `WM-02`, `WM-03`, `SS-01`,
+  `ES-01`, `CE-01`, `TM-01`, `TM-02`, `LR-01`, `FB-01` (12 of the 17 failures).
+- [ ] **Re-test clean launch without arguments** (`LB-01`), **custom profile**
+  (`LB-03`), **double-click/direct launch** (`LB-05`) and **rapid repeated
+  starts** (`LB-10`) after the driver fix. Confirm the default Windows shell
+  (`COMSPEC`) starts and the LCARS grid is visible.
+- [ ] **Alt+F4 does not close the window** (manual finding, critical).
+  Verify in both LCARS and normal skins; check forwarding of
+  `WM_SYSCOMMAND` / `SC_CLOSE` and `WM_CLOSE` in the Win32 backend and LCARS
+  frame. Add a Windows close test.
+- [ ] **Embed PE version info in `foxterm.exe`** (`IVT-09`).
+  Add a `VERSIONINFO` resource to `fox2/apps/foxterm/foxterm.rc.in` with
+  `FileVersion` and `ProductVersion` built from `FOXTERM_VERSION_STRING`
+  (expected `1.0.x`).
+- [ ] **Clarify and verify the configuration file location** (`CT-01`).
+  The report looks for `%APPDATA%\FoxTerm\FoxTerm.rc`; FOX's Win32
+  `FXRegistry` actually writes `FoxTerm.ini`/vendor paths under `%APPDATA%` (or
+  `fox.ini`). Decide the supported path, document it, update the test, and
+  confirm settings are written on a clean close.
+- [ ] **Verify `--working-directory` / launch CWD handling** (`LB-04`, `WS-05`).
+  The test script passes an unsupported `-WorkingDirectory` parameter to
+  `Start-FoxTerm`, so the report's "working directory ignored" result is not
+  yet trustworthy. Capture the child's `cd`/`pwd` output and verify:
+  - `--working-directory DIR`
+  - launching FoxTerm from a directory
+  - shortcut/Start In directory
+  - new tab inherits active terminal CWD
+- [ ] **Replace the missing `dumpbin` architecture check** (`IVT-10`).
+  Use a PowerShell PE-header check or `x86_64-w64-mingw32-objdump -f` so the
+  test does not fail just because the Windows SDK is absent.
+
+## P1 — Product issues to fix or verify
+
+- [ ] **Find bar in LCARS** (`FB-01`, `FB-06`, `FB-09`, `FB-10`, `BUG-008`).
+  Report's `Ctrl+F` conflicts with the app's documented `Ctrl+Shift+F`; decide
+  the intended shortcut, update the test/documentation, verify the find bar is
+  visible and usable in LCARS, focus returns to terminal, and state survives
+  skin changes.
+- [ ] **Tab shortcuts and tab UI on Windows** (`TM-01`, `TM-02`, `TM-09`,
+  `TM-11`, `TM-13`, `TM-14`).
+  Verify Ctrl+Shift+T/W, rapid open/close stress, activity dots, tab context
+  menu and overflow strip in LCARS.
+- [ ] **Terminal rendering on Windows** (`ES-01`, `CE-01`, `BUG-003`,
+  `BUG-009`).
+  Verify ANSI colour/bold/underline, UTF-8 CJK/emoji cell widths, and
+  alternate-screen enter/exit restoring the primary scrollback state.
+- [ ] **LCARS left rail actions** (`LR-01`) and **rail entry dialog** behavior.
+  Verify shell-command buttons, reset action, right-click configuration and
+  field enable/disable states for every entry type.
+- [ ] **Window management** (`WM-02`, `WM-03`, `WM-04`, `WM-05`, `WM-08`,
+  `WM-11`, `WM-12`).
+  Maximize, minimize, restore, move, close and taskbar-icon behavior after the
+  launch helper is fixed.
+- [ ] **Skin switching and theme persistence** (`SS-01`–`SS-10`, `TH-01`–`TH-06`).
+  Verify live Normal↔LCARS switching, child PTY survival, theme persistence and
+  rapid switching stress (`BUG-002`).
+- [ ] **Transparency modes** (`TR-01`–`TR-05`).
+  Verify opaque/partial/max transparency in both skins and that LCARS chrome
+  stays readable over bright backgrounds.
+- [ ] **Configuration robustness** (`LB-11`, `LB-12`, `CT-02`–`CT-10`,
+  `BUG-007`).
+  Missing config dir, corrupt INI, missing sections, invalid values, read-only
+  config and clean fallback to defaults without crashing.
+- [ ] **Windows shell discovery** (`WS-01`–`WS-07`, `BUG-010`).
+  Verify `cmd.exe`, `powershell.exe`, `wsl.exe` lookup from standard and
+  non-standard locations, arguments, environment and working directory
+  inheritance, and exit-code reporting.
+- [ ] **DPI and multi-monitor scaling** (`DS-01`–`DS-06`, `WM-06`,
+  `BUG-004`).
+  Test 100%, 150% and 200% DPI and moving between mixed-DPI monitors,
+  especially LCARS rails, Antonio/Share Tech Mono fonts and footer clock.
+- [ ] **MinGW threading and runtime** (`MR-01`–`MR-05`, `ST-09`, `BUG-005`).
+  Verify runtime DLL version consistency, multi-tab/multi-threaded child
+  behavior, long/Unicode paths and exception handling.
+- [ ] **Profiles and session logging/history** (`PF-01`–`PF-10`,
+  `SL-01`–`SL-08`).
+  Exercise profile editor, invalid shell, scrollback limits, custom directory,
+  args, TERM, cursor style, log paths, permissions, multi-tab logs and history
+  viewer.
+- [ ] **Clipboard and input** (`CI-01`–`CI-10`).
+  Copy/paste, large/Unicode/binary paste, context-menu enable states,
+  mouse-reporting override and Shift+right-click escape hatch.
+
+## P2 — Stress, regression and manual coverage
+
+- [ ] **Run the remaining skipped manual phases** in the scenario document:
+  installation, window management, LCARS edge cases, stress, configuration,
+  find bar, clipboard and Windows-specific checklists.
+- [ ] **Re-test the pre-filled bug registry** `BUG-001`–`BUG-010` and mark each
+  as confirmed / not reproduced / fixed with test IDs and evidence.
+- [ ] **Add a Windows LCARS regression gate** covering at least:
+  clean launch, Alt+F4 close, skin switch, new/close tab, working directory,
+  find bar, ANSI/UTF-8 rendering, config creation and version metadata.
+- [ ] **Keep the report driver and scenario in sync** with actual shortcuts,
+  CLI options, config path and supported features (e.g. `Ctrl+Shift+F`, not
+  `Ctrl+F`; no unsupported `-WorkingDirectory` parameter).
+
+## Acceptance for the next Windows test run
+
+- [ ] All 17 failed cases either pass or have a documented, justified expected
+  behavior.
+- [ ] No skipped failure blocks the critical paths: launch, close, tabs,
+  rendering, config persistence and DPI.
+- [ ] A clean close writes the settings file where the documentation says it
+  is.
+- [ ] `foxterm.exe` carries matching FileVersion/ProductVersion metadata and
+  the LCARS icon.
