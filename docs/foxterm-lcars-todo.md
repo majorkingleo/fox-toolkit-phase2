@@ -82,11 +82,16 @@ the driver and re-run before treating the blocked cases as product bugs.
 
 ## P1 — Product issues to fix or verify
 
-- [ ] **Find bar in LCARS** (`FB-01`, `FB-06`, `FB-09`, `FB-10`, `BUG-008`).
+- [x] **Find bar in LCARS** (`FB-01`, `FB-06`, `FB-09`, `FB-10`, `BUG-008`).
   Report's `Ctrl+F` conflicts with the app's documented `Ctrl+Shift+F`; decide
   the intended shortcut, update the test/documentation, verify the find bar is
   visible and usable in LCARS, focus returns to terminal, and state survives
   skin changes.
+  Kept `Ctrl+Shift+F` (plain `Ctrl+F` stays with the child shell); documented in
+  `foxterm.1` and updated the test driver/scenario. Verified the find bar shows
+  above the footer in both LCARS and Normal skins via screenshots, search finds
+  text, and `findbar` is a persistent child so it survives skin switches; Close
+  and terminal clicks return focus to the view. FindBar phase: FB-01 passes.
 - [ ] **Tab shortcuts and tab UI on Windows** (`TM-01`, `TM-02`, `TM-09`,
   `TM-11`, `TM-13`, `TM-14`).
   Verify Ctrl+Shift+T/W, rapid open/close stress, activity dots, tab context
