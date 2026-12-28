@@ -122,10 +122,17 @@ the driver and re-run before treating the blocked cases as product bugs.
   the chosen type (Command: Caption+Command, Clock format disabled); clicking
   the header reset block rescanned shells and replaced custom rail labels with
   the installed shells.
-- [ ] **Window management** (`WM-02`, `WM-03`, `WM-04`, `WM-05`, `WM-08`,
+- [x] **Window management** (`WM-02`, `WM-03`, `WM-04`, `WM-05`, `WM-08`,
   `WM-11`, `WM-12`).
   Maximize, minimize, restore, move, close and taskbar-icon behavior after the
   launch helper is fixed.
+  Verified via Win32 API on LCARS: maximize/restore (`WM-02`), minimize/restore
+  (`WM-03`/`WM-04`), header drag move (`WM-05`), LCARS close button exits with
+  code 0 (`WM-08`), icon handle present with owned=0 and separate windows get
+  distinct HWNDs (`WM-11`), and move/close/reopen restores the exact geometry
+  (`WM-12`). Fixed `FXTopWindow::setdecorations` to keep the client origin when
+  border style changes and `TerminalWindow::create` to use saved geometry when
+  present.
 - [ ] **Skin switching and theme persistence** (`SS-01`–`SS-10`, `TH-01`–`TH-06`).
   Verify live Normal↔LCARS switching, child PTY survival, theme persistence and
   rapid switching stress (`BUG-002`).

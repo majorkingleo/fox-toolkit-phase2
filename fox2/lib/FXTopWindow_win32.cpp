@@ -444,8 +444,10 @@ void FXTopWindow::setdecorations(){
   DWORD dwStyle=GetWindowLong((HWND)xid,GWL_STYLE);
   RECT rect;
 
-  // Moved here just in case the size changes behind our backs
-  SetRect(&rect,0,0,width,height);
+  // Keep the client rectangle anchored at xpos/ypos when the border changes
+  FXbool anchored=!IsIconic((HWND)xid) && !IsZoomed((HWND)xid);
+  if(anchored) SetRect(&rect,xpos,ypos,xpos+width,ypos+height);
+  else SetRect(&rect,0,0,width,height);
 
   // Change style setting; note, under Windows, if we want a minimize,
   // maximize, or close button, we also need a window menu style as well.
@@ -476,7 +478,8 @@ void FXTopWindow::setdecorations(){
 
   // Adjust non-client area size based on new style
   adjustWindowRect((HWND)xid,&rect,dwStyle,dwExStyle);
-  SetWindowPos((HWND)xid,nullptr,0,0,FXMAX(rect.right-rect.left,1),FXMAX(rect.bottom-rect.top,1),SWP_NOMOVE|SWP_NOZORDER|SWP_NOOWNERZORDER);
+  if(anchored) SetWindowPos((HWND)xid,nullptr,rect.left,rect.top,FXMAX(rect.right-rect.left,1),FXMAX(rect.bottom-rect.top,1),SWP_NOZORDER|SWP_NOOWNERZORDER);
+  else SetWindowPos((HWND)xid,nullptr,0,0,FXMAX(rect.right-rect.left,1),FXMAX(rect.bottom-rect.top,1),SWP_NOMOVE|SWP_NOZORDER|SWP_NOOWNERZORDER);
   // The frame width may have changed, and with it the offset of a rounded window region
   fxwin32SyncRegion(xid);
   RedrawWindow((HWND)xid,nullptr,nullptr,RDW_FRAME|RDW_INVALIDATE);

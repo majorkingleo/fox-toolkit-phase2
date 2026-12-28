@@ -609,7 +609,11 @@ void TerminalWindow::create(){
   // Apply the current skin before the window becomes visible, so the first
   // frame is already the LCARS frame instead of a flash of the normal skin
   applySkin();
-  show(PLACEMENT_SCREEN);
+  {
+    FXRegistry& reg=getApp()->reg();
+    FXbool saved=reg.existingEntry("WINDOW","x") && reg.existingEntry("WINDOW","y");
+    show(saved ? PLACEMENT_VISIBLE : PLACEMENT_SCREEN);
+  }
   forcePaintTree(this);
   raise();
   updateLcarsTitle();
