@@ -92,10 +92,17 @@ the driver and re-run before treating the blocked cases as product bugs.
   above the footer in both LCARS and Normal skins via screenshots, search finds
   text, and `findbar` is a persistent child so it survives skin switches; Close
   and terminal clicks return focus to the view. FindBar phase: FB-01 passes.
-- [ ] **Tab shortcuts and tab UI on Windows** (`TM-01`, `TM-02`, `TM-09`,
+- [x] **Tab shortcuts and tab UI on Windows** (`TM-01`, `TM-02`, `TM-09`,
   `TM-11`, `TM-13`, `TM-14`).
   Verify Ctrl+Shift+T/W, rapid open/close stress, activity dots, tab context
   menu and overflow strip in LCARS.
+  Verified on Win32 LCARS: Ctrl+Shift+T opens and activates a tab (`TM-01`),
+  Ctrl+Shift+W closes it and focuses the remaining tab (`TM-02`), 12 rapid
+  open/close cycles stayed stable (`TM-09`), background output shows the
+  animated activity dots (`TM-11`), the tab context menu shows Duplicate,
+  Rename, Log This Session, Session History, Detach, Close and Close Others
+  (`TM-13`), and 20 tabs collapse into the scrollable strip with overflow
+  arrows/menu and stay responsive (`TM-14`).
 - [ ] **Terminal rendering on Windows** (`ES-01`, `CE-01`, `BUG-003`,
   `BUG-009`).
   Verify ANSI colour/bold/underline, UTF-8 CJK/emoji cell widths, and
