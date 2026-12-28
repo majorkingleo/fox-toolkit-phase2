@@ -157,9 +157,16 @@ the driver and re-run before treating the blocked cases as product bugs.
   the registry so corrupt INI logs to the console and falls back to defaults
   without blocking startup.
   config and clean fallback to defaults without crashing.
-- [ ] **Windows shell discovery** (`WS-01`–`WS-07`, `BUG-010`).
+- [x] **Windows shell discovery** (`WS-01`–`WS-07`, `BUG-010`).
   Verify `cmd.exe`, `powershell.exe`, `wsl.exe` lookup from standard and
   non-standard locations, arguments, environment and working directory
+  inheritance, and exit-code reporting.
+  Verified on Win32: fresh rail scan finds `CYGWIN`, `WSL Ubuntu`, `MSYS2`,
+  `GIT BASH`, `POWERSHELL` and Store `POWERSHELL 7`; `cmd.exe` profile args,
+  custom env var and profile working directory are inherited; Windows
+  PowerShell and `wsl.exe -d Ubuntu` profiles run and write markers;
+  `cmd /c exit 42` with `closeonexit=false` keeps the tab and shows
+  `[exited]` in the title/status.
   inheritance, and exit-code reporting.
 - [ ] **DPI and multi-monitor scaling** (`DS-01`–`DS-06`, `WM-06`,
   `BUG-004`).
