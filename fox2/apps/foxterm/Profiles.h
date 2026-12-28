@@ -78,6 +78,12 @@ public:
   /// Set the active profile id
   void setActive(const FXString& id);
 
+  /// Add or replace one profile
+  FXint add(const TerminalProfile& profile);
+
+  /// Remove one profile, keeping the built-in default
+  FXbool remove(const FXString& id);
+
   /// Build a launch description from one profile
   FXTerminalLaunch launch(const TerminalProfile& profile) const;
 

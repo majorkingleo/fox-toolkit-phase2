@@ -169,7 +169,7 @@ the driver and re-run before treating the blocked cases as product bugs.
   `[exited]` in the title/status.
   inheritance, and exit-code reporting.
 - [ ] **DPI and multi-monitor scaling** (`DS-01`–`DS-06`, `WM-06`,
-  `BUG-004`).
+  `BUG-004`). (Postponed; current test host has a single monitor.)
   Test 100%, 150% and 200% DPI and moving between mixed-DPI monitors,
   especially LCARS rails, Antonio/Share Tech Mono fonts and footer clock.
 - [x] **MinGW threading and runtime** (`MR-01`–`MR-05`, `ST-09`,
@@ -184,11 +184,23 @@ the driver and re-run before treating the blocked cases as product bugs.
   after adding a `longPathAware` manifest and replacing fixed `MAXPATHLEN`
   buffers with dynamically sized path buffers; PE has `.pdata`/`.xdata` SEH
   tables and `BUG-005` did not reproduce.
-- [ ] **Profiles and session logging/history** (`PF-01`–`PF-10`,
+- [x] **Profiles and session logging/history** (`PF-01`–`PF-10`,
   `SL-01`–`SL-08`).
   Exercise profile editor, invalid shell, scrollback limits, custom directory,
   args, TERM, cursor style, log paths, permissions, multi-tab logs and history
   viewer.
+  Verified on Win32: `[PROFILE.<id>]` sections are discovered and `--profile`
+  selects them; the Settings dialog now selects, creates, edits and deletes
+  profiles and edits cursor style and close-on-exit; scrollback (capped at
+  100000 lines) and cursor style are applied to tabs; invalid shell paths fall
+  back to the default shell without a blocking dialog. Session logs work in
+  paths with spaces, across three concurrent restored tabs, with alternate
+  screen enter/exit records and across a live LCARS-to-Normal skin switch; the
+  size limit truncates oversized sessions and invalid log directories fail
+  cleanly. Fixed close-on-exit for multiple simultaneous restored tabs (the
+  shared chore overwrote earlier tabs). History viewer opens via Ctrl+Shift+H
+  and shows the logged output. Full-disk failure was represented by the
+  session-size guard, not a filled volume.
 - [ ] **Clipboard and input** (`CI-01`–`CI-10`).
   Copy/paste, large/Unicode/binary paste, context-menu enable states,
   mouse-reporting override and Shift+right-click escape hatch.

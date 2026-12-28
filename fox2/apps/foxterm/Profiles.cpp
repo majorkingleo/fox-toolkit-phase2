@@ -57,6 +57,19 @@ FXString Profiles::defaultShell(){
 void Profiles::load(FXRegistry& reg){
   FXString id;
   FXString key;
+  // Discover profiles stored in [PROFILE.<id>] sections; the built-in default
+  // always exists even when the registry has no profile section yet.
+  for(FXival i=0; i<reg.no(); i++){
+    if(reg.empty(i)) continue;
+    FXString section=reg.key(i);
+    if(section.length()<=8 || section.left(8)!="PROFILE.") continue;
+    id=section.mid(8,section.length()-8);
+    if(id.empty() || find(id)>=0 || entries.size()>=64) continue;
+    TerminalProfile profile=entries[0];
+    profile.id=id;
+    profile.name=id;
+    entries.push_back(profile);
+    }
   for(FXint i=0; i<(FXint)entries.size(); i++){
     id=entries[i].id;
     key="PROFILE."+id;
@@ -85,6 +98,16 @@ void Profiles::load(FXRegistry& reg){
 // Save all profile fields
 void Profiles::save(FXRegistry& reg) const {
   FXString key;
+  std::vector<FXString> stale;
+  for(FXival i=0; i<reg.no(); i++){
+    if(reg.empty(i)) continue;
+    FXString section=reg.key(i);
+    if(section.length()>8 && section.left(8)=="PROFILE."){
+      FXString id=section.mid(8,section.length()-8);
+      if(find(id)<0) stale.push_back(section);
+      }
+    }
+  for(size_t i=0; i<stale.size(); i++) reg.deleteSection(stale[i]);
   for(FXint i=0; i<(FXint)entries.size(); i++){
     key="PROFILE."+entries[i].id;
     reg.writeStringEntry(key,"name",entries[i].name.text());
@@ -115,6 +138,28 @@ FXint Profiles::find(const FXString& id) const {
 // Set active profile
 void Profiles::setActive(const FXString& id){
   if(find(id)>=0) active=id;
+  }
+
+
+// Add one profile, replacing any existing profile with the same id
+FXint Profiles::add(const TerminalProfile& profile){
+  FXint index=find(profile.id);
+  if(index>=0){
+    entries[index]=profile;
+    return index;
+    }
+  entries.push_back(profile);
+  return (FXint)entries.size()-1;
+  }
+
+
+// Remove one profile; the built-in default profile is kept
+FXbool Profiles::remove(const FXString& id){
+  FXint index=find(id);
+  if(index<=0) return false;
+  entries.erase(entries.begin()+index);
+  if(active==id) active="default";
+  return true;
   }
 
 

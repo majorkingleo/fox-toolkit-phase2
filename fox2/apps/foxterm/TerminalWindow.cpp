@@ -771,6 +771,8 @@ FXbool TerminalWindow::addTab(FXTerminalLaunch l,FXString profileid,const FXStri
   found=profiles.find(tab.profileid);
   view->setEncoding(encoding.empty() ? (found>=0 ? profiles.at(found).encoding : FXString("UTF-8")) : encoding);
   view->setFontFace(effectiveFontFace(found>=0 ? profiles.at(found).fontFace : FXString::null));
+  view->setScrollbackLines(found>=0 ? profiles.at(found).scrollback : 10000);
+  view->setCursorStyle(found>=0 ? profiles.at(found).cursor : 0);
   if(0<=current && current<(FXint)tabs.size()) fontZoom=tabs[current].view->getFontZoom();
   view->setFontZoom(fontZoom);
   tabs.push_back(tab);
@@ -780,10 +782,28 @@ FXbool TerminalWindow::addTab(FXTerminalLaunch l,FXString profileid,const FXStri
   switcher->layout();
   view->layout();
   if(!view->start(l,error)){
-    showStatus(FXString("Could not start the shell: ")+error);
-    FXMessageBox::error(this,MBOX_OK,"Terminal Error","%s",error.text());
-    closeTab((FXint)tabs.size()-1,true);
-    return false;
+    FXString failedshell=l.shell;
+    FXString fallback=Profiles::defaultShell();
+    if(!fallback.empty() && fallback!=failedshell){
+      l.shell=fallback;
+      l.arguments=FXString::null;
+      if(view->start(l,error)){
+        tabs.back().launch=l;
+        showStatus("Shell not found; using default shell");
+        }
+      else{
+        showStatus(FXString("Could not start the shell: ")+error);
+        FXMessageBox::error(this,MBOX_OK,"Terminal Error","%s",error.text());
+        closeTab((FXint)tabs.size()-1,true);
+        return false;
+        }
+      }
+    else{
+      showStatus(FXString("Could not start the shell: ")+error);
+      FXMessageBox::error(this,MBOX_OK,"Terminal Error","%s",error.text());
+      closeTab((FXint)tabs.size()-1,true);
+      return false;
+      }
     }
   startTabLog((FXint)tabs.size()-1);
   updateLcarsTitle();
@@ -914,7 +934,9 @@ long TerminalWindow::onCmdExited(FXObject* sender,FXSelector,void*){
   // [exited] suffix.  The widget is still inside its own read callback here,
   // so the tab must not be destroyed before the callback returns.
   if(tabProfile(index).closeOnExit){
-    getApp()->addChore(this,ID_CLOSE_ON_EXIT,tabs[index].view);
+    // One chore entry per target and message replaces an earlier one, so
+    // schedule the shared callback and close every exited tab there
+    getApp()->addChore(this,ID_CLOSE_ON_EXIT,nullptr);
     return 1;
     }
   if(tabs[index].title.find(" [exited]")<0) tabs[index].title+=" [exited]";
@@ -926,10 +948,11 @@ long TerminalWindow::onCmdExited(FXObject* sender,FXSelector,void*){
   }
 
 
-// Close a tab whose child exited, once the widget callback has returned
-long TerminalWindow::onChoreCloseTab(FXObject*,FXSelector,void* ptr){
-  FXint index=findTab((FXObject*)ptr);
-  if(index>=0) closeTab(index,true);
+// Close tabs whose child exited, once the widget callback has returned
+long TerminalWindow::onChoreCloseTab(FXObject*,FXSelector,void*){
+  for(FXint i=(FXint)tabs.size()-1; i>=0; i--){
+    if(tabs[i].exited && tabProfile(i).closeOnExit) closeTab(i,true);
+    }
   return 1;
   }
 
@@ -1842,11 +1865,162 @@ long TerminalWindow::onCmdPrevTab(FXObject*,FXSelector,void*){
   }
 
 
+// Profile fields and profile switching inside the settings dialog. The dialog
+// stays modal while New/Delete/select update the same field widgets.
+class SettingsProfiles : public FXObject {
+  FXDECLARE(SettingsProfiles)
+public:
+  Profiles *profiles;
+  FXDialogBox *dialog;
+  FXComboBox *profilecombo;
+  FXTextField *namefield;
+  FXTextField *shellfield;
+  FXTextField *argsfield;
+  FXTextField *dirfield;
+  FXTextField *termfield;
+  FXComboBox *encodingcombo;
+  FXComboBox *fontcombo;
+  FXSpinner *scrollback;
+  FXComboBox *cursorcombo;
+  FXCheckButton *closeonexit;
+  FXCheckButton *logcheck;
+  FXint current;
+  SettingsProfiles():profiles(nullptr),dialog(nullptr),profilecombo(nullptr),namefield(nullptr),shellfield(nullptr),argsfield(nullptr),dirfield(nullptr),termfield(nullptr),encodingcombo(nullptr),fontcombo(nullptr),scrollback(nullptr),cursorcombo(nullptr),closeonexit(nullptr),logcheck(nullptr),current(0){}
+  void bind(Profiles *p,FXDialogBox *d,FXComboBox *pc,FXTextField *nf,FXTextField *sf,FXTextField *af,FXTextField *df,FXTextField *tf,FXComboBox *ec,FXComboBox *fc,FXSpinner *sb,FXComboBox *cc,FXCheckButton *ce,FXCheckButton *lc){
+    profiles=p; dialog=d; profilecombo=pc; namefield=nf; shellfield=sf; argsfield=af; dirfield=df; termfield=tf; encodingcombo=ec; fontcombo=fc; scrollback=sb; cursorcombo=cc; closeonexit=ce; logcheck=lc;
+    }
+  void load(){
+    TerminalProfile *p;
+    if(!profiles || profiles->count()<=0) return;
+    current=FXCLAMP(0,current,profiles->count()-1);
+    p=&profiles->at(current);
+    profilecombo->setCurrentItem(current);
+    namefield->setText(p->name);
+    shellfield->setText(p->shell);
+    argsfield->setText(p->arguments);
+    dirfield->setText(p->directory);
+    termfield->setText(p->term);
+    encodingcombo->setCurrentItem(FXMAX(0,FXTerminal::findEncoding(p->encoding)));
+    {
+      FXint fontindex=0;
+      if(!p->fontFace.empty()){
+        FXint found=FXTerminal::findTerminalFont(p->fontFace);
+        if(found>=0) fontindex=found+1;
+        }
+      fontcombo->setCurrentItem(fontindex);
+    }
+    scrollback->setValue(p->scrollback);
+    cursorcombo->setCurrentItem(FXCLAMP(0,p->cursor,6));
+    closeonexit->setCheck(p->closeOnExit);
+    logcheck->setCheck(p->logSessions);
+    }
+  void store(){
+    TerminalProfile *p;
+    if(!profiles || current<0 || current>=profiles->count()) return;
+    p=&profiles->at(current);
+    p->name=namefield->getText();
+    p->shell=shellfield->getText();
+    p->arguments=argsfield->getText();
+    p->directory=dirfield->getText();
+    p->term=termfield->getText();
+    if(p->term.empty()) p->term="xterm-256color";
+    p->encoding=FXTerminal::getSupportedEncodingName(FXMAX(0,encodingcombo->getCurrentItem()));
+    {
+      FXint fontindex=fontcombo->getCurrentItem();
+      p->fontFace=fontindex>0 ? fontcombo->getItem(fontindex) : FXString::null;
+    }
+    p->scrollback=scrollback->getValue();
+    p->cursor=cursorcombo->getCurrentItem();
+    p->closeOnExit=closeonexit->getCheck()!=0;
+    p->logSessions=logcheck->getCheck()!=0;
+    profilecombo->setItem(current,p->name);
+    }
+  void rebuild(FXint select){
+    profilecombo->clearItems();
+    for(FXint i=0; i<profiles->count(); i++) profilecombo->appendItem(profiles->at(i).name);
+    current=FXCLAMP(0,select,profiles->count()-1);
+    load();
+    }
+  static FXString makeId(Profiles *profiles,const FXString& name){
+    FXString id;
+    for(FXint i=0; i<name.length(); i++){
+      FXchar c=name[i];
+      if((c>='a' && c<='z') || (c>='A' && c<='Z') || (c>='0' && c<='9') || c=='-' || c=='_' || c=='.') id+=c;
+      else if((c==' ' || c=='\t') && !id.empty() && id.tail()!='-') id+='-';
+      }
+    while(!id.empty() && id.tail()=='-') id.trunc(id.length()-1);
+    if(id.empty()) id="profile";
+    FXString base=id;
+    for(FXint n=2; profiles->find(id)>=0; n++){
+      id=base+"-"+FXString::value(n);
+      }
+    return id;
+    }
+  long onCmdProfileSelect(FXObject*,FXSelector,void*){
+    FXint select=profilecombo ? profilecombo->getCurrentItem() : -1;
+    if(select>=0 && select<profiles->count() && select!=current){
+      store();
+      current=select;
+      load();
+      }
+    return 1;
+    }
+  long onCmdNewProfile(FXObject*,FXSelector,void*){
+    FXString name;
+    store();
+    if(!FXInputDialog::getString(name,dialog,"New Profile","Profile name:")) return 1;
+    name.trim();
+    if(name.empty()) return 1;
+    FXString id=makeId(profiles,name);
+    TerminalProfile profile=profiles->at(current);
+    profile.id=id;
+    profile.name=name;
+    profile.directory=FXString::null;
+    profile.arguments=FXString::null;
+    FXint index=profiles->add(profile);
+    rebuild(index);
+    return 1;
+    }
+  long onCmdDeleteProfile(FXObject*,FXSelector,void*){
+    if(!profiles || current<=0){
+      FXMessageBox::information(dialog,MBOX_OK,"Delete Profile","The built-in default profile cannot be deleted.");
+      return 1;
+      }
+    store();
+    if(FXMessageBox::question(dialog,MBOX_YES_NO,"Delete Profile","Delete profile \"%s\"?",profiles->at(current).name.text())!=MBOX_CLICKED_YES) return 1;
+    FXString deleted=profiles->at(current).id;
+    if(profiles->remove(deleted)){
+      FXint index=profiles->find("default");
+      rebuild(index>=0 ? index : 0);
+      }
+    return 1;
+    }
+  enum {
+    ID_PROFILE_SELECT=FXDialogBox::ID_LAST,
+    ID_PROFILE_NEW,
+    ID_PROFILE_DELETE,
+    ID_LAST
+    };
+  };
+
+FXDEFMAP(SettingsProfiles) SettingsProfilesMap[]={
+  FXMAPFUNC(SEL_COMMAND,SettingsProfiles::ID_PROFILE_SELECT,SettingsProfiles::onCmdProfileSelect),
+  FXMAPFUNC(SEL_COMMAND,SettingsProfiles::ID_PROFILE_NEW,SettingsProfiles::onCmdNewProfile),
+  FXMAPFUNC(SEL_COMMAND,SettingsProfiles::ID_PROFILE_DELETE,SettingsProfiles::onCmdDeleteProfile),
+  };
+
+FXIMPLEMENT(SettingsProfiles,FXObject,SettingsProfilesMap,ARRAYNUMBER(SettingsProfilesMap))
+
+
 // Edit the active profile
 long TerminalWindow::onCmdSettings(FXObject*,FXSelector,void*){
   FXint index=profiles.find(activeprofile);
   TerminalProfile *profile;
+  Profiles originalprofiles=profiles;
+  FXString originalactive=activeprofile;
   FXDialogBox dialog(this,"Terminal Profile");
+  SettingsProfiles settingsprofiles;
+  FXComboBox *profilecombo;
   FXVerticalFrame *body;
   FXHorizontalFrame *row;
   FXHorizontalFrame *buttons;
@@ -1863,11 +2037,20 @@ long TerminalWindow::onCmdSettings(FXObject*,FXSelector,void*){
   FXSpinner *maxtotal;
   FXTextField *logdirfield;
   FXCheckButton *timestampcheck;
+  FXCheckButton *closeonexit;
   FXComboBox *encodingcombo;
   FXComboBox *fontcombo;
+  FXComboBox *cursorcombo;
   if(index<0) index=0;
   profile=&profiles.at(index);
   body=new FXVerticalFrame(&dialog,FXuint(LAYOUT_FILL_X)|FXuint(LAYOUT_FILL_Y),0,0,0,0,8,8,8,8,6,6);
+  row=new FXHorizontalFrame(body,LAYOUT_FILL_X);
+  new FXLabel(row,"Profile:",nullptr,FXuint(LAYOUT_FIX_WIDTH)|FXuint(LAYOUT_CENTER_Y)|FXuint(JUSTIFY_RIGHT),0,0,140,0);
+  profilecombo=new FXComboBox(row,24,&settingsprofiles,SettingsProfiles::ID_PROFILE_SELECT,FXuint(COMBOBOX_STATIC)|FXuint(LAYOUT_FILL_X)|FXuint(LAYOUT_CENTER_Y));
+  for(FXint i=0; i<profiles.count(); i++) profilecombo->appendItem(profiles.at(i).name);
+  profilecombo->setCurrentItem(FXMAX(0,index));
+  new FXButton(row,"New...",nullptr,&settingsprofiles,SettingsProfiles::ID_PROFILE_NEW,FXuint(FRAME_RAISED)|FXuint(FRAME_THICK)|FXuint(LAYOUT_CENTER_Y));
+  new FXButton(row,"Delete",nullptr,&settingsprofiles,SettingsProfiles::ID_PROFILE_DELETE,FXuint(FRAME_RAISED)|FXuint(FRAME_THICK)|FXuint(LAYOUT_CENTER_Y));
   row=new FXHorizontalFrame(body,LAYOUT_FILL_X);
   new FXLabel(row,"Name:",nullptr,FXuint(LAYOUT_FIX_WIDTH)|FXuint(LAYOUT_CENTER_Y)|FXuint(JUSTIFY_RIGHT),0,0,140,0);
   namefield=new FXTextField(row,30,nullptr,0,FXuint(TEXTFIELD_NORMAL)|FXuint(FRAME_SUNKEN)|FXuint(FRAME_THICK)|FXuint(LAYOUT_FILL_X)|FXuint(LAYOUT_CENTER_Y));
@@ -1921,6 +2104,21 @@ long TerminalWindow::onCmdSettings(FXObject*,FXSelector,void*){
   scrollback->setRange(0,100000);
   scrollback->setValue(profile->scrollback);
   row=new FXHorizontalFrame(body,LAYOUT_FILL_X);
+  new FXLabel(row,"Cursor:",nullptr,FXuint(LAYOUT_FIX_WIDTH)|FXuint(LAYOUT_CENTER_Y)|FXuint(JUSTIFY_RIGHT),0,0,140,0);
+  cursorcombo=new FXComboBox(row,20,nullptr,0,FXuint(COMBOBOX_NORMAL)|FXuint(LAYOUT_CENTER_Y));
+  cursorcombo->appendItem("Default");
+  cursorcombo->appendItem("Block");
+  cursorcombo->appendItem("Blinking block");
+  cursorcombo->appendItem("Underline");
+  cursorcombo->appendItem("Blinking underline");
+  cursorcombo->appendItem("Bar");
+  cursorcombo->appendItem("Blinking bar");
+  cursorcombo->setCurrentItem(FXCLAMP(0,profile->cursor,6));
+  row=new FXHorizontalFrame(body,LAYOUT_FILL_X);
+  new FXLabel(row,"",nullptr,FXuint(LAYOUT_FIX_WIDTH)|FXuint(LAYOUT_CENTER_Y)|FXuint(JUSTIFY_RIGHT),0,0,140,0);
+  closeonexit=new FXCheckButton(row,"Close tab when the shell exits",nullptr,0,FXuint(CHECKBUTTON_NORMAL)|FXuint(LAYOUT_CENTER_Y));
+  closeonexit->setCheck(profile->closeOnExit);
+  row=new FXHorizontalFrame(body,LAYOUT_FILL_X);
   new FXLabel(row,"",nullptr,FXuint(LAYOUT_FIX_WIDTH)|FXuint(LAYOUT_CENTER_Y)|FXuint(JUSTIFY_RIGHT),0,0,140,0);
   logcheck=new FXCheckButton(row,"Write a session log for this profile",nullptr,0,FXuint(CHECKBUTTON_NORMAL)|FXuint(LAYOUT_CENTER_Y));
   logcheck->setCheck(profile->logSessions);
@@ -1951,46 +2149,51 @@ long TerminalWindow::onCmdSettings(FXObject*,FXSelector,void*){
   new FXLabel(row,"",nullptr,FXuint(LAYOUT_FIX_WIDTH)|FXuint(LAYOUT_CENTER_Y)|FXuint(JUSTIFY_RIGHT),0,0,140,0);
   timestampcheck=new FXCheckButton(row,"Show timestamps in history",nullptr,0,FXuint(CHECKBUTTON_NORMAL)|FXuint(LAYOUT_CENTER_Y));
   timestampcheck->setCheck(showTimestamps);
+  settingsprofiles.bind(&profiles,&dialog,profilecombo,namefield,shellfield,argsfield,dirfield,termfield,encodingcombo,fontcombo,scrollback,cursorcombo,closeonexit,logcheck);
+  settingsprofiles.current=FXMAX(0,index);
   buttons=new FXHorizontalFrame(body,LAYOUT_FILL_X);
   new FXButton(buttons,"Cancel",nullptr,&dialog,FXDialogBox::ID_CANCEL,FXuint(FRAME_RAISED)|FXuint(FRAME_THICK)|FXuint(LAYOUT_RIGHT));
   new FXButton(buttons,"OK",nullptr,&dialog,FXDialogBox::ID_ACCEPT,FXuint(FRAME_RAISED)|FXuint(FRAME_THICK)|FXuint(LAYOUT_RIGHT));
   if(dialog.execute(PLACEMENT_OWNER)){
-    profile->name=namefield->getText();
-    profile->shell=shellfield->getText();
-    profile->arguments=argsfield->getText();
-    profile->directory=dirfield->getText();
-    profile->term=termfield->getText();
-    if(profile->term.empty()) profile->term="xterm-256color";
-    profile->encoding=FXTerminal::getSupportedEncodingName(FXMAX(0,encodingcombo->getCurrentItem()));
+    settingsprofiles.store();
     {
-      FXint fontindex=fontcombo->getCurrentItem();
-      profile->fontFace=fontindex>0 ? fontcombo->getItem(fontindex) : FXString::null;
-      for(size_t i=0; i<tabs.size(); i++){
-        if(tabs[i].profileid==profile->id) tabs[i].view->setFontFace(effectiveFontFace(profile->fontFace));
+      FXint selected=FXCLAMP(0,settingsprofiles.current,profiles.count()-1);
+      TerminalProfile &profile=profiles.at(selected);
+      activeprofile=profile.id;
+      profiles.setActive(activeprofile);
+      {
+        FXRegistry& reg=getApp()->reg();
+        reg.writeBoolEntry("SESSIONLOG","enabled",enablelog->getCheck()!=0);
+        reg.writeIntEntry("SESSIONLOG","maxSessionKiB",maxsession->getValue());
+        reg.writeIntEntry("SESSIONLOG","keepSessions",keepsessions->getValue());
+        reg.writeIntEntry("SESSIONLOG","maxTotalMiB",maxtotal->getValue());
+        reg.writeStringEntry("SESSIONLOG","directory",logdirfield->getText().text());
+        reg.writeBoolEntry("SESSIONLOG","showTimestamps",timestampcheck->getCheck()!=0);
+        reg.writeIntEntry("SESSIONLOG","idleGapSeconds",idleGapSeconds);
         }
-      }
-    profile->scrollback=scrollback->getValue();
-    profile->logSessions=logcheck->getCheck()!=0;
-    {
-      FXRegistry& reg=getApp()->reg();
-      reg.writeBoolEntry("SESSIONLOG","enabled",enablelog->getCheck()!=0);
-      reg.writeIntEntry("SESSIONLOG","maxSessionKiB",maxsession->getValue());
-      reg.writeIntEntry("SESSIONLOG","keepSessions",keepsessions->getValue());
-      reg.writeIntEntry("SESSIONLOG","maxTotalMiB",maxtotal->getValue());
-      reg.writeStringEntry("SESSIONLOG","directory",logdirfield->getText().text());
-      reg.writeBoolEntry("SESSIONLOG","showTimestamps",timestampcheck->getCheck()!=0);
-      reg.writeIntEntry("SESSIONLOG","idleGapSeconds",idleGapSeconds);
-      }
-    loadLogOptions();
-    if(historydialog){ delete historydialog; historydialog=nullptr; }
-    profiles.save(getApp()->reg());
-    getApp()->reg().write();
-    launch=profiles.launch(*profile);
-    if(frame) frame->setProfileName(profile->name);
+      loadLogOptions();
+      if(historydialog){ delete historydialog; historydialog=nullptr; }
+      profiles.save(getApp()->reg());
+      getApp()->reg().write();
+      launch=profiles.launch(profile);
+      if(frame) frame->setProfileName(profile.name);
+      // Refresh open tabs whose profile was edited or removed
+      for(size_t i=0; i<tabs.size(); i++){
+        FXint p=profiles.find(tabs[i].profileid);
+        if(p>=0){
+          tabs[i].view->setFontFace(effectiveFontFace(profiles.at(p).fontFace));
+          tabs[i].view->setScrollbackLines(profiles.at(p).scrollback);
+          tabs[i].view->setCursorStyle(profiles.at(p).cursor);
+          }
+        }
+    }
     }
   else{
+    profiles=originalprofiles;
+    activeprofile=originalactive;
     for(size_t i=0; i<tabs.size(); i++){
-      if(tabs[i].profileid==profile->id) tabs[i].view->setFontFace(effectiveFontFace(profile->fontFace));
+      FXint p=profiles.find(tabs[i].profileid);
+      if(p>=0) tabs[i].view->setFontFace(effectiveFontFace(profiles.at(p).fontFace));
       }
     }
   fontlicensebutton=nullptr;

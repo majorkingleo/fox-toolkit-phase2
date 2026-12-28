@@ -78,6 +78,15 @@ output is available above the new shell.
 A command-line launch with \fB--profile\fR, \fB--term\fR,
 \fB--working-directory\fR or \fB--execute\fR is a one-shot session. It opens
 one tab and does not restore or overwrite the saved tabs.
+.SH PROFILES
+Profiles are stored in \fB[PROFILE.\fIid\fB]\fR registry sections and always
+include the built-in \fBdefault\fR profile. The Settings dialog has a Profile
+selector with New and Delete buttons. A profile stores its name, shell,
+arguments, starting directory, TERM, encoding, font, scrollback (0 to 100000
+lines), cursor style, close-on-exit policy and session logging flag. OK saves
+the profile and makes it the active profile for new tabs; Cancel discards the
+changes. A shell path that cannot be started falls back to the platform default
+shell and reports the error in the status line.
 .SH SESSION LOG
 Every session writes a compressed transcript of the rows that leave the
 primary screen. Each line carries the time it was written; title, working
@@ -238,7 +247,7 @@ does not capture the desktop to fake transparency.
 .SH OPTIONS
 .TP
 .B --profile \fIname\fR
-Select a profile. The built-in profile is \fBdefault\fR.
+Select a profile by its registry id. The built-in profile is \fBdefault\fR.
 .TP
 .B --term \fIvt100\fR|\fIxterm\fR
 Select the terminal emulation and TERM value.
