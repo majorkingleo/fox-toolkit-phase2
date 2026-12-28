@@ -113,9 +113,15 @@ the driver and re-run before treating the blocked cases as product bugs.
   primary screen including lines written before and after the alternate
   screen. `terminalmodel.exe` passes on Windows after making the OSC 7 file URL
   expectation platform-aware.
-- [ ] **LCARS left rail actions** (`LR-01`) and **rail entry dialog** behavior.
+- [x] **LCARS left rail actions** (`LR-01`) and **rail entry dialog** behavior.
   Verify shell-command buttons, reset action, right-click configuration and
   field enable/disable states for every entry type.
+  Verified on Win32 LCARS: clicking POWERSHELL opens a new tab running
+  PowerShell (`LR-01`); right-click shows Configure Entry / Configure Rail /
+  Clear Entry and Configure Entry shows the dialog with fields enabled only for
+  the chosen type (Command: Caption+Command, Clock format disabled); clicking
+  the header reset block rescanned shells and replaced custom rail labels with
+  the installed shells.
 - [ ] **Window management** (`WM-02`, `WM-03`, `WM-04`, `WM-05`, `WM-08`,
   `WM-11`, `WM-12`).
   Maximize, minimize, restore, move, close and taskbar-icon behavior after the
