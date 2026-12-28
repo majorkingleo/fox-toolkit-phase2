@@ -48,11 +48,16 @@ the driver and re-run before treating the blocked cases as product bugs.
   `-DFOXTERM_VERSION` in `build-win64.sh`. The Fedora MinGW container build was
   also run locally via Podman in WSL (`--target win64`, `VERSION=1.0.1`) and
   the packaged `foxterm.exe` reports `FileVersion 1.0.1` / `ProductVersion 1.0.1`.
-- [ ] **Clarify and verify the configuration file location** (`CT-01`).
+- [x] **Clarify and verify the configuration file location** (`CT-01`).
   The report looks for `%APPDATA%\FoxTerm\FoxTerm.rc`; FOX's Win32
   `FXRegistry` actually writes `FoxTerm.ini`/vendor paths under `%APPDATA%` (or
   `fox.ini`). Decide the supported path, document it, update the test, and
   confirm settings are written on a clean close.
+  Supported path: `%APPDATA%\FoxTerm.ini` on Windows,
+  `$HOME/.config/FoxTerm.rc` on Unix; documented in `foxterm.1` under FILES.
+  Updated the test driver paths (`LB-11`, `LB-12`, `CT-01`) and verified with a
+  private `APPDATA` that a fresh launch creates `FoxTerm.ini` and a clean
+  `WM_CLOSE` writes the settings.
 - [ ] **Verify `--working-directory` / launch CWD handling** (`LB-04`, `WS-05`).
   The test script passes an unsupported `-WorkingDirectory` parameter to
   `Start-FoxTerm`, so the report's "working directory ignored" result is not
