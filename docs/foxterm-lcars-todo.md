@@ -147,9 +147,15 @@ the driver and re-run before treating the blocked cases as product bugs.
   Verified on Win32 with background opacity: 100 gives an opaque terminal,
   50 shows the desktop through the terminal while LCARS/Normal chrome stays
   opaque, and 0 leaves only the text over the desktop; works in both skins.
-- [ ] **Configuration robustness** (`LB-11`, `LB-12`, `CT-02`–`CT-10`,
+- [x] **Configuration robustness** (`LB-11`, `LB-12`, `CT-02`–`CT-10`,
   `BUG-007`).
   Missing config dir, corrupt INI, missing sections, invalid values, read-only
+  config and clean fallback to defaults without crashing.
+  Verified on Win32: missing dir, empty file, corrupt text, missing sections,
+  invalid/out-of-range values, legacy `opacity`, read-only file and locked file
+  all open and close cleanly. Disabled `fxwarning` message boxes while reading
+  the registry so corrupt INI logs to the console and falls back to defaults
+  without blocking startup.
   config and clean fallback to defaults without crashing.
 - [ ] **Windows shell discovery** (`WS-01`–`WS-07`, `BUG-010`).
   Verify `cmd.exe`, `powershell.exe`, `wsl.exe` lookup from standard and

@@ -1172,8 +1172,14 @@ void FXApp::init(int& argc,char** argv,FXbool connect){
   // Log message
   FXTRACE(TOPIC_CREATION,"%s::init %d.%d.%d\n",getClassName(),FOX_MAJOR,FOX_MINOR,FOX_LEVEL);
 
-  // Read the registry
-  registry.read();
+  // Read the registry; a malformed settings file must warn on the console
+  // without popping a modal dialog before the application window exists
+  {
+    FXbool dialogs=fxdialogsenabled();
+    fxdialogs(false);
+    registry.read();
+    fxdialogs(dialogs);
+  }
 
   // Establish DPI awareness before any metrics are queried or windows are
   // created.  The policy is configurable in the registry as
