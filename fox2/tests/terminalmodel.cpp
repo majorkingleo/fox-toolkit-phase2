@@ -245,7 +245,12 @@ static void testosc(){
   feed(parser,"\x1b]7;/tmp/work\x07");
   check(screen.getWorkingDirectory()==FXString("/tmp/work"),"working directory");
   feed(parser,"\x1b]7;file://host/tmp/work%20two\x07");
+#ifdef WIN32
+  // OSC 7 file URLs become native Windows paths on Windows
+  check(screen.getWorkingDirectory()==FXPath::convertToWindows("/tmp/work two"),"working directory file URL");
+#else
   check(screen.getWorkingDirectory()==FXString("/tmp/work two"),"working directory file URL");
+#endif
   feed(parser,"\x1b]8;;https://example.test/a\x07");
   check(screen.getHyperlink()==FXString("https://example.test/a"),"hyperlink");
   feed(parser,"\x1b]52;c;YWJj\x07");

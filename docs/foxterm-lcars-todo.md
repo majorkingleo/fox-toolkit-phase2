@@ -103,10 +103,16 @@ the driver and re-run before treating the blocked cases as product bugs.
   Rename, Log This Session, Session History, Detach, Close and Close Others
   (`TM-13`), and 20 tabs collapse into the scrollable strip with overflow
   arrows/menu and stay responsive (`TM-14`).
-- [ ] **Terminal rendering on Windows** (`ES-01`, `CE-01`, `BUG-003`,
+- [x] **Terminal rendering on Windows** (`ES-01`, `CE-01`, `BUG-003`,
   `BUG-009`).
   Verify ANSI colour/bold/underline, UTF-8 CJK/emoji cell widths, and
   alternate-screen enter/exit restoring the primary scrollback state.
+  Verified on Win32 LCARS with a UTF-8 child: bold/red, underlined green and
+  truecolor text render; CJK/emoji/accents render with wide cells; entering
+  `ESC[?1049h` shows only alternate content and `ESC[?1049l` restores the
+  primary screen including lines written before and after the alternate
+  screen. `terminalmodel.exe` passes on Windows after making the OSC 7 file URL
+  expectation platform-aware.
 - [ ] **LCARS left rail actions** (`LR-01`) and **rail entry dialog** behavior.
   Verify shell-command buttons, reset action, right-click configuration and
   field enable/disable states for every entry type.
