@@ -133,9 +133,14 @@ the driver and re-run before treating the blocked cases as product bugs.
   (`WM-12`). Fixed `FXTopWindow::setdecorations` to keep the client origin when
   border style changes and `TerminalWindow::create` to use saved geometry when
   present.
-- [ ] **Skin switching and theme persistence** (`SS-01`–`SS-10`, `TH-01`–`TH-06`).
+- [x] **Skin switching and theme persistence** (`SS-01`–`SS-10`, `TH-01`–`TH-06`).
   Verify live Normal↔LCARS switching, child PTY survival, theme persistence and
   rapid switching stress (`BUG-002`).
+  Verified on Win32: menu switches LCARS→Normal and Normal→LCARS live; the same
+  shell/PTY stayed alive across the switch (`PTY_BEFORE_SKIN`/`PTY_AFTER_SKIN`);
+  `[APPEARANCE] skin` persisted across restart; theme `FOX dark` changed live
+  and wrote `[SETTINGS] theme=dark`; a missing theme name still starts cleanly;
+  25 menu-driven back-and-forth cycles (50 skin switches) stayed responsive.
 - [ ] **Transparency modes** (`TR-01`–`TR-05`).
   Verify opaque/partial/max transparency in both skins and that LCARS chrome
   stays readable over bright backgrounds.
