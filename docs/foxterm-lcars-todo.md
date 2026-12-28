@@ -71,9 +71,14 @@ the driver and re-run before treating the blocked cases as product bugs.
   process working directory (fallback home). Verified all four launch/CWD cases:
   `LB-04` passes, Launch phase `10 PASS / 0 FAIL / 2 SKIP`, and a new tab
   opened in the active terminal's directory (`cd /d` then Ctrl+Shift+T).
-- [ ] **Replace the missing `dumpbin` architecture check** (`IVT-10`).
+- [x] **Replace the missing `dumpbin` architecture check** (`IVT-10`).
   Use a PowerShell PE-header check or `x86_64-w64-mingw32-objdump -f` so the
   test does not fail just because the Windows SDK is absent.
+  `IVT-10` now reads the PE header in PowerShell (`e_lfanew`, PE signature,
+  machine `0x8664`) without `dumpbin`. Installation phase against the local
+  `foxterm-lcars-1.0.1-win64` package: `IVT-10` passes, `IVT-09` fails on the
+  old binary; against the new container-built package all 17 installation
+  checks pass.
 
 ## P1 — Product issues to fix or verify
 
