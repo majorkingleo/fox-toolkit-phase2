@@ -141,9 +141,12 @@ the driver and re-run before treating the blocked cases as product bugs.
   `[APPEARANCE] skin` persisted across restart; theme `FOX dark` changed live
   and wrote `[SETTINGS] theme=dark`; a missing theme name still starts cleanly;
   25 menu-driven back-and-forth cycles (50 skin switches) stayed responsive.
-- [ ] **Transparency modes** (`TR-01`–`TR-05`).
+- [x] **Transparency modes** (`TR-01`–`TR-05`).
   Verify opaque/partial/max transparency in both skins and that LCARS chrome
   stays readable over bright backgrounds.
+  Verified on Win32 with background opacity: 100 gives an opaque terminal,
+  50 shows the desktop through the terminal while LCARS/Normal chrome stays
+  opaque, and 0 leaves only the text over the desktop; works in both skins.
 - [ ] **Configuration robustness** (`LB-11`, `LB-12`, `CT-02`–`CT-10`,
   `BUG-007`).
   Missing config dir, corrupt INI, missing sections, invalid values, read-only
