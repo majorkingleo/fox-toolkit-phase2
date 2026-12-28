@@ -58,7 +58,7 @@ the driver and re-run before treating the blocked cases as product bugs.
   Updated the test driver paths (`LB-11`, `LB-12`, `CT-01`) and verified with a
   private `APPDATA` that a fresh launch creates `FoxTerm.ini` and a clean
   `WM_CLOSE` writes the settings.
-- [ ] **Verify `--working-directory` / launch CWD handling** (`LB-04`, `WS-05`).
+- [x] **Verify `--working-directory` / launch CWD handling** (`LB-04`, `WS-05`).
   The test script passes an unsupported `-WorkingDirectory` parameter to
   `Start-FoxTerm`, so the report's "working directory ignored" result is not
   yet trustworthy. Capture the child's `cd`/`pwd` output and verify:
@@ -66,6 +66,11 @@ the driver and re-run before treating the blocked cases as product bugs.
   - launching FoxTerm from a directory
   - shortcut/Start In directory
   - new tab inherits active terminal CWD
+  Fixed `Start-FoxTerm` to accept `-WorkingDirectory`; updated `LB-04` to
+  capture the child's `cd` output; empty profile directory now inherits the
+  process working directory (fallback home). Verified all four launch/CWD cases:
+  `LB-04` passes, Launch phase `10 PASS / 0 FAIL / 2 SKIP`, and a new tab
+  opened in the active terminal's directory (`cd /d` then Ctrl+Shift+T).
 - [ ] **Replace the missing `dumpbin` architecture check** (`IVT-10`).
   Use a PowerShell PE-header check or `x86_64-w64-mingw32-objdump -f` so the
   test does not fail just because the Windows SDK is absent.

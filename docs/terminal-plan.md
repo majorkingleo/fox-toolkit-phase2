@@ -1147,9 +1147,11 @@ mode and background opacity stay global.
 
 Built-in profiles:
 
-- `default` on POSIX: `$SHELL` or `/bin/sh`, no arguments, home directory,
+- `default` on POSIX: `$SHELL` or `/bin/sh`, no arguments, current working
+  directory (falling back to home),
   `TERMINAL_XTERM`, `xterm-256color`.
-- `default` on Windows: `%COMSPEC%` or `cmd.exe`, no arguments, user profile,
+- `default` on Windows: `%COMSPEC%` or `cmd.exe`, no arguments, current working
+  directory (falling back to the user profile),
   `TERMINAL_XTERM`, `xterm-256color`.
 - Optional discovered profiles: `PowerShell` (7 if present, otherwise 5.1) on
   Windows; `bash`, `zsh`, `fish` only if the executable is found at its

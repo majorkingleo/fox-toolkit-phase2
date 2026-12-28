@@ -124,7 +124,11 @@ FXTerminalLaunch Profiles::launch(const TerminalProfile& profile) const {
   launch.shell=profile.shell;
   launch.arguments=profile.arguments;
   launch.directory=profile.directory;
-  if(launch.directory.empty()) launch.directory=FXSystem::getHomeDirectory();
+  if(launch.directory.empty()){
+    FXString current=FXSystem::getCurrentDirectory();
+    if(!current.empty() && FXStat::isDirectory(current)) launch.directory=current;
+    else launch.directory=FXSystem::getHomeDirectory();
+    }
   launch.term=profile.term;
   launch.kind=profile.kind;
   launch.columns=80;

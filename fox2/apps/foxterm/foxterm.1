@@ -242,7 +242,9 @@ Select a profile. The built-in profile is \fBdefault\fR.
 Select the terminal emulation and TERM value.
 .TP
 .B --working-directory \fIdir\fR
-Start the child in \fIdir\fR.
+Start the child in \fIdir\fR. Without this option and with an empty profile
+directory, the shell starts in the current working directory, falling back to
+the user's home directory.
 .TP
 .B --execute \fIcommand\fR [\fIarg\fR ...]
 Run \fIcommand\fR directly, without a shell.
