@@ -40,6 +40,7 @@ FXDEFMAP(LcarsFrame) LcarsFrameMap[]={
   FXMAPFUNC(SEL_DOUBLECLICKED,0,LcarsFrame::onDoubleClick),
   FXMAPFUNC(SEL_RIGHTBUTTONPRESS,0,LcarsFrame::onRightBtnPress),
   FXMAPFUNC(SEL_TIMEOUT,LcarsFrame::ID_TICK,LcarsFrame::onTick),
+  FXMAPFUNC(SEL_TIMEOUT,LcarsFrame::ID_HOVERCHECK,LcarsFrame::onHoverCheck),
   };
 
 FXIMPLEMENT(LcarsFrame,FXComposite,LcarsFrameMap,ARRAYNUMBER(LcarsFrameMap))
@@ -1278,14 +1279,32 @@ long LcarsFrame::onMotion(FXObject*,FXSelector,void* ptr){
   FXint which=buttonAt(event->win_x,event->win_y);
   if(hoverButton!=which){
     hoverButton=which;
+    if(hoverButton) getApp()->addTimeout(this,FXSEL(SEL_TIMEOUT,ID_HOVERCHECK),FXTime(60000000LL));
     update();
     }
   return 0;
   }
 
 
+// Moving from a rail button into the terminal child does not send SEL_LEAVE
+// to this ancestor frame; poll underCursor() briefly so the hover clears
+long LcarsFrame::onHoverCheck(FXObject*,FXSelector,void*){
+  if(hoverButton){
+    if(!grabbed() && !underCursor()){
+      hoverButton=0;
+      update();
+      }
+    else{
+      getApp()->addTimeout(this,FXSEL(SEL_TIMEOUT,ID_HOVERCHECK),FXTime(60000000LL));
+      }
+    }
+  return 1;
+  }
+
+
 long LcarsFrame::onLeave(FXObject*,FXSelector,void*){
   setResizeCursor(0);
+  getApp()->removeTimeout(this,FXSEL(SEL_TIMEOUT,ID_HOVERCHECK));
   if(hoverButton){
     hoverButton=0;
     update();

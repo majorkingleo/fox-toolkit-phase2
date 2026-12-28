@@ -125,6 +125,7 @@ public:
     ID_MAXIMIZE,
     ID_CLOSE,
     ID_TICK,
+    ID_HOVERCHECK,
     ID_LAST
     };
 public:
@@ -212,6 +213,9 @@ public:
 
   /// Clear hover and transient drag state
   long onLeave(FXObject*,FXSelector,void*);
+
+  /// Clear a stale rail hover once the pointer moved into a child window
+  long onHoverCheck(FXObject*,FXSelector,void*);
 
   /// Right click on a left rail entry opens the configuration popup
   long onRightBtnPress(FXObject*,FXSelector,void*);
