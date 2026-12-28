@@ -89,8 +89,8 @@ FXival fxosversion(FXchar version[],FXival len){
 
 FXival fxosversion(FXchar version[],FXival len){
   if(0<len){
-    TCHAR filename[MAXPATHLEN];
-    DWORD n=GetSystemDirectoryW(filename,MAXPATHLEN);
+    std::vector<TCHAR> filename(260);
+    DWORD n=GetSystemDirectoryW(filename.data(),(DWORD)filename.size());
     if(0<n){
       DWORD handle;
       wcscpy(filename+n,L"\\kernel32.dll");
@@ -115,11 +115,19 @@ VERSIONHELPERAPI IsWindowsVersionOrGreater(WORD wMajorVersion, WORD wMinorVersio
 
 
 bool GetOSVersionString(WCHAR* version,size_t maxlen){
-  WCHAR path[_MAX_PATH]={};
-
-  if(!GetSystemDirectoryW(path,_MAX_PATH)) return false;
-
-  wcscat_s( path, L"\\kernel32.dll" );
+  std::vector<WCHAR> path(260);
+  for(;;){
+    UINT n=GetSystemDirectoryW(path.data(),(DWORD)path.size());
+    if(n==0) return false;
+    if(n<path.size()){
+      path.resize(n+1);
+      path[n]=0;
+      break;
+      }
+    path.resize(n+1);
+    }
+  static const WCHAR suffix[]=L"\\kernel32.dll";
+  path.insert(path.end()-1,suffix,suffix+ARRAYNUMBER(suffix)-1);
 
   //
   // Based on example code from this article
@@ -128,9 +136,9 @@ bool GetOSVersionString(WCHAR* version,size_t maxlen){
 
   DWORD handle;
 #if (_WIN32_WINNT >= _WIN32_WINNT_VISTA)
-  DWORD len=GetFileVersionInfoSizeExW(FILE_VER_GET_NEUTRAL,path,&handle);
+  DWORD len=GetFileVersionInfoSizeExW(FILE_VER_GET_NEUTRAL,path.data(),&handle);
 #else
-  DWORD len=GetFileVersionInfoSizeW(path,&handle);
+  DWORD len=GetFileVersionInfoSizeW(path.data(),&handle);
 #endif
   if(!len) return false;
 
@@ -139,9 +147,9 @@ bool GetOSVersionString(WCHAR* version,size_t maxlen){
   if(!buff) return false;
 
 #if (_WIN32_WINNT >= _WIN32_WINNT_VISTA)
-  if(!GetFileVersionInfoExW(FILE_VER_GET_NEUTRAL,path,0,len,buff.get() ) ) return false;
+  if(!GetFileVersionInfoExW(FILE_VER_GET_NEUTRAL,path.data(),0,len,buff.get() ) ) return false;
 #else
-  if(!GetFileVersionInfoW( path, 0, len, buff.get() ) ) return false;
+  if(!GetFileVersionInfoW( path.data(), 0, len, buff.get() ) ) return false;
 #endif
 
   VS_FIXEDFILEINFO *vInfo=nullptr;

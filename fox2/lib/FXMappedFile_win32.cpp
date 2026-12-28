@@ -28,6 +28,8 @@
 #include "FXMappedFile.h"
 #include "fxiopriv.h"
 
+#include "fxpriv.h"
+
 #if defined(WIN32)
 
 /*
@@ -78,9 +80,8 @@ FXptr FXMappedFile::open(const FXString& filename,FXuint m,FXuint perm,FXlong le
 
     // Open file
 #if defined(UNICODE)
-    FXnchar unifile[MAXPATHLEN];
-    utf2ncs(unifile,filename.text(),MAXPATHLEN);
-    device=::CreateFileW(unifile,access,FILE_SHARE_READ|FILE_SHARE_WRITE,&security,creation,attributes,nullptr);
+    std::vector<FXnchar> unifile=fxwin32Wide(filename.text());
+    device=::CreateFileW(unifile.data(),access,FILE_SHARE_READ|FILE_SHARE_WRITE,&security,creation,attributes,nullptr);
 #else
     device=::CreateFileA(filename.text(),access,FILE_SHARE_READ|FILE_SHARE_WRITE,&security,creation,attributes,nullptr);
 #endif

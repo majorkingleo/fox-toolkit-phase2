@@ -31,6 +31,8 @@
 #include "FXPath.h"
 #include "FXDir.h"
 
+#include "fxpriv.h"
+
 #if defined(WIN32)
 
 /*
@@ -78,16 +80,13 @@ FXDir::FXDir(const FXString& path){
 // Open directory to path, return true if ok.
 FXbool FXDir::open(const FXString& path){
   if(!path.empty()){
+    FXString pattern=path+"\\*";
 #ifdef UNICODE
-    FXnchar buffer[MAXPATHLEN+2];
-    utf2ncs(buffer,path.text(),MAXPATHLEN);
-    wcsncat(buffer,TEXT("\\*"),MAXPATHLEN+2);
+    std::vector<FXnchar> buffer=fxwin32Wide(pattern.text());
+    alias_cast<SPACE>(space)->handle=FindFirstFile(buffer.data(),&alias_cast<SPACE>(space)->result);
 #else
-    FXchar buffer[MAXPATHLEN+2];
-    fxstrlcpy(buffer,path.text(),MAXPATHLEN);
-    fxstrlcat(buffer,"\\*",MAXPATHLEN+2);
+    alias_cast<SPACE>(space)->handle=FindFirstFile(pattern.text(),&alias_cast<SPACE>(space)->result);
 #endif
-    alias_cast<SPACE>(space)->handle=FindFirstFile(buffer,&alias_cast<SPACE>(space)->result);
     if(alias_cast<SPACE>(space)->handle!=INVALID_HANDLE_VALUE){
       alias_cast<SPACE>(space)->first=true;
       return true;
@@ -150,9 +149,8 @@ void FXDir::close(){
 FXbool FXDir::create(const FXString& path,FXuint perm){
   if(!path.empty()){
 #ifdef UNICODE
-    FXnchar buffer[MAXPATHLEN];
-    utf2ncs(buffer,path.text(),MAXPATHLEN);
-    return CreateDirectoryW(buffer,nullptr)!=0;
+    std::vector<FXnchar> buffer=fxwin32Wide(path.text());
+    return CreateDirectoryW(buffer.data(),nullptr)!=0;
 #else
     return CreateDirectoryA(path.text(),nullptr)!=0;
 #endif
@@ -165,9 +163,8 @@ FXbool FXDir::create(const FXString& path,FXuint perm){
 FXbool FXDir::remove(const FXString& path){
   if(!path.empty()){
 #ifdef UNICODE
-    FXnchar buffer[MAXPATHLEN];
-    utf2ncs(buffer,path.text(),MAXPATHLEN);
-    return RemoveDirectoryW(buffer)!=0;
+    std::vector<FXnchar> buffer=fxwin32Wide(path.text());
+    return RemoveDirectoryW(buffer.data())!=0;
 #else
     return RemoveDirectoryA(path.text())!=0;
 #endif
@@ -374,18 +371,16 @@ FXint FXDir::listShares(FXString*& sharelist){
 FXbool FXDir::hasSubDirectories(const FXString& path){
   FXbool result=false;
   if(!path.empty()){
+    FXString pattern=path+"\\*";
 #ifdef UNICODE
-    FXnchar buffer[MAXPATHLEN+2];
-    utf2ncs(buffer,path.text(),MAXPATHLEN);
-    wcsncat(buffer,TEXT("\\*"),MAXPATHLEN+2);
+    std::vector<FXnchar> buffer=fxwin32Wide(pattern.text());
+    const FXnchar* patternptr=buffer.data();
 #else
-    FXchar buffer[MAXPATHLEN+2];
-    fxstrlcpy(buffer,path.text(),MAXPATHLEN);
-    fxstrlcat(buffer,"\\*",MAXPATHLEN+2);
+    const FXchar* patternptr=pattern.text();
 #endif
     WIN32_FIND_DATA ffd;
     HANDLE hfnd;
-    if((hfnd=FindFirstFile(buffer,&ffd))!=INVALID_HANDLE_VALUE){
+    if((hfnd=FindFirstFile(patternptr,&ffd))!=INVALID_HANDLE_VALUE){
       do{
         if((ffd.dwFileAttributes&FILE_ATTRIBUTE_DIRECTORY) && !(ffd.cFileName[0]=='.' && (ffd.cFileName[1]=='\0' || (ffd.cFileName[1]=='.' && ffd.cFileName[2]=='\0')))){
           result=true;

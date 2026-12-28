@@ -48,6 +48,8 @@
 #include <string>
 #include <algorithm>
 
+#include "fxpriv.h"
+
 #if defined(WIN32)
 
 #define TOPIC_CREATION  1001
@@ -864,10 +866,9 @@ FXint FXFont::getTextHeight(const FXchar *string,FXuint length) const {
 
 // Add an application font file to the process-private font table
 FXbool FXFont::addFontFile(const FXString& file){
-  FXnchar path[MAXPATHLEN];
   if(file.empty()) return false;
-  utf2ncs(path,file.text(),ARRAYNUMBER(path));
-  return AddFontResourceExW(path,FR_PRIVATE,0)!=0;
+  std::vector<FXnchar> path=fxwin32Wide(file.text());
+  return AddFontResourceExW(path.data(),FR_PRIVATE,0)!=0;
   }
 
 

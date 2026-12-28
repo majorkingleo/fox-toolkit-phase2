@@ -38,6 +38,8 @@
 #include "FXDir.h"
 #include "fxpathpriv.h"
 
+#include "fxpriv.h"
+
 #if defined(WIN32)
 #include <shellapi.h>
 
@@ -960,9 +962,8 @@ FXbool FXPath::isHidden(const FXString& file){
   if(!file.empty()){
 #ifdef UNICODE
     WIN32_FILE_ATTRIBUTE_DATA attr;
-    FXnchar unifile[MAXPATHLEN];
-    utf2ncs(unifile,file.text(),MAXPATHLEN);
-    if(GetFileAttributesExW(unifile,GetFileExInfoStandard,&attr)){
+    std::vector<FXnchar> unifile=fxwin32Wide(file.text());
+    if(GetFileAttributesExW(unifile.data(),GetFileExInfoStandard,&attr)){
       return (attr.dwFileAttributes&FILE_ATTRIBUTE_HIDDEN)!=0;
       }
 #else

@@ -359,8 +359,12 @@ FXbool FXPty::start(const FXTerminalLaunch& launch,FXString& error){
     }
   if(term.empty()) term=(launch.kind==TERMINAL_VT100) ? "vt100" : "xterm-256color";
   if(launch.shell.empty()){
-    wchar_t buffer[MAX_PATH];
-    if(GetEnvironmentVariableW(L"COMSPEC",buffer,MAX_PATH)>0) shell=buffer;
+    DWORD need=GetEnvironmentVariableW(L"COMSPEC",nullptr,0);
+    if(need>0){
+      std::vector<wchar_t> buffer(need);
+      if(GetEnvironmentVariableW(L"COMSPEC",buffer.data(),need)>0) shell=buffer.data();
+      else shell=L"cmd.exe";
+      }
     else shell=L"cmd.exe";
     }
   else{

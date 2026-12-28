@@ -161,7 +161,7 @@ DesktopIconResult writeShortcut(REFKNOWNFOLDERID folder,const char* where,const 
 }
 
 std::string executablePath(){
-  std::wstring buf(MAX_PATH,L'\0');
+  std::wstring buf(260,L'\0');
   for(;;){
     const DWORD len=GetModuleFileNameW(nullptr,&buf[0],(DWORD)buf.size());
     if(len==0) return std::string();

@@ -21,6 +21,8 @@
 #ifndef FXPRIV_H
 #define FXPRIV_H
 
+#include <vector>
+
 namespace FX {
 
 class FXWindow;
@@ -38,6 +40,9 @@ extern FXWindow* fxdropTargetAt(FXWindow* window);
 
 
 #if defined(WIN32)  /////////////// Windows /////////////////////////////////////
+
+// Convert a UTF-8 path or string to a NUL-terminated wide buffer sized for it
+extern std::vector<FXnchar> fxwin32Wide(const FXchar* text,FXival length=-1);
 
 
 // Device input messages

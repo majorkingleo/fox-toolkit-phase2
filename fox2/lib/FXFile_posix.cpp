@@ -19,6 +19,7 @@
 * along with this program.  If not, see <http://www.gnu.org/licenses/>          *
 ********************************************************************************/
 #include "xincs.h"
+#include <vector>
 #include "fxver.h"
 #include "fxdefs.h"
 #include "fxchar.h"
@@ -180,10 +181,11 @@ FXbool FXFile::link(const FXString& srcfile,const FXString& dstfile){
 // Read symbolic link
 FXString FXFile::symlink(const FXString& file){
   if(!file.empty()){
-    FXchar lnk[MAXPATHLEN+1];
-    FXint len=::readlink(file.text(),lnk,MAXPATHLEN);
-    if(0<=len){
-      return FXString(lnk,len);
+    for(size_t size=256; size<=65536; size*=2){
+      std::vector<FXchar> lnk(size);
+      FXival len=::readlink(file.text(),lnk.data(),size);
+      if(len<0) return FXString::null;
+      if((size_t)len<size) return FXString(lnk.data(),(FXival)len);
       }
     }
   return FXString::null;

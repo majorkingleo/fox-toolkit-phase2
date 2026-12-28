@@ -36,6 +36,8 @@
 #include "FXDir.h"
 #include "fxiopriv.h"
 
+#include "fxpriv.h"
+
 #if defined(WIN32)
 
 /*
@@ -86,9 +88,8 @@ FXbool FXFile::open(const FXString& filename,FXuint m,FXuint perm){
 
     // Do it
 #if defined(UNICODE)
-    FXnchar unifile[MAXPATHLEN];
-    utf2ncs(unifile,filename.text(),MAXPATHLEN);
-    device=::CreateFileW(unifile,access,FILE_SHARE_READ|FILE_SHARE_WRITE,&security,creation,attributes,nullptr);
+    std::vector<FXnchar> unifile=fxwin32Wide(filename.text());
+    device=::CreateFileW(unifile.data(),access,FILE_SHARE_READ|FILE_SHARE_WRITE,&security,creation,attributes,nullptr);
 #else
     device=::CreateFileA(filename.text(),access,FILE_SHARE_READ|FILE_SHARE_WRITE,&security,creation,attributes,nullptr);
 #endif
@@ -162,12 +163,11 @@ FXlong FXFile::size(){
 FXbool FXFile::create(const FXString& file,FXuint perm){
   if(!file.empty()){
 #if defined(UNICODE)
-    FXnchar unifile[MAXPATHLEN];
-    utf2ncs(unifile,file.text(),MAXPATHLEN);
+    std::vector<FXnchar> unifile=fxwin32Wide(file.text());
     DWORD attributes=FILE_ATTRIBUTE_NORMAL;
     if(!(perm&FXIO::AllWrite)){ attributes=(attributes&~FILE_ATTRIBUTE_NORMAL)|FILE_ATTRIBUTE_READONLY; }
     if(perm&FXIO::Hidden){ attributes=(attributes&~FILE_ATTRIBUTE_NORMAL)|FILE_ATTRIBUTE_HIDDEN; }
-    FXInputHandle h=::CreateFileW(unifile,GENERIC_READ|GENERIC_WRITE,FILE_SHARE_READ|FILE_SHARE_WRITE,nullptr,CREATE_NEW,attributes,nullptr);
+    FXInputHandle h=::CreateFileW(unifile.data(),GENERIC_READ|GENERIC_WRITE,FILE_SHARE_READ|FILE_SHARE_WRITE,nullptr,CREATE_NEW,attributes,nullptr);
     if(h!=BadHandle){ ::CloseHandle(h); return true; }
 #else
     DWORD attributes=FILE_ATTRIBUTE_NORMAL;
@@ -185,11 +185,9 @@ FXbool FXFile::create(const FXString& file,FXuint perm){
 FXbool FXFile::link(const FXString& srcfile,const FXString& dstfile){
   if(srcfile!=dstfile){
 #if defined(UNICODE)
-    FXnchar srcname[MAXPATHLEN];
-    FXnchar dstname[MAXPATHLEN];
-    utf2ncs(srcname,srcfile.text(),MAXPATHLEN);
-    utf2ncs(dstname,dstfile.text(),MAXPATHLEN);
-    return CreateHardLinkW(dstname,srcname,nullptr)!=0;
+    std::vector<FXnchar> srcname=fxwin32Wide(srcfile.text());
+    std::vector<FXnchar> dstname=fxwin32Wide(dstfile.text());
+    return CreateHardLinkW(dstname.data(),srcname.data(),nullptr)!=0;
 #else
     return CreateHardLinkA(dstfile.text(),srcfile.text(),nullptr)!=0;
 #endif
@@ -293,11 +291,9 @@ FXbool FXFile::copyFiles(const FXString& srcfile,const FXString& dstfile,FXbool 
 FXbool FXFile::move(const FXString& srcfile,const FXString& dstfile,FXbool overwrite){
   if(srcfile!=dstfile){
 #if defined(UNICODE)
-    FXnchar srcname[MAXPATHLEN];
-    FXnchar dstname[MAXPATHLEN];
-    utf2ncs(srcname,srcfile.text(),MAXPATHLEN);
-    utf2ncs(dstname,dstfile.text(),MAXPATHLEN);
-    return ::MoveFileExW(srcname,dstname,overwrite?MOVEFILE_REPLACE_EXISTING:0)!=0;
+    std::vector<FXnchar> srcname=fxwin32Wide(srcfile.text());
+    std::vector<FXnchar> dstname=fxwin32Wide(dstfile.text());
+    return ::MoveFileExW(srcname.data(),dstname.data(),overwrite?MOVEFILE_REPLACE_EXISTING:0)!=0;
 #else
     return ::MoveFileExA(srcfile.text(),dstfile.text(),overwrite?MOVEFILE_REPLACE_EXISTING:0)!=0;
 #endif
@@ -310,9 +306,8 @@ FXbool FXFile::move(const FXString& srcfile,const FXString& dstfile,FXbool overw
 FXbool FXFile::remove(const FXString& file){
   if(!file.empty()){
 #if defined(UNICODE)
-    FXnchar unifile[MAXPATHLEN];
-    utf2ncs(unifile,file.text(),MAXPATHLEN);
-    return ::DeleteFileW(unifile)!=0;
+    std::vector<FXnchar> unifile=fxwin32Wide(file.text());
+    return ::DeleteFileW(unifile.data())!=0;
 #else
     return ::DeleteFileA(file.text())!=0;
 #endif

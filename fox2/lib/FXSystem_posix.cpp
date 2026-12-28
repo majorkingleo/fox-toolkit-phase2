@@ -19,6 +19,7 @@
 * along with this program.  If not, see <http://www.gnu.org/licenses/>          *
 ********************************************************************************/
 #include "xincs.h"
+#include <vector>
 #include "fxver.h"
 #include "fxdefs.h"
 #include "fxchar.h"
@@ -181,9 +182,12 @@ FXbool FXSystem::setCurrentDirectory(const FXString& path){
 
 // Get current working directory
 FXString FXSystem::getCurrentDirectory(){
-  FXchar buffer[MAXPATHLEN];
-  if(getcwd(buffer,MAXPATHLEN)){
-    return FXString(buffer);
+  for(size_t size=256; size<=65536; size*=2){
+    std::vector<FXchar> buffer(size);
+    if(getcwd(buffer.data(),size)){
+      return FXString(buffer.data());
+      }
+    if(errno!=ERANGE) return FXString::null;
     }
   return FXString::null;
   }

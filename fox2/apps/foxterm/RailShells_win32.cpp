@@ -127,11 +127,22 @@ static void readRegInstallPaths(HKEY root,const FXchar* subkey,REGSAM view,std::
   }
 
 
+static FXString windowsDirectory(){
+  std::vector<FXchar> buffer(260);
+  for(;;){
+    UINT len=GetWindowsDirectoryA(buffer.data(),(UINT)buffer.size());
+    if(len==0) return FXString();
+    if(len<buffer.size()) return FXString(buffer.data(),len);
+    buffer.resize(len+1);
+    }
+  }
+
+
 // Enumerate the installed WSL distributions
 static void scanWsl(std::vector<ShellCandidate>& shells){
-  FXchar windir[MAX_PATH];
-  if(GetWindowsDirectoryA(windir,sizeof(windir))<=0) return;
-  FXString wsl=FXString(windir)+"\\System32\\wsl.exe";
+  FXString windir=windowsDirectory();
+  if(windir.empty()) return;
+  FXString wsl=windir+"\\System32\\wsl.exe";
   if(!shellFileExists(wsl)) return;
   HKEY key=nullptr;
   if(RegOpenKeyExA(HKEY_CURRENT_USER,"Software\\Microsoft\\Windows\\CurrentVersion\\Lxss",0,KEY_READ,&key)==ERROR_SUCCESS){
@@ -253,9 +264,9 @@ static void scanPowerShellRegistry(std::vector<ShellCandidate>& shells){
 
 
 static void scanPowerShell(std::vector<ShellCandidate>& shells){
-  FXchar windir[MAX_PATH];
-  if(GetWindowsDirectoryA(windir,sizeof(windir))>0){
-    addShellCommand(shells,"POWERSHELL",FXString(windir)+"\\System32\\WindowsPowerShell\\v1.0\\powershell.exe","-NoLogo");
+  FXString windir=windowsDirectory();
+  if(!windir.empty()){
+    addShellCommand(shells,"POWERSHELL",windir+"\\System32\\WindowsPowerShell\\v1.0\\powershell.exe","-NoLogo");
     }
   const FXchar* programfiles=getenv("ProgramFiles");
   if(programfiles && *programfiles){

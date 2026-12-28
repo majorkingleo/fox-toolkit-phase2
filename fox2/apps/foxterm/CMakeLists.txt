@@ -39,6 +39,7 @@ target_compile_definitions(foxterm PRIVATE FOXTERM_VERSION_STRING="${FOXTERM_VER
 if(WIN32)
   target_link_libraries(foxterm PRIVATE ole32 uuid shell32)
   file(TO_CMAKE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/foxterm.ico" FOXTERM_ICON_NATIVE)
+  file(TO_CMAKE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/foxterm.manifest" FOXTERM_MANIFEST_NATIVE)
   set(FOXTERM_VERSION_COMMA "0,0,0,0")
   if(FOXTERM_VERSION MATCHES "^([0-9]+)\\.([0-9]+)\\.([0-9]+)")
     set(FOXTERM_VERSION_COMMA "${CMAKE_MATCH_1},${CMAKE_MATCH_2},${CMAKE_MATCH_3},0")

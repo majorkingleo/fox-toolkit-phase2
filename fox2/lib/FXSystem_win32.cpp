@@ -35,6 +35,8 @@
 #include "FXSystem.h"
 #include "FXStat.h"
 
+#include "fxpriv.h"
+
 #if defined(WIN32)
 
 /*
@@ -51,6 +53,15 @@ namespace FX {
 
 // Furnish our own version
 extern FXAPI FXint __snprintf(FXchar* string,FXint length,const FXchar* format,...);
+
+static FXString fxwin32GetEnv(const TCHAR* name){
+  DWORD need=GetEnvironmentVariable(name,nullptr,0);
+  if(need==0) return FXString::null;
+  std::vector<TCHAR> buffer(need);
+  DWORD len=GetEnvironmentVariable(name,buffer.data(),need);
+  if(len==0 || len>=need) return FXString::null;
+  return FXString(buffer.data(),len);
+  }
 
 
 // Get effective user id
@@ -83,12 +94,14 @@ FXString FXSystem::groupName(FXuint gid){
 
 // Get current user name
 FXString FXSystem::currentUserName(){
-  TCHAR buffer[MAXPATHLEN];
-  DWORD size=MAXPATHLEN;
-  if(GetUserName(buffer,&size)){
-    return FXString(buffer);
+  std::vector<TCHAR> buffer(256);
+  DWORD size=(DWORD)buffer.size();
+  while(!GetUserName(buffer.data(),&size)){
+    if(GetLastError()!=ERROR_INSUFFICIENT_BUFFER) return FXString::null;
+    buffer.resize(size);
+    size=(DWORD)buffer.size();
     }
-  return FXString::null;
+  return FXString(buffer.data());
   }
 
 
@@ -102,18 +115,10 @@ FXString FXSystem::currentGroupName(){
 FXString FXSystem::getEnvironment(const FXString& name){
   if(!name.empty()){
 #ifdef UNICODE
-    // Windows limits total process environment space to 32767 bytes
-    FXnchar variable[256],buffer[32767]; DWORD len;
-    utf2ncs(variable,name.text(),ARRAYNUMBER(variable));
-    if((len=GetEnvironmentVariableW(variable,buffer,ARRAYNUMBER(buffer)))>0){
-      return FXString(buffer,len);
-      }
+    std::vector<FXnchar> variable=fxwin32Wide(name.text());
+    return fxwin32GetEnv(variable.data());
 #else
-    // Windows limits total process environment space to 32767 bytes
-    FXchar buffer[32767]; DWORD len;
-    if((len=GetEnvironmentVariableA(name.text(),buffer,ARRAYNUMBER(buffer)))>0){
-      return FXString(buffer,len);
-      }
+    return fxwin32GetEnv(name.text());
 #endif
     }
   return FXString::null;
@@ -124,14 +129,12 @@ FXString FXSystem::getEnvironment(const FXString& name){
 FXbool FXSystem::setEnvironment(const FXString& name,const FXString& value){
   if(!name.empty()){
 #if defined(UNICODE)
-    // Windows limits total process environment space to 32767 bytes
-    FXnchar variable[256],buffer[32767];
-    utf2ncs(variable,name.text(),ARRAYNUMBER(variable));
+    std::vector<FXnchar> variable=fxwin32Wide(name.text());
     if(!value.empty()){
-      utf2ncs(buffer,value.text(),ARRAYNUMBER(buffer));
-      return SetEnvironmentVariableW(variable,buffer)!=0;
+      std::vector<FXnchar> buffer=fxwin32Wide(value.text());
+      return SetEnvironmentVariableW(variable.data(),buffer.data())!=0;
       }
-    return SetEnvironmentVariableW(variable,nullptr)!=0;
+    return SetEnvironmentVariableW(variable.data(),nullptr)!=0;
 #else
     if(!value.empty()){
       return SetEnvironmentVariableA(name.text(),value.text())!=0;
@@ -147,9 +150,8 @@ FXbool FXSystem::setEnvironment(const FXString& name,const FXString& value){
 FXbool FXSystem::setCurrentDirectory(const FXString& path){
   if(!path.empty()){
 #if defined(UNICODE)
-    FXnchar unipath[MAXPATHLEN];
-    utf2ncs(unipath,path.text(),MAXPATHLEN);
-    return SetCurrentDirectory(unipath)!=0;
+    std::vector<FXnchar> unipath=fxwin32Wide(path.text());
+    return SetCurrentDirectory(unipath.data())!=0;
 #else
     return SetCurrentDirectory(path.text())!=0;
 #endif
@@ -160,11 +162,13 @@ FXbool FXSystem::setCurrentDirectory(const FXString& path){
 
 // Get current working directory
 FXString FXSystem::getCurrentDirectory(){
-  TCHAR buffer[MAXPATHLEN];
-  if(GetCurrentDirectory(MAXPATHLEN,buffer)){
-    return FXString(buffer);
+  std::vector<TCHAR> buffer(260);
+  for(;;){
+    DWORD len=GetCurrentDirectory((DWORD)buffer.size(),buffer.data());
+    if(len==0) return FXString::null;
+    if(len<buffer.size()) return FXString(buffer.data(),len);
+    buffer.resize(len+1);
     }
-  return FXString::null;
   }
 
 
@@ -184,9 +188,9 @@ FXbool FXSystem::setCurrentDrive(const FXString& prefix){
 // Get current drive prefix "a:", if any
 // This is the same method as used in VC++ CRT.
 FXString FXSystem::getCurrentDrive(){
-  FXchar buffer[MAXPATHLEN];
-  if(GetCurrentDirectoryA(MAXPATHLEN,buffer) && Ascii::isLetter((FXuchar)buffer[0]) && buffer[1]==':'){
-    return FXString(buffer,2);
+  FXString dir=getCurrentDirectory();
+  if(2<=dir.length() && Ascii::isLetter((FXuchar)dir[0]) && dir[1]==':'){
+    return dir.left(2);
     }
   return FXString::null;
   }
@@ -204,47 +208,35 @@ FXString FXSystem::getExecExtensions(){
 
 // Get name of calling executable
 FXString FXSystem::getExecFilename(){
-  TCHAR buffer[MAXPATHLEN];
-  DWORD len=GetModuleFileName(nullptr,buffer,MAXPATHLEN);
-  return FXString(buffer,len);
+  std::vector<TCHAR> buffer(260);
+  for(;;){
+    DWORD len=GetModuleFileName(nullptr,buffer.data(),(DWORD)buffer.size());
+    if(len==0) return FXString::null;
+    if(len<buffer.size()-1) return FXString(buffer.data(),len);
+    buffer.resize(buffer.size()*2);
+    }
   }
 
 
 // Return the home directory for the current user.
 FXString FXSystem::getHomeDirectory(){
 #ifdef UNICODE
-  FXnchar path[4096];
-  DWORD drivelen;
-  DWORD pathlen;
-
-  // We try %USERPROFILE% first
-  if((pathlen=GetEnvironmentVariableW(L"USERPROFILE",path,ARRAYNUMBER(path)))!=0){
-    return FXString(path,pathlen);
-    }
+  FXString profile=fxwin32GetEnv(L"USERPROFILE");
+  if(!profile.empty()) return profile;
 
   // Otherwise, try %HOMEDRIVE%%HOMEPATH%; this should be good for WinNT, Win2K according to MSDN
-  if((drivelen=GetEnvironmentVariableW(L"HOMEDRIVE",path,ARRAYNUMBER(path)))!=0){
-    if((pathlen=GetEnvironmentVariableW(L"HOMEPATH",&path[drivelen],ARRAYNUMBER(path)-drivelen))!=0){
-      return FXString(path,drivelen+pathlen);
-      }
-    }
+  FXString drive=fxwin32GetEnv(L"HOMEDRIVE");
+  FXString path=fxwin32GetEnv(L"HOMEPATH");
+  if(!drive.empty() && !path.empty()) return drive+path;
   return FXString::null;
 #else
-  FXchar path[4096];
-  DWORD drivelen;
-  DWORD pathlen;
-
-  // We try %USERPROFILE% first
-  if((pathlen=GetEnvironmentVariableA("USERPROFILE",path,ARRAYNUMBER(path)))!=0){
-    return FXString(path,pathlen);
-    }
+  FXString profile=fxwin32GetEnv("USERPROFILE");
+  if(!profile.empty()) return profile;
 
   // Otherwise, try %HOMEDRIVE%%HOMEPATH%; this should be good for WinNT, Win2K according to MSDN
-  if((drivelen=GetEnvironmentVariableA("HOMEDRIVE",path,ARRAYNUMBER(path)))!=0){
-    if((pathlen=GetEnvironmentVariableA("HOMEPATH",&path[drivelen],ARRAYNUMBER(path)-drivelen))!=0){
-      return FXString(path,drivelen+pathlen);
-      }
-    }
+  FXString drive=fxwin32GetEnv("HOMEDRIVE");
+  FXString path=fxwin32GetEnv("HOMEPATH");
+  if(!drive.empty() && !path.empty()) return drive+path;
   return FXString::null;
 #endif
   }
@@ -253,18 +245,11 @@ FXString FXSystem::getHomeDirectory(){
 // Return the per-user state directory (%LOCALAPPDATA%)
 FXString FXSystem::getStateDirectory(){
 #ifdef UNICODE
-  FXnchar path[4096];
-  DWORD pathlen=GetEnvironmentVariableW(L"LOCALAPPDATA",path,ARRAYNUMBER(path));
-  if(pathlen!=0){
-    return FXString(path,pathlen);
-    }
+  FXString path=fxwin32GetEnv(L"LOCALAPPDATA");
 #else
-  FXchar path[4096];
-  DWORD pathlen=GetEnvironmentVariableA("LOCALAPPDATA",path,ARRAYNUMBER(path));
-  if(pathlen!=0){
-    return FXString(path,pathlen);
-    }
+  FXString path=fxwin32GetEnv("LOCALAPPDATA");
 #endif
+  if(!path.empty()) return path;
   FXString home=getHomeDirectory();
   if(!home.empty()) return home+"\\AppData\\Local";
   return FXString::null;
@@ -273,18 +258,28 @@ FXString FXSystem::getStateDirectory(){
 
 // Return temporary directory.
 FXString FXSystem::getTempDirectory(){
-  TCHAR buffer[MAXPATHLEN];
-  DWORD len=GetTempPath(MAXPATHLEN,buffer);
-  if(1<len && ISPATHSEP(buffer[len-1]) && !ISPATHSEP(buffer[len-2])) len--;
-  return FXString(buffer,len);
+  std::vector<TCHAR> buffer(260);
+  for(;;){
+    DWORD len=GetTempPath((DWORD)buffer.size(),buffer.data());
+    if(len==0) return FXString::null;
+    if(len<buffer.size()){
+      if(1<len && ISPATHSEP(buffer[len-1]) && !ISPATHSEP(buffer[len-2])) len--;
+      return FXString(buffer.data(),len);
+      }
+    buffer.resize(len+1);
+    }
   }
 
 
 // Return system directory
 FXString FXSystem::getSystemDirectory(){
-  TCHAR buffer[MAXPATHLEN];
-  DWORD len=GetSystemDirectory(buffer,MAXPATHLEN);
-  return FXString(buffer,len);
+  std::vector<TCHAR> buffer(260);
+  for(;;){
+    DWORD len=GetSystemDirectory(buffer.data(),(DWORD)buffer.size());
+    if(len==0) return FXString::null;
+    if(len<buffer.size()) return FXString(buffer.data(),len);
+    buffer.resize(len+1);
+    }
   }
 
 #ifdef UNICODE
@@ -338,16 +333,22 @@ FXString FXSystem::getUserDirectory(const FXString& user){
     HKEY     key;
     if(RegOpenKeyExA(HKEY_LOCAL_MACHINE,profile.text(),0,KEY_READ,&key)==ERROR_SUCCESS){
 #ifdef UNICODE
-      FXnchar path[4096]; DWORD pathlen=ARRAYNUMBER(path);
-      if(RegQueryValueExW(key,L"ProfileImagePath",nullptr,nullptr,(LPBYTE)path,&pathlen)==ERROR_SUCCESS){
-        RegCloseKey(key);
-        return FXString(path,pathlen);
+      DWORD pathlen=0;
+      if(RegQueryValueExW(key,L"ProfileImagePath",nullptr,nullptr,nullptr,&pathlen)==ERROR_SUCCESS && pathlen>0){
+        std::vector<FXnchar> path(pathlen/sizeof(FXnchar)+1,0);
+        if(RegQueryValueExW(key,L"ProfileImagePath",nullptr,nullptr,(LPBYTE)path.data(),&pathlen)==ERROR_SUCCESS){
+          RegCloseKey(key);
+          return FXString(path.data());
+          }
         }
 #else
-      FXchar path[4096]; DWORD pathlen=ARRAYNUMBER(path);
-      if(RegQueryValueExA(key,"ProfileImagePath",nullptr,nullptr,(LPBYTE)path,&pathlen)==ERROR_SUCCESS){
-        RegCloseKey(key);
-        return FXString(path,pathlen);
+      DWORD pathlen=0;
+      if(RegQueryValueExA(key,"ProfileImagePath",nullptr,nullptr,nullptr,&pathlen)==ERROR_SUCCESS && pathlen>0){
+        std::vector<FXchar> path(pathlen+1,0);
+        if(RegQueryValueExA(key,"ProfileImagePath",nullptr,nullptr,(LPBYTE)path.data(),&pathlen)==ERROR_SUCCESS){
+          RegCloseKey(key);
+          return FXString(path.data());
+          }
         }
 #endif
       RegCloseKey(key);
@@ -365,7 +366,9 @@ FXint FXSystem::system(const FXString& cmd){
 #if defined(UNICODE)
     FXnchar* cmd_arg;
     if(callocElms(cmd_arg,cmd.length()+4)){
-      FXnchar cmd_exe[MAXPATHLEN];
+      FXString cmdexe=fxwin32GetEnv(L"COMSPEC");
+      if(cmdexe.empty()) cmdexe="cmd.exe";
+      std::vector<FXnchar> cmd_exe=fxwin32Wide(cmdexe.text());
       PROCESS_INFORMATION pi;
       STARTUPINFO si;
 
@@ -389,15 +392,12 @@ FXint FXSystem::system(const FXString& cmd){
       // Copy command
       utf2ncs(&cmd_arg[3],cmd.text(),cmd.length());
 
-      // Path to cmd.exe
-      GetEnvironmentVariableW(L"COMSPEC",cmd_exe,MAXPATHLEN);
-
       // Probably required
       _flushall();
 
       // Kick off command
       DWORD dwCreationFlags = !GetConsoleWindow() ? CREATE_NO_WINDOW : 0;
-      if(CreateProcessW(cmd_exe,cmd_arg,nullptr,nullptr,false,dwCreationFlags,nullptr,nullptr,&si,&pi)){
+      if(CreateProcessW(cmd_exe.data(),cmd_arg,nullptr,nullptr,false,dwCreationFlags,nullptr,nullptr,&si,&pi)){
         WaitForSingleObject(pi.hProcess,INFINITE);
         GetExitCodeProcess(pi.hProcess,(DWORD*)&res);
         CloseHandle(pi.hProcess);
@@ -410,7 +410,8 @@ FXint FXSystem::system(const FXString& cmd){
 #else
     FXchar* cmd_arg;
     if(callocElms(cmd_arg,cmd.length()+4)){
-      FXchar cmd_exe[MAXPATHLEN];
+      FXString cmdexe=fxwin32GetEnv("COMSPEC");
+      if(cmdexe.empty()) cmdexe="cmd.exe";
       PROCESS_INFORMATION pi;
       STARTUPINFO si;
 
@@ -433,15 +434,12 @@ FXint FXSystem::system(const FXString& cmd){
       // Copy command
       copyElms(&cmd_arg[3],cmd.text(),cmd.length());
 
-      // Path to cmd.exe
-      GetEnvironmentVariableA("COMSPEC",cmd_exe,MAXPATHLEN);
-
       // Probably required
      _flushall();
 
       // Kick off command
       DWORD dwCreationFlags = !GetConsoleWindow() ? CREATE_NO_WINDOW : 0;
-      if(CreateProcessA(cmd_exe,cmd_arg,nullptr,nullptr,false,dwCreationFlags,nullptr,nullptr,&si,&pi)){
+      if(CreateProcessA(cmdexe.text(),cmd_arg,nullptr,nullptr,false,dwCreationFlags,nullptr,nullptr,&si,&pi)){
         WaitForSingleObject(pi.hProcess,INFINITE);
         GetExitCodeProcess(pi.hProcess,(DWORD*)&res);
         CloseHandle(pi.hProcess);

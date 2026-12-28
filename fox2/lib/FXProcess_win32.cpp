@@ -31,6 +31,8 @@
 #include "FXIODevice.h"
 #include "FXProcess.h"
 
+#include "fxpriv.h"
+
 #if defined(WIN32)
 
 /*
@@ -357,9 +359,8 @@ FXbool FXProcess::start(const FXchar* exec,const FXchar *const *args,const FXcha
   FXbool result=false;
   if(pid==0 && exec && args){
 #if defined(UNICODE)
-    FXnchar uniexec[MAXPATHLEN];
-    utf2ncs(uniexec,exec,MAXPATHLEN);
-    if(::GetFileAttributesW(uniexec)!=INVALID_FILE_ATTRIBUTES){
+    std::vector<FXnchar> uniexec=fxwin32Wide(exec);
+    if(::GetFileAttributesW(uniexec.data())!=INVALID_FILE_ATTRIBUTES){
       PROCESS_INFORMATION pi;
       STARTUPINFO si;
 
@@ -396,7 +397,7 @@ FXbool FXProcess::start(const FXchar* exec,const FXchar *const *args,const FXcha
       FXnchar *envir=enviroblock(env);
 
       // Create process
-      if(CreateProcessW(uniexec,command,nullptr,nullptr,true,CREATE_UNICODE_ENVIRONMENT,envir,nullptr,&si,&pi)){
+      if(CreateProcessW(uniexec.data(),command,nullptr,nullptr,true,CREATE_UNICODE_ENVIRONMENT,envir,nullptr,&si,&pi)){
         CloseHandle(pi.hThread);
         pid=pi.hProcess;
         result=true;

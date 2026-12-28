@@ -172,9 +172,18 @@ the driver and re-run before treating the blocked cases as product bugs.
   `BUG-004`).
   Test 100%, 150% and 200% DPI and moving between mixed-DPI monitors,
   especially LCARS rails, Antonio/Share Tech Mono fonts and footer clock.
-- [ ] **MinGW threading and runtime** (`MR-01`–`MR-05`, `ST-09`, `BUG-005`).
+- [x] **MinGW threading and runtime** (`MR-01`–`MR-05`, `ST-09`,
+  `BUG-005`).
   Verify runtime DLL version consistency, multi-tab/multi-threaded child
   behavior, long/Unicode paths and exception handling.
+  Verified on Win32: packaged exe/DLLs are all x86-64 and the MinGW runtime DLLs
+  resolve the import table (libgcc_s_seh-1, libstdc++-6, libwinpthread-1); four
+  restored tabs each ran an 8-thread Python child to completion; five FoxTerm
+  instances ran simultaneously with distinct HWNDs; Unicode working directory and
+  session-log directory work; long session-log and long `%APPDATA%` paths work
+  after adding a `longPathAware` manifest and replacing fixed `MAXPATHLEN`
+  buffers with dynamically sized path buffers; PE has `.pdata`/`.xdata` SEH
+  tables and `BUG-005` did not reproduce.
 - [ ] **Profiles and session logging/history** (`PF-01`–`PF-10`,
   `SL-01`–`SL-08`).
   Exercise profile editor, invalid shell, scrollback limits, custom directory,

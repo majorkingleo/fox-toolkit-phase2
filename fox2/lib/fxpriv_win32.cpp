@@ -21,6 +21,7 @@
 #include "xincs.h"
 #include "fxver.h"
 #include "fxdefs.h"
+#include "fxchar.h"
 #include "fxmath.h"
 #include "FXElement.h"
 #include "FXMetaClass.h"
@@ -65,6 +66,18 @@ using namespace FX;
 /*******************************************************************************/
 
 namespace FX {
+
+// Convert a UTF-8 string to a NUL-terminated wide buffer sized for it
+std::vector<FXnchar> fxwin32Wide(const FXchar* text,FXival length){
+  if(!text) return std::vector<FXnchar>(1,0);
+  if(length<0) length=(FXival)strlen(text);
+  std::vector<FXnchar> wide((size_t)length+2,0);
+  FXival n=utf2ncs(wide.data(),text,length+1,length);
+  wide.resize((size_t)n+1);
+  wide[n]=0;
+  return wide;
+  }
+
 
 // Start GDI+ once for the antialiased drawing helpers; false when unavailable
 FXbool fxgdiplus(){

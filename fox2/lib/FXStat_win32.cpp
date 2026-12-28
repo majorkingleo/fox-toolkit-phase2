@@ -38,6 +38,8 @@
 #include "FXStat.h"
 #include "FXFile.h"
 
+#include "fxpriv.h"
+
 #if defined(WIN32)
 
 /*
@@ -89,10 +91,9 @@ FXbool FXStat::statFile(const FXString& file,FXStat& info){
   info.fileSize=0;
   if(!file.empty()){
 #ifdef UNICODE
-    FXnchar unifile[MAXPATHLEN];
+    std::vector<FXnchar> unifile=fxwin32Wide(file.text());
     HANDLE hfile;
-    utf2ncs(unifile,file.text(),MAXPATHLEN);
-    if((hfile=::CreateFile(unifile,FILE_READ_ATTRIBUTES,FILE_SHARE_READ,nullptr,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL|FILE_FLAG_BACKUP_SEMANTICS,nullptr))!=INVALID_HANDLE_VALUE){
+    if((hfile=::CreateFile(unifile.data(),FILE_READ_ATTRIBUTES,FILE_SHARE_READ,nullptr,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL|FILE_FLAG_BACKUP_SEMANTICS,nullptr))!=INVALID_HANDLE_VALUE){
       BY_HANDLE_FILE_INFORMATION data;
       if(::GetFileInformationByHandle(hfile,&data)){
         info.modeFlags=FXIO::AllFull;
@@ -187,10 +188,9 @@ FXbool FXStat::statLink(const FXString& file,FXStat& info){
   info.fileSize=0;
   if(!file.empty()){
 #ifdef UNICODE
-    FXnchar unifile[MAXPATHLEN];
+    std::vector<FXnchar> unifile=fxwin32Wide(file.text());
     HANDLE hfile;
-    utf2ncs(unifile,file.text(),MAXPATHLEN);
-    if((hfile=::CreateFile(unifile,FILE_READ_ATTRIBUTES,FILE_SHARE_READ,nullptr,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL|FILE_FLAG_BACKUP_SEMANTICS,nullptr))!=INVALID_HANDLE_VALUE){
+    if((hfile=::CreateFile(unifile.data(),FILE_READ_ATTRIBUTES,FILE_SHARE_READ,nullptr,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL|FILE_FLAG_BACKUP_SEMANTICS,nullptr))!=INVALID_HANDLE_VALUE){
       BY_HANDLE_FILE_INFORMATION data;
       if(::GetFileInformationByHandle(hfile,&data)){
         info.modeFlags=FXIO::AllFull;
@@ -321,9 +321,8 @@ FXbool FXStat::mode(const FXString& file,FXuint perm){
   if(!file.empty()){
 /*
 #ifdef UNICODE
-    FXnchar unifile[MAXPATHLEN];
-    utf2ncs(unifile,file.text(),MAXPATHLEN);
-    FXuint flags=::GetFileAttributesW(unifile);
+    std::vector<FXnchar> unifile=fxwin32Wide(file.text());
+    FXuint flags=::GetFileAttributesW(unifile.data());
     if(flags!=INVALID_FILE_ATTRIBUTES){
       if(flags&FILE_ATTRIBUTE_DIRECTORY){
         }
@@ -338,7 +337,7 @@ FXbool FXStat::mode(const FXString& file,FXuint perm){
         }
       if(perm&FXIO::Hidden) flags|=FILE_ATTRIBUTE_HIDDEN; else flags&=~FILE_ATTRIBUTE_HIDDEN;
       flags&=FILE_ATTRIBUTE_ARCHIVE|FILE_ATTRIBUTE_HIDDEN|FILE_ATTRIBUTE_NORMAL|FILE_ATTRIBUTE_NOT_CONTENT_INDEXED|FILE_ATTRIBUTE_OFFLINE|FILE_ATTRIBUTE_READONLY|FILE_ATTRIBUTE_SYSTEM|FILE_ATTRIBUTE_TEMPORARY;
-      return ::SetFileAttributesW(unifile,flags)!=0;
+      return ::SetFileAttributesW(unifile.data(),flags)!=0;
       }
     return false;
 #else
@@ -361,9 +360,8 @@ FXbool FXStat::mode(const FXString& file,FXuint perm){
 FXbool FXStat::exists(const FXString& file){
   if(!file.empty()){
 #ifdef UNICODE
-    FXnchar unifile[MAXPATHLEN];
-    utf2ncs(unifile,file.text(),MAXPATHLEN);
-    return ::GetFileAttributesW(unifile)!=INVALID_FILE_ATTRIBUTES;
+    std::vector<FXnchar> unifile=fxwin32Wide(file.text());
+    return ::GetFileAttributesW(unifile.data())!=INVALID_FILE_ATTRIBUTES;
 #else
     return ::GetFileAttributesA(file.text())!=INVALID_FILE_ATTRIBUTES;
 #endif
@@ -379,9 +377,8 @@ FXbool FXStat::modified(const FXString& file,FXTime ns){
   PERFORMANCE_COUNTER(FXStat_modified);
   if(!file.empty()){
 #ifdef UNICODE
-    FXnchar unifile[MAXPATHLEN];
-    utf2ncs(unifile,file.text(),MAXPATHLEN);
-    FXInputHandle hnd=CreateFileW(unifile,GENERIC_READ|FILE_WRITE_ATTRIBUTES,0,nullptr,OPEN_EXISTING,0,nullptr);
+    std::vector<FXnchar> unifile=fxwin32Wide(file.text());
+    FXInputHandle hnd=CreateFileW(unifile.data(),GENERIC_READ|FILE_WRITE_ATTRIBUTES,0,nullptr,OPEN_EXISTING,0,nullptr);
 #else
     FXInputHandle hnd=CreateFileA(file.text(),GENERIC_READ|FILE_WRITE_ATTRIBUTES,0,nullptr,OPEN_EXISTING,0,nullptr);
 #endif
@@ -405,9 +402,8 @@ FXbool FXStat::accessed(const FXString& file,FXTime ns){
   PERFORMANCE_COUNTER(FXStat_accessed);
   if(!file.empty()){
 #ifdef UNICODE
-    FXnchar unifile[MAXPATHLEN];
-    utf2ncs(unifile,file.text(),MAXPATHLEN);
-    FXInputHandle hnd=CreateFileW(unifile,GENERIC_READ|FILE_WRITE_ATTRIBUTES,0,nullptr,OPEN_EXISTING,0,nullptr);
+    std::vector<FXnchar> unifile=fxwin32Wide(file.text());
+    FXInputHandle hnd=CreateFileW(unifile.data(),GENERIC_READ|FILE_WRITE_ATTRIBUTES,0,nullptr,OPEN_EXISTING,0,nullptr);
 #else
     FXInputHandle hnd=CreateFileA(file.text(),GENERIC_READ|FILE_WRITE_ATTRIBUTES,0,nullptr,OPEN_EXISTING,0,nullptr);
 #endif
@@ -428,9 +424,8 @@ FXbool FXStat::accessed(const FXString& file,FXTime ns){
 FXbool FXStat::created(const FXString& file,FXTime ns){
   if(!file.empty()){
 #ifdef UNICODE
-    FXnchar unifile[MAXPATHLEN];
-    utf2ncs(unifile,file.text(),MAXPATHLEN);
-    FXInputHandle hnd=CreateFileW(unifile,GENERIC_READ|FILE_WRITE_ATTRIBUTES,0,nullptr,OPEN_EXISTING,0,nullptr);
+    std::vector<FXnchar> unifile=fxwin32Wide(file.text());
+    FXInputHandle hnd=CreateFileW(unifile.data(),GENERIC_READ|FILE_WRITE_ATTRIBUTES,0,nullptr,OPEN_EXISTING,0,nullptr);
 #else
     FXInputHandle hnd=CreateFileA(file.text(),GENERIC_READ|FILE_WRITE_ATTRIBUTES,0,nullptr,OPEN_EXISTING,0,nullptr);
 #endif
@@ -451,10 +446,9 @@ FXbool FXStat::created(const FXString& file,FXTime ns){
 FXbool FXStat::isAccessible(const FXString& file,FXuint m){
   if(!file.empty()){
 #ifdef UNICODE
-    FXnchar unifile[MAXPATHLEN];
+    std::vector<FXnchar> unifile=fxwin32Wide(file.text());
     WIN32_FILE_ATTRIBUTE_DATA attr;
-    utf2ncs(unifile,file.text(),MAXPATHLEN);
-    if(GetFileAttributesExW(unifile,GetFileExInfoStandard,&attr)){
+    if(GetFileAttributesExW(unifile.data(),GetFileExInfoStandard,&attr)){
       return (attr.dwFileAttributes&FILE_ATTRIBUTE_DIRECTORY) || !(m&FXIO::WriteOnly) || !(attr.dwFileAttributes&FILE_ATTRIBUTE_READONLY);
       }
 #else
@@ -474,9 +468,8 @@ PERFORMANCE_RECORDER(FXStat_getTotalDiskSpace);
 FXbool FXStat::getTotalDiskSpace(const FXString& path,FXulong& space){
   PERFORMANCE_COUNTER(FXStat_getTotalDiskSpace);
 #ifdef UNICODE
-  FXnchar unifile[MAXPATHLEN];
-  utf2ncs(unifile,path.text(),MAXPATHLEN);
-  if(GetDiskFreeSpaceExW(unifile,nullptr,(PULARGE_INTEGER)&space,nullptr)){
+  std::vector<FXnchar> unifile=fxwin32Wide(path.text());
+  if(GetDiskFreeSpaceExW(unifile.data(),nullptr,(PULARGE_INTEGER)&space,nullptr)){
     return true;
     }
 #else
@@ -494,9 +487,8 @@ PERFORMANCE_RECORDER(FXStat_getAvailableDiskSpace);
 FXbool FXStat::getAvailableDiskSpace(const FXString& path,FXulong& space){
   PERFORMANCE_COUNTER(FXStat_getAvailableDiskSpace);
 #ifdef UNICODE
-  FXnchar unifile[MAXPATHLEN];
-  utf2ncs(unifile,path.text(),MAXPATHLEN);
-  if(GetDiskFreeSpaceExW(unifile,(PULARGE_INTEGER)&space,nullptr,nullptr)){
+  std::vector<FXnchar> unifile=fxwin32Wide(path.text());
+  if(GetDiskFreeSpaceExW(unifile.data(),(PULARGE_INTEGER)&space,nullptr,nullptr)){
     return true;
     }
 #else

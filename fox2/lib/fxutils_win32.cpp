@@ -31,6 +31,8 @@
 #include "FXString.h"
 #include "FXElement.h"
 
+#include "fxpriv.h"
+
 #if defined(WIN32)
 
 /*
@@ -227,10 +229,10 @@ extern FXAPI FILE *fxopen(const char *filename,const char *mode);
 
 FILE *fxopen(const char *filename,const char *mode){
 #if defined(UNICODE)
-  FXnchar unifile[MAXPATHLEN],unimode[8];
-  utf2ncs(unifile,filename,ARRAYNUMBER(unifile));
+  std::vector<FXnchar> unifile=fxwin32Wide(filename);
+  FXnchar unimode[8];
   utf2ncs(unimode,mode,ARRAYNUMBER(unimode));
-  return _wfopen(unifile,unimode);
+  return _wfopen(unifile.data(),unimode);
 #else
   return fopen(filename,mode);
 #endif
@@ -240,10 +242,10 @@ extern FXAPI FILE *fxreopen(const char *filename,const char *mode,FILE * stream)
 
 FILE *fxreopen(const char *filename,const char *mode,FILE * stream){
 #if defined(UNICODE)
-  FXnchar unifile[MAXPATHLEN],unimode[8];
-  utf2ncs(unifile,filename,ARRAYNUMBER(unifile));
+  std::vector<FXnchar> unifile=fxwin32Wide(filename);
+  FXnchar unimode[8];
   utf2ncs(unimode,mode,ARRAYNUMBER(unimode));
-  return _wfreopen(unifile,unimode,stream);
+  return _wfreopen(unifile.data(),unimode,stream);
 #else
   return freopen(filename,mode,stream);
 #endif
