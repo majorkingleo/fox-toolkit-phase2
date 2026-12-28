@@ -12,25 +12,42 @@ the driver and re-run before treating the blocked cases as product bugs.
 
 ## P0 — Release blockers and report triage
 
-- [ ] **Fix the Windows test driver's launch helper.**
+- [x] **Fix the Windows test driver's launch helper.**
   `Start-FoxTerm` currently waits while `-not $process.HasExited` and times out
   for every long-running GUI process, so only `--execute` launches pass. It
   should wait for a visible FoxTerm window (or timeout only when no window
   appears) and return the running process.
   Unblocks: `LB-01`, `LB-03`, `LB-05`, `LB-10`, `WM-02`, `WM-03`, `SS-01`,
   `ES-01`, `CE-01`, `TM-01`, `TM-02`, `LR-01`, `FB-01` (12 of the 17 failures).
-- [ ] **Re-test clean launch without arguments** (`LB-01`), **custom profile**
+  Fixed in `C:\Users\Martin\Downloads\lcars_test\foxterm-lcars-test.ps1`:
+  `Start-FoxTerm` now polls for a visible main window, returns early if the
+  process exits, and kills the process on timeout.
+- [x] **Re-test clean launch without arguments** (`LB-01`), **custom profile**
   (`LB-03`), **double-click/direct launch** (`LB-05`) and **rapid repeated
   starts** (`LB-10`) after the driver fix. Confirm the default Windows shell
   (`COMSPEC`) starts and the LCARS grid is visible.
-- [ ] **Alt+F4 does not close the window** (manual finding, critical).
+  Re-ran `-Phase launch` against `tmp/build-fox2-win-cmake/bin/foxterm.exe`:
+  `LB-01`, `LB-02`, `LB-03`, `LB-05`, `LB-07`, `LB-08` and `LB-10` pass; the
+  driver now detects the visible window. `LB-04` still fails because the
+  driver passes unsupported `-WorkingDirectory` (next P0 item).
+- [x] **Alt+F4 does not close the window** (manual finding, critical).
   Verify in both LCARS and normal skins; check forwarding of
   `WM_SYSCOMMAND` / `SC_CLOSE` and `WM_CLOSE` in the Win32 backend and LCARS
   frame. Add a Windows close test.
-- [ ] **Embed PE version info in `foxterm.exe`** (`IVT-09`).
+  Fixed in `ce11441`: Win32 now forwards `WM_SYSKEYDOWN` `VK_F4` as
+  `WM_SYSCOMMAND` `SC_CLOSE`; verified closing in both LCARS and normal skins.
+- [x] **Embed PE version info in `foxterm.exe`** (`IVT-09`).
   Add a `VERSIONINFO` resource to `fox2/apps/foxterm/foxterm.rc.in` with
   `FileVersion` and `ProductVersion` built from `FOXTERM_VERSION_STRING`
   (expected `1.0.x`).
+  Implemented in CMake: `FOXTERM_VERSION` is converted to the numeric
+  `FILEVERSION`/`PRODUCTVERSION` fields and written into the resource. Local
+  MSYS2 build with `VERSION=1.0.1` reports `FileVersion 1.0.1` and
+  `ProductVersion 1.0.1` via PowerShell `VersionInfo`. The GitHub Actions
+  win64 job already passes the release version through
+  `-DFOXTERM_VERSION` in `build-win64.sh`. The Fedora MinGW container build was
+  also run locally via Podman in WSL (`--target win64`, `VERSION=1.0.1`) and
+  the packaged `foxterm.exe` reports `FileVersion 1.0.1` / `ProductVersion 1.0.1`.
 - [ ] **Clarify and verify the configuration file location** (`CT-01`).
   The report looks for `%APPDATA%\FoxTerm\FoxTerm.rc`; FOX's Win32
   `FXRegistry` actually writes `FoxTerm.ini`/vendor paths under `%APPDATA%` (or

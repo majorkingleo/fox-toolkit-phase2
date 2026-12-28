@@ -1,2 +1,32 @@
-/* FOXTerm executable icon, embedded by the Windows resource compiler. */
+/* FOXTerm executable icon and version information for the Windows resource compiler. */
+#include <winver.h>
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION @FOXTERM_VERSION_COMMA@
+ PRODUCTVERSION @FOXTERM_VERSION_COMMA@
+ FILEFLAGSMASK 0x3fL
+ FILEFLAGS 0x0L
+ FILEOS VOS_NT_WINDOWS32
+ FILETYPE VFT_APP
+ FILESUBTYPE VFT2_UNKNOWN
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904b0"
+    BEGIN
+      VALUE "CompanyName", "Martin Oberzalek"
+      VALUE "FileDescription", "FoxTerm LCARS Terminal Emulator"
+      VALUE "FileVersion", "@FOXTERM_VERSION@"
+      VALUE "InternalName", "foxterm"
+      VALUE "OriginalFilename", "foxterm.exe"
+      VALUE "ProductName", "FoxTerm LCARS"
+      VALUE "ProductVersion", "@FOXTERM_VERSION@"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x409, 1200
+  END
+END
+
 1 ICON "@FOXTERM_ICON_NATIVE@"
