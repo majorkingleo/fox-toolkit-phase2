@@ -2662,6 +2662,23 @@ long FXTerminal::onMouseWheel(FXObject* sender,FXSelector sel,void* ptr){
     sendMouseReport(priv,this,event->code>0 ? 64 : 65,row,col,false);
     return 1;
     }
+#if defined(WIN32)
+  // ConPTY drops mouse-tracking DECSET sequences when a child writes them
+  // before switching its console input to VT mode (pi agent does this while
+  // starting its full-screen UI).  In the alternate screen the raw wheel would
+  // otherwise scroll the primary scrollback, so forward a SGR wheel report;
+  // Shift+wheel keeps scrolling the local scrollback.
+  if(priv && !(event->state&SHIFTMASK) && priv->screen.isAlternateScreen() && event->code!=0){
+    cellAtPoint(this,priv,event->win_x,event->win_y,row,col);
+    row-=priv->screen.getScrollbackCount();
+    if(0<=row && row<priv->screen.getRows()){
+      FXString report;
+      report.format("\x1b[<%d;%d;%dM",event->code>0 ? 64 : 65,col+1,row+1);
+      send(report);
+      return 1;
+      }
+    }
+#endif
   // moveContents() keeps follow in step with the position, so a wheel that
   // returns to the end follows new output again
   return FXScrollArea::onMouseWheel(sender,sel,ptr);
