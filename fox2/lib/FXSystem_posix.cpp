@@ -184,9 +184,12 @@ FXbool FXSystem::setCurrentDirectory(const FXString& path){
 FXString FXSystem::getCurrentDirectory(){
   for(size_t size=256; size<=65536; size*=2){
     std::vector<FXchar> buffer(size);
-    if(getcwd(buffer.data(),size)){
-      return FXString(buffer.data());
+    FXchar* result;
+    do{
+      result=getcwd(buffer.data(),size);
       }
+    while(result==nullptr && errno==EINTR);
+    if(result) return FXString(buffer.data());
     if(errno!=ERANGE) return FXString::null;
     }
   return FXString::null;

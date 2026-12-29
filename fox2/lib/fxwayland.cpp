@@ -19,6 +19,7 @@
 * along with this program.  If not, see <http://www.gnu.org/licenses/>          *
 ********************************************************************************/
 #include "xincs.h"
+#include <vector>
 #include "fxver.h"
 #include "fxdefs.h"
 #include "fxmath.h"
@@ -688,12 +689,15 @@ static const wl_buffer_listener bufferListener={
 // Make a shared memory file of the given size
 static int createShmFile(FXuval size){
   const FXchar* dir=getenv("XDG_RUNTIME_DIR");
-  FXchar name[256];
+  FXString name;
+  std::vector<FXchar> templatefile;
   int fd;
   if(!dir || !dir[0]) dir="/tmp";
-  snprintf(name,sizeof(name),"%s/fox-shm-XXXXXX",dir);
-  if((fd=mkstemp(name))<0) return -1;
-  unlink(name);
+  name.format("%s/fox-shm-XXXXXX",dir);
+  templatefile.resize((size_t)name.length()+1);
+  memcpy(templatefile.data(),name.text(),(size_t)name.length()+1);
+  if((fd=mkstemp(templatefile.data()))<0) return -1;
+  unlink(templatefile.data());
   if(ftruncate(fd,(off_t)size)<0){
     close(fd);
     return -1;
@@ -989,26 +993,25 @@ void fxwaylandDumpBuffer(FXWaylandSurface* surf,FXWaylandBuffer* buf){
   const FXchar* dir=getenv("FOX_WAYLAND_DUMP");
   const FXchar* frames=getenv("FOX_WAYLAND_DUMP_FRAMES");
   const FXchar* alpha=getenv("FOX_WAYLAND_DUMP_ALPHA");
-  FXchar bar[32];
-  FXchar path[512];
-  FXchar part[520];
+  FXString bar;
+  FXString path;
+  FXString part;
   FXbool withalpha;
   FILE* fp;
   FXint x,y;
   FXuint r,g,b,a;
   FXColor c;
   if(!dir || !dir[0] || !buf) return;
-  if(surf->barh>0) snprintf(bar,sizeof(bar),"-bar%d",surf->barh);
-  else bar[0]='\0';
+  if(surf->barh>0) bar.format("-bar%d",surf->barh);
   withalpha=(alpha && alpha[0])!=0;
   if(frames && frames[0]){
-    snprintf(path,sizeof(path),"%s/window-%u-%dx%d%s-%u.%s",dir,(unsigned int)surf->window,buf->width,buf->height,bar,++serial,withalpha?"pam":"ppm");
+    path.format("%s/window-%u-%dx%d%s-%u.%s",dir,(unsigned int)surf->window,buf->width,buf->height,bar.text(),++serial,withalpha?"pam":"ppm");
     }
   else{
-    snprintf(path,sizeof(path),"%s/window-%u-%dx%d%s.%s",dir,(unsigned int)surf->window,buf->width,buf->height,bar,withalpha?"pam":"ppm");
+    path.format("%s/window-%u-%dx%d%s.%s",dir,(unsigned int)surf->window,buf->width,buf->height,bar.text(),withalpha?"pam":"ppm");
     }
-  snprintf(part,sizeof(part),"%s.part",path);
-  if((fp=fopen(part,"wb"))==nullptr) return;
+  part=path+".part";
+  if((fp=fopen(part.text(),"wb"))==nullptr) return;
   if(withalpha) fprintf(fp,"P7\n%d %d\n255\n4\nRGB_ALPHA\n",buf->width,buf->height);
   else fprintf(fp,"P6\n%d %d\n255\n",buf->width,buf->height);
   for(y=0; y<buf->height; y++){
@@ -1030,7 +1033,7 @@ void fxwaylandDumpBuffer(FXWaylandSurface* surf,FXWaylandBuffer* buf){
       }
     }
   fclose(fp);
-  rename(part,path);
+  rename(part.text(),path.text());
   }
 
 

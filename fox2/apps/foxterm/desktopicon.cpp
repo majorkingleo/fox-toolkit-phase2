@@ -13,6 +13,7 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <vector>
 
 #if defined(WIN32)
 #ifndef NOMINMAX
@@ -362,10 +363,16 @@ DesktopIconResult writeLauncher(const std::string& folder,bool desktop,const std
 }
 
 std::string executablePath(){
-  char buf[4096];
-  const ssize_t len=readlink("/proc/self/exe",buf,sizeof(buf)-1);
-  if(len<=0) return std::string();
-  return std::string(buf,(size_t)len);
+  std::vector<char> buf(256);
+  for(;;){
+    const ssize_t len=readlink("/proc/self/exe",buf.data(),buf.size());
+    if(len<0){
+      if(errno==EINTR) continue;
+      return std::string();
+      }
+    if((size_t)len<buf.size()) return std::string(buf.data(),(size_t)len);
+    buf.resize(buf.size()*2);
+    }
   }
 
 DesktopIconResult createDesktopIcon(const std::string& executable,const std::string& iconPath){

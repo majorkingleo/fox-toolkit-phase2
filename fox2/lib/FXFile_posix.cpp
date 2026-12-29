@@ -183,7 +183,11 @@ FXString FXFile::symlink(const FXString& file){
   if(!file.empty()){
     for(size_t size=256; size<=65536; size*=2){
       std::vector<FXchar> lnk(size);
-      FXival len=::readlink(file.text(),lnk.data(),size);
+      FXival len;
+      do{
+        len=::readlink(file.text(),lnk.data(),size);
+        }
+      while(len<0 && errno==EINTR);
       if(len<0) return FXString::null;
       if((size_t)len<size) return FXString(lnk.data(),(FXival)len);
       }

@@ -22,6 +22,7 @@
 #include "fxver.h"
 #include "fxdefs.h"
 #include "FXString.h"
+#include "FXFile.h"
 #include "FXTerminal.h"
 #include "fxpty.h"
 
@@ -255,21 +256,12 @@ FXint FXPty::getProcessID() const {
 
 // Return the live working directory of the child
 FXString FXPty::getWorkingDirectory() const {
-  FXString result;
 #if defined(__linux__)
-  FXchar path[64];
-  FXchar buffer[4096];
-  ssize_t length;
   if(priv->pid>0 && priv->running){
-    snprintf(path,sizeof(path),"/proc/%d/cwd",priv->pid);
-    length=readlink(path,buffer,sizeof(buffer)-1);
-    if(length>0){
-      buffer[length]=0;
-      result=buffer;
-      }
+    return FXFile::symlink(FXString::value("/proc/%d/cwd",priv->pid));
     }
 #endif
-  return result;
+  return FXString::null;
   }
 
 
@@ -277,20 +269,32 @@ FXString FXPty::getWorkingDirectory() const {
 // Read a process command line from /proc, arguments separated by spaces
 static FXString readProcessCommand(pid_t pid){
   FXchar path[64];
-  FXchar buffer[4095];
+  std::vector<FXchar> buffer(4096);
   FXString result;
-  ssize_t length;
+  size_t total=0;
   FXint fd;
   if(pid<=0) return result;
   snprintf(path,sizeof(path),"/proc/%d/cmdline",(int)pid);
   fd=::open(path,O_RDONLY|O_CLOEXEC);
   if(fd<0) return result;
-  length=::read(fd,buffer,sizeof(buffer)-1);
+  for(;;){
+    ssize_t length;
+    if(total==buffer.size()){
+      if(buffer.size()>=16*1024*1024) break;
+      buffer.resize(buffer.size()*2);
+      }
+    do{
+      length=::read(fd,buffer.data()+total,buffer.size()-total);
+      }
+    while(length<0 && errno==EINTR);
+    if(length<=0) break;
+    total+=(size_t)length;
+    }
   ::close(fd);
-  if(length<=0) return result;
-  for(ssize_t i=0; i<length; i++){
+  if(total==0) return result;
+  for(size_t i=0; i<total; i++){
     if(buffer[i]==0){
-      if(i+1<length) result+=' ';
+      if(i+1<total) result+=' ';
       }
     else{
       result+=buffer[i];
