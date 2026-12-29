@@ -6,4 +6,5 @@ Exec=foxterm-lcars
 Icon=foxterm-lcars
 Terminal=false
 Categories=System;TerminalEmulator;
+Keywords=terminal;shell;console;lcars;foxterm;
 StartupWMClass=FoxTerm

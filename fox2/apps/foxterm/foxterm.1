@@ -54,10 +54,13 @@ the entries are disabled when the press is on the empty part of the strip.
 \fBReset Terminal\fR clears the scrollback as the terminal reset sequence does.
 .SH DESKTOP SHORTCUTS
 The menu has \fBCreate Desktop Icon\fR and \fBCreate Menu Entry\fR commands.
-On Windows they write \fBFoxTerm.lnk\fR with the shell link API to the user's
-desktop or Start Menu, using the \fBfoxterm.ico\fR icon next to the executable.
-On Linux they write a freedesktop.org \fBFoxTerm.desktop\fR launcher for the
-desktop or \fB$XDG_DATA_HOME/applications\fR; the desktop folder is found with
+On Windows they write \fBFoxTerm.lnk\fR on the desktop and
+\fBFOXTerm LCARS.lnk\fR in the Start Menu with the shell link API, using the
+\fBfoxterm.ico\fR icon next to the executable; the Start Menu entry is named
+FOXTerm LCARS so searching for \fBlcars\fR finds it. On Linux they write a
+freedesktop.org \fBFoxTerm.desktop\fR launcher for the desktop or
+\fB$XDG_DATA_HOME/applications\fR; the menu entry is named FOXTerm LCARS and
+its keywords include \fBlcars\fR. The desktop folder is found with
 \fBxdg-user-dir DESKTOP\fR so localised KDE layouts work. The launcher name,
 \fBStartupWMClass=FoxTerm\fR and the app id match, so Plasma and GNOME pair the
 running window with the launcher and show the right icon; Plasma's menu cache

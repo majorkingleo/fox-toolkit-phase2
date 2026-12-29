@@ -85,7 +85,8 @@ std::string hresultText(const char* what,HRESULT hr){
   return buf;
   }
 
-const wchar_t LINK_NAME[]=L"FoxTerm.lnk";
+const wchar_t DESKTOP_LINK_NAME[]=L"FoxTerm.lnk";
+const wchar_t MENU_LINK_NAME[]=L"FOXTerm LCARS.lnk";
 
 std::wstring knownFolder(REFKNOWNFOLDERID id){
   PWSTR path=nullptr;
@@ -108,7 +109,7 @@ private:
   bool owned;
   };
 
-DesktopIconResult writeShortcut(REFKNOWNFOLDERID folder,const char* where,const std::string& executable,const std::string& iconPath){
+DesktopIconResult writeShortcut(REFKNOWNFOLDERID folder,const char* where,const wchar_t* linkName,const wchar_t* description,const std::string& executable,const std::string& iconPath){
   DesktopIconResult result{false,std::string(),std::string()};
   const std::wstring exe=toWide(executable);
   if(exe.empty()){
@@ -122,7 +123,7 @@ DesktopIconResult writeShortcut(REFKNOWNFOLDERID folder,const char* where,const 
     }
   std::wstring icon=toWide(iconPath);
   if(icon.empty() || GetFileAttributesW(icon.c_str())==INVALID_FILE_ATTRIBUTES) icon=exe;
-  const std::wstring link=dir+L"\\"+LINK_NAME;
+  const std::wstring link=dir+L"\\"+linkName;
   ComApartment com;
   if(!com.usable()){
     result.error=hresultText("CoInitializeEx",com.status());
@@ -137,7 +138,7 @@ DesktopIconResult writeShortcut(REFKNOWNFOLDERID folder,const char* where,const 
   const std::wstring workdir=toWide(executableDirectory());
   hr=shellLink->SetPath(exe.c_str());
   if(SUCCEEDED(hr)) hr=shellLink->SetWorkingDirectory(workdir.c_str());
-  if(SUCCEEDED(hr)) hr=shellLink->SetDescription(L"FoxTerm terminal emulator");
+  if(SUCCEEDED(hr)) hr=shellLink->SetDescription(description);
   if(SUCCEEDED(hr)) hr=shellLink->SetIconLocation(icon.c_str(),0);
   if(SUCCEEDED(hr)){
     IPersistFile* persist=nullptr;
@@ -174,11 +175,11 @@ std::string executablePath(){
   }
 
 DesktopIconResult createDesktopIcon(const std::string& executable,const std::string& iconPath){
-  return writeShortcut(FOLDERID_Desktop,"desktop",executable,iconPath);
+  return writeShortcut(FOLDERID_Desktop,"desktop",DESKTOP_LINK_NAME,L"FoxTerm terminal emulator",executable,iconPath);
   }
 
 DesktopIconResult createMenuEntry(const std::string& executable,const std::string& iconPath){
-  return writeShortcut(FOLDERID_Programs,"application menu",executable,iconPath);
+  return writeShortcut(FOLDERID_Programs,"application menu",MENU_LINK_NAME,L"FOXTerm LCARS terminal emulator",executable,iconPath);
   }
 
 #else
@@ -320,7 +321,9 @@ DesktopIconResult writeLauncher(const std::string& folder,bool desktop,const std
   text+="[Desktop Entry]\n";
   text+="Type=Application\n";
   text+="Version=1.0\n";
-  text+="Name=FoxTerm\n";
+  text+="Name=";
+  text+=desktop ? "FoxTerm" : "FOXTerm LCARS";
+  text+="\n";
   text+="Comment=Terminal emulator\n";
   text+="Exec="+execValue(program)+"\n";
   text+="Path="+executableDirectory()+"\n";
@@ -329,7 +332,7 @@ DesktopIconResult writeLauncher(const std::string& folder,bool desktop,const std
   text+="StartupNotify=true\n";
   text+="StartupWMClass=FoxTerm\n";
   text+="Categories=System;TerminalEmulator;\n";
-  text+="Keywords=terminal;shell;console;\n";
+  text+="Keywords=terminal;shell;console;lcars;foxterm;\n";
   FILE* file=std::fopen(path.c_str(),"wb");
   if(!file){
     result.error="cannot write "+path+": "+std::strerror(errno);
