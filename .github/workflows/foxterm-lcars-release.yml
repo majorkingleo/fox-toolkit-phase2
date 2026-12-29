@@ -1,9 +1,10 @@
 name: foxterm-lcars-release
 
-# Builds the FOXTerm LCARS AppImage on Ubuntu 22.04 and the cross-compiled
-# Windows zip in Fedora's MinGW container.  Both jobs call the same container
-# scripts used locally (scripts/build-foxterm-lcars-package.sh), so the CI and
-# local artifacts stay identical.
+# Builds the FOXTerm LCARS AppImage on Ubuntu 22.04, the cross-compiled Windows
+# zip in Fedora's MinGW container, and a full-trust x64 MSIX on windows-latest.
+# The Linux jobs call the same container scripts used locally
+# (scripts/build-foxterm-lcars-package.sh), so CI and local artifacts stay
+# identical.
 #
 # Release tags use the prefix foxterm-lcars-v, for example:
 #   foxterm-lcars-v0.1.0
@@ -73,9 +74,66 @@ jobs:
             dist/SHA256SUMS.win64
           if-no-files-found: error
 
+  msix:
+    name: msix
+    needs: win64
+    runs-on: windows-latest
+    env:
+      # Override these in GitHub repository variables if Partner Center assigns
+      # a different identity name or publisher distinguished name.
+      FOXTERM_MSIX_IDENTITY: ${{ vars.FOXTERM_MSIX_IDENTITY }}
+      FOXTERM_MSIX_PUBLISHER: ${{ vars.FOXTERM_MSIX_PUBLISHER }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: win64
+          path: dist
+
+      - name: determine version
+        shell: bash
+        run: echo "FOXTERM_VERSION=$(./scripts/foxterm-version.sh)" >> "$GITHUB_ENV"
+
+      - name: build MSIX
+        shell: pwsh
+        run: |
+          $zip = Get-ChildItem -LiteralPath dist -Filter '*win64.zip' -File |
+            Sort-Object LastWriteTime -Descending |
+            Select-Object -First 1
+          if (-not $zip) {
+            throw 'No win64 zip artifact found in dist'
+          }
+          ./packaging/foxterm-lcars/build-msix.ps1 `
+            -Version $env:FOXTERM_VERSION `
+            -Zip $zip.FullName
+
+      - name: checksum
+        shell: pwsh
+        run: |
+          $msix = Get-ChildItem -LiteralPath dist -Filter '*.msix' -File |
+            Sort-Object LastWriteTime -Descending |
+            Select-Object -First 1
+          if (-not $msix) {
+            throw 'No MSIX output found in dist'
+          }
+          $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $msix.FullName).Hash.ToLowerInvariant()
+          "$hash  $($msix.Name)" | Set-Content -LiteralPath dist/SHA256SUMS.msix -Encoding ascii
+          Get-Content -LiteralPath dist/SHA256SUMS.msix
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: msix
+          path: |
+            dist/*.msix
+            dist/SHA256SUMS.msix
+          if-no-files-found: error
+
   publish:
     name: publish
-    needs: [appimage, win64]
+    needs: [appimage, win64, msix]
     if: startsWith(github.ref, 'refs/tags/foxterm-lcars-v')
     runs-on: ubuntu-latest
     steps:
@@ -93,6 +151,7 @@ jobs:
           files: |
             dist/*.AppImage
             dist/*.zip
+            dist/*.msix
             dist/SHA256SUMS.*
           fail_on_unmatched_files: false
           draft: true
