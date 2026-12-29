@@ -414,7 +414,7 @@ FXival FXPty::write(const FXchar* buffer,FXival size){
   FXival done;
   FXival result;
   if(!buffer || size<=0 || priv->master<0) return -1;
-  if(priv->pending.length()+size>1024*1024) return -1;
+  if(priv->pending.length()+size>16*1024*1024) return -1;
   priv->pending.append(buffer,(FXint)size);
   done=0;
   while(done<priv->pending.length()){

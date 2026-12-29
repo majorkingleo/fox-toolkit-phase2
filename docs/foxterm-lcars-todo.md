@@ -162,9 +162,13 @@ the driver and re-run before treating the blocked cases as product bugs.
   non-standard locations, arguments, environment and working directory
   inheritance, and exit-code reporting.
   Verified on Win32: fresh rail scan finds `CYGWIN`, `WSL Ubuntu`, `MSYS2`,
-  `GIT BASH`, `POWERSHELL` and Store `POWERSHELL 7`; `cmd.exe` profile args,
-  custom env var and profile working directory are inherited; Windows
-  PowerShell and `wsl.exe -d Ubuntu` profiles run and write markers;
+  `MSYS2 MINGW64`, `GIT BASH`, `POWERSHELL` and Store `POWERSHELL 7`;
+  each MSYS2 entry runs `msys2_shell.cmd -defterm -here -no-start -<variant>`
+  with the variant's `MSYSTEM`, and clicking `MSYS2 MINGW64` produced
+  `MSYSTEM=MINGW64` with `/mingw64/bin/gcc`; MSYS2 variants whose prefix has
+  no files (empty installer skeleton directories) are skipped. `cmd.exe`
+  profile args, custom env var and profile working directory are inherited;
+  Windows PowerShell and `wsl.exe -d Ubuntu` profiles run and write markers;
   `cmd /c exit 42` with `closeonexit=false` keeps the tab and shows
   `[exited]` in the title/status.
   inheritance, and exit-code reporting.
@@ -218,9 +222,30 @@ the driver and re-run before treating the blocked cases as product bugs.
   shared chore overwrote earlier tabs). History viewer opens via Ctrl+Shift+H
   and shows the logged output. Full-disk failure was represented by the
   session-size guard, not a filled volume.
-- [ ] **Clipboard and input** (`CI-01`–`CI-10`).
+- [x] **Clipboard and input** (`CI-01`–`CI-10`).
   Copy/paste, large/Unicode/binary paste, context-menu enable states,
   mouse-reporting override and Shift+right-click escape hatch.
+  Verified on Win32 (Normal and LCARS): `Ctrl+Shift+A/C` copies the selection to
+  the Windows clipboard and the clipboard survives closing FoxTerm; context-menu
+  Copy copies only when a selection exists and Paste and `Ctrl+Shift+V` deliver
+  clipboard text to the child; Unicode/emoji paste sends exact UTF-8; a 1.2 MB
+  paste completes with matching SHA-256 (about 33 s through ConPTY console input
+  events). Binary clipboard data with embedded NULs is ignored gracefully with
+  no crash. The terminal context menu lists Copy, Paste, Select All, Find, Log
+  This Session, Session History, Clear Scrollback, Reset Terminal, Character
+  Encoding, Terminal Mode, New Tab, Detach Tab and Close Tab; Copy is grayed
+  without a selection and enabled with one, and Clear Scrollback is grayed with
+  empty scrollback. The tab-strip menu lists Duplicate, Rename, Log This Session,
+  Session History, Detach, Close and Close Others; Detach and Close Others are
+  grayed with one tab and enabled with two. With mouse reporting active,
+  right-click is sent to the child as SGR `ESC[<2;...M/m` with no popup, while
+  Shift+right-click opens the menu and sends no report. CI-10 does not apply:
+  FoxTerm has no clipboard history feature. Fixed three issues found by the
+  tests: Win32 `sendText()` now keeps ConPTY input UTF-8 instead of sending
+  invalid single-byte UTF-8 that ConPTY replaced with U+FFFD; the PTY input
+  queue cap was raised from 1 MB to 16 MB on Win32 and POSIX; and the Win32
+  writer thread now loops over partial `WriteFile()` results instead of dropping
+  the rest of the paste. `ctest -E '^pty$'`: 28/28 pass.
 
 ## P2 — Stress, regression and manual coverage
 

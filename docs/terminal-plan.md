@@ -631,9 +631,10 @@ ConPTY requires Windows 10 1809 or newer.
 - Terminate: close the pseudo console, terminate the job, wait for the reader
   and writer threads, then close the process and thread handles after the
   threads stop.
-- The output pipe is UTF-8. Do not run `chcp`; ConPTY already decodes the
-  console API output. Set `TERM`, `COLORTERM`, `TERM_PROGRAM`, `COLUMNS` and
-  `LINES` in the child environment.
+- The input and output pipes are UTF-8. Do not run `chcp`; ConPTY already
+  decodes the console API output and expects UTF-8 input, so single-byte
+  session encodings are not transcoded on the wire on Windows. Set `TERM`,
+  `COLORTERM`, `TERM_PROGRAM`, `COLUMNS` and `LINES` in the child environment.
 - Default shell: `%COMSPEC%` (normally `cmd.exe`). Discover PowerShell only at
   the standard `%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe`
   and `%ProgramFiles%\PowerShell\7\pwsh.exe` paths; do not search `PATH` for a
@@ -3051,9 +3052,9 @@ clean. The Win32 target is cross-built whole with
 and the width rule hold in the Windows build as well. Not run: an X11 runtime
 check of the encoding menu (no X server in this checkout), a real Windows GUI
 run, and ConPTY (`pty.exe` skips under Wine: the API is not functional there).
-On Windows the PTY output is UTF-8 by construction (section 7.3), so a single
-byte encoding there only affects how already decoded text is redrawn, which is
-why the Windows profile default stays UTF-8.
+On Windows the PTY input and output are UTF-8 by construction (section 7.3),
+so `sendText()` passes UTF-8 text unchanged there instead of transcoding to a
+single-byte session encoding; the Windows profile default stays UTF-8.
 
 Still missing from R20: a grapheme the set cannot express is reported once per
 event, not once per character, and the status line of a lossy paste can be

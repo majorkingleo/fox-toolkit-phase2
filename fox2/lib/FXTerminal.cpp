@@ -1312,9 +1312,17 @@ FXbool FXTerminal::sendText(const FXString& text){
   FXbool lossy=false;
   FXString bytes;
   if(!priv) return false;
+#if defined(WIN32)
+  // ConPTY's input pipe is UTF-8 by construction; raw single-byte text sent to
+  // it is decoded as UTF-8 and invalid bytes turn into U+FFFD.
+  (void)lossy;
+  (void)bytes;
+  return send(text);
+#else
   bytes=priv->charset.encode(text,lossy);
   if(lossy && priv->notify) priv->notify->tryHandle(this,FXSEL(SEL_CHANGED,ID_ENCODING_LOSS),nullptr);
   return send(bytes);
+#endif
   }
 
 

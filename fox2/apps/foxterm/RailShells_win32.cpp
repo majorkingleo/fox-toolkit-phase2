@@ -27,6 +27,25 @@ static FXbool shellFileExists(const FXString& path){
   }
 
 
+static FXbool directoryHasFiles(const FXString& path){
+  WIN32_FIND_DATAA data;
+  HANDLE find;
+  FXbool found=false;
+  if(path.empty()) return false;
+  find=FindFirstFileA((path+"\\*").text(),&data);
+  if(find==INVALID_HANDLE_VALUE) return false;
+  do{
+    if(strcmp(data.cFileName,".")!=0 && strcmp(data.cFileName,"..")!=0 && !(data.dwFileAttributes&FILE_ATTRIBUTE_DIRECTORY)){
+      found=true;
+      break;
+      }
+    }
+  while(FindNextFileA(find,&data));
+  FindClose(find);
+  return found;
+  }
+
+
 static FXString shellQuote(const FXString& path){
   if(path.find(' ')<0 && path.find('\t')<0) return path;
   return "\""+path+"\"";
@@ -42,7 +61,7 @@ struct ShellCandidate {
 
 static void addShellCommand(std::vector<ShellCandidate>& out,const FXString& label,const FXString& exe,const FXString& args){
   if(!shellFileExists(exe)) return;
-  FXString key=exe;
+  FXString key=exe+"\n"+args;
   key.lower();
   for(size_t i=0; i<out.size(); i++){
     if(out[i].key==key) return;
@@ -177,23 +196,59 @@ static void scanCygwin(std::vector<ShellCandidate>& shells){
   }
 
 
-static void scanMsys2(std::vector<ShellCandidate>& shells){
-  const FXchar* env=getenv("MSYS2_ROOT");
-  if(env && *env){
-    addShellCandidate(shells,"MSYS2",FXString(env)+"\\usr\\bin\\bash.exe");
+static void scanMsys2Root(std::vector<ShellCandidate>& shells,const FXString& root){
+  struct MsysVariant {
+    const FXchar *label;
+    const FXchar *dir;
+    const FXchar *flag;
+    };
+  static const MsysVariant variants[]={
+    {"MSYS2",          "",          "msys"},
+    {"MSYS2 MINGW64",  "\\mingw64",  "mingw64"},
+    {"MSYS2 MINGW32",  "\\mingw32",  "mingw32"},
+    {"MSYS2 UCRT64",   "\\ucrt64",   "ucrt64"},
+    {"MSYS2 CLANG64",  "\\clang64",  "clang64"},
+    {"MSYS2 CLANGARM64","\\clangarm64","clangarm64"}
+    };
+  FXString base=root;
+  FXString bash;
+  FXString launcher;
+  while(!base.empty() && (base[base.length()-1]=='\\' || base[base.length()-1]=='/')) base.trunc(base.length()-1);
+  if(base.empty()) return;
+  bash=base+"\\usr\\bin\\bash.exe";
+  if(!shellFileExists(bash)) return;
+  launcher=base+"\\msys2_shell.cmd";
+  if(!shellFileExists(launcher)) launcher=base+"\\msys2_shell.bat";
+  if(!shellFileExists(launcher)){
+    addShellCandidate(shells,variants[0].label,bash);
+    return;
     }
+  for(FXuint i=0; i<ARRAYNUMBER(variants); i++){
+    if(variants[i].dir[0]){
+      if(!directoryHasFiles(base+variants[i].dir+"\\bin")) continue;
+      }
+    addShellCommand(shells,variants[i].label,launcher,FXString("-defterm -here -no-start -")+variants[i].flag);
+    }
+  }
+
+
+static void scanMsys2(std::vector<ShellCandidate>& shells){
+  std::vector<FXString> roots;
+  const FXchar* rootenv=getenv("MSYS2_ROOT");
+  if(rootenv && *rootenv) roots.push_back(rootenv);
   FXchar drives[512];
   if(GetLogicalDriveStringsA(sizeof(drives)-1,drives)>0){
     const FXchar* drive=drives;
     while(*drive){
       if(GetDriveTypeA(drive)==DRIVE_FIXED){
-        addShellCandidate(shells,"MSYS2",FXString(drive)+"msys64\\usr\\bin\\bash.exe");
-        addShellCandidate(shells,"MSYS2",FXString(drive)+"msys32\\usr\\bin\\bash.exe");
-        addShellCandidate(shells,"MSYS2",FXString(drive)+"msys2\\usr\\bin\\bash.exe");
+        roots.push_back(FXString(drive)+"msys64");
+        roots.push_back(FXString(drive)+"msys32");
+        roots.push_back(FXString(drive)+"msys2");
         }
       drive+=strlen(drive)+1;
       }
     }
+  for(size_t i=0; i<roots.size(); i++) scanMsys2Root(shells,roots[i]);
   }
 
 

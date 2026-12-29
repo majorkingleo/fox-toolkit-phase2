@@ -243,7 +243,18 @@ static DWORD WINAPI writerThread(LPVOID data){
     chunk.swap(priv->input);
     LeaveCriticalSection(&priv->lock);
     if(!chunk.empty()){
-      if(!WriteFile(priv->inputwrite,chunk.data(),(DWORD)chunk.size(),&written,nullptr) || written!=chunk.size()){
+      const char *data=chunk.data();
+      size_t remaining=chunk.size();
+      FXbool failed=false;
+      while(remaining>0){
+        if(!WriteFile(priv->inputwrite,data,(DWORD)remaining,&written,nullptr) || written==0){
+          failed=true;
+          break;
+          }
+        data+=written;
+        remaining-=written;
+        }
+      if(failed){
         EnterCriticalSection(&priv->lock);
         priv->stop=true;
         SetEvent(priv->wake);
@@ -716,7 +727,7 @@ FXival FXPty::read(FXchar* buffer,FXival size){
 FXival FXPty::write(const FXchar* buffer,FXival size){
   if(!buffer || size<=0) return -1;
   EnterCriticalSection(&priv->lock);
-  if(priv->stop || !priv->process || priv->input.size()+(size_t)size>1024*1024){
+  if(priv->stop || !priv->process || priv->input.size()+(size_t)size>16*1024*1024){
     LeaveCriticalSection(&priv->lock);
     return -1;
     }
