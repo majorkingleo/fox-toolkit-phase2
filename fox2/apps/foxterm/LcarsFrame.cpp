@@ -199,6 +199,8 @@ FXFont* LcarsFrame::makeAntonio(FXint num,FXint den,FXuint weight,FXint angle){
   desc.weight=(FXushort)weight;
   desc.flags=(desc.flags&~(FXFont::Mono|FXFont::Cell|FXFont::Fixed))|FXFont::Swiss|FXFont::Scalable;
   FXFont *font=new FXFont(getApp(),desc);
+  // Realize the face for the monitor this window is on, not the system DPI
+  font->setResolution(base->getResolution());
   if(angle) font->setAngle(angle);
   try{
     font->create();

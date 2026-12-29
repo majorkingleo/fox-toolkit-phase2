@@ -640,9 +640,10 @@ static void updateMetrics(FXTerminalPrivate *p){
   }
 
 
-// Padding used when the constructor did not ask for explicit margins
-static FXint defaultPadding(FXApp* app){
-  return FXMAX(6,app->getTheme()->metric(METRIC_PADDING));
+// Padding used when the constructor did not ask for explicit margins; the
+// metric follows the scale of the monitor this view's window is on
+static FXint defaultPadding(FXWindow* window){
+  return FXMAX(6,window->metric(METRIC_PADDING));
   }
 
 
@@ -992,7 +993,7 @@ FXTerminal::FXTerminal(FXComposite *p,FXObject* tgt,FXSelector sel,FXuint opts,F
     priv->marginbottom=pb;
     }
   else{
-    priv->padding=defaultPadding(getApp());
+    priv->padding=defaultPadding(this);
     priv->marginleft=priv->marginright=priv->margintop=priv->marginbottom=priv->padding;
     }
   priv->screen.setScrollTracking(true);
@@ -1809,7 +1810,7 @@ FXFont* FXTerminal::getFont() const {
 void FXTerminal::setPadding(FXint pad){
   if(!priv) return;
   priv->padding=(0<=pad) ? pad : -1;
-  if(pad<0) pad=defaultPadding(getApp());
+  if(pad<0) pad=defaultPadding(this);
   if(priv->marginleft!=pad || priv->marginright!=pad || priv->margintop!=pad || priv->marginbottom!=pad){
     priv->marginleft=priv->marginright=priv->margintop=priv->marginbottom=pad;
     recalc();
@@ -2133,7 +2134,7 @@ void FXTerminal::applyTheme(FXTheme* theme){
   if(getComposeContext()) getComposeContext()->setFont(priv->font);
   updateMetrics(priv);
   if(0<=priv->padding){
-    priv->padding=defaultPadding(getApp());
+    priv->padding=defaultPadding(this);
     priv->marginleft=priv->marginright=priv->margintop=priv->marginbottom=priv->padding;
     }
   if(!priv->customselection){

@@ -168,10 +168,27 @@ the driver and re-run before treating the blocked cases as product bugs.
   `cmd /c exit 42` with `closeonexit=false` keeps the tab and shows
   `[exited]` in the title/status.
   inheritance, and exit-code reporting.
-- [ ] **DPI and multi-monitor scaling** (`DS-01`–`DS-06`, `WM-06`,
-  `BUG-004`). (Postponed; current test host has a single monitor.)
+- [x] **DPI and multi-monitor scaling** (`DS-01`–`DS-06`, `WM-06`,
+  `BUG-004`).
   Test 100%, 150% and 200% DPI and moving between mixed-DPI monitors,
   especially LCARS rails, Antonio/Share Tech Mono fonts and footer clock.
+  Verified on Win32 with two real monitors at 100% (2560x1440) and 125%
+  (1920x1200) using `scripts/gate-win32-foxterm-scale.sh`: moving the LCARS
+  window low→high→low updates native/Fox DPI (96/120), display scale
+  (1.0/1.25), window size, terminal cell pitch and height, padding
+  (`max(6, METRIC_PADDING*scale)`), grid columns/rows, tab strip height, LCARS
+  header/footer/rail metrics, Antonio title/label/rail font pixel sizes and
+  the footer clock's label font, and a real mouse click on `+` opens a tab on
+  both monitors. Detaching a tab keeps the same `FXTerminal` and running
+  child; the detached window follows the monitor scale on its own and
+  round-trips, while the source window keeps its metrics. The normal skin also
+  scales its terminal font, cell pitch and padding. The check found and fixed
+  two defects: `FXTerminal` padding used the app-wide theme scale instead of
+  the window metric (normal skin on the 100% monitor was 8 px instead of 6),
+  and the LCARS Antonio fonts did not set their resolution from the
+  per-monitor UI role font (the title was 41 px at both 96 and 120 before).
+  150%/200% real monitors were not available on this host; the existing
+  `tests/dpi` simulated transition and manual 200% check cover those paths.
 - [x] **MinGW threading and runtime** (`MR-01`–`MR-05`, `ST-09`,
   `BUG-005`).
   Verify runtime DLL version consistency, multi-tab/multi-threaded child

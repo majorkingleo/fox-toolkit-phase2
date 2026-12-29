@@ -221,7 +221,10 @@ text as well.
   which keeps font overrides across a DPI change.
 - Padding: `FXFrame` remembers which pads were `DEFAULT_PAD` and recomputes
   them from `FXWindow::metric(METRIC_PADDING)` when the theme or the window DPI
-  is applied. Explicit pads are never touched.
+  is applied. Explicit pads are never touched. `FXTerminal` padding also uses
+  `window->metric(METRIC_PADDING)` (minimum 6 px) rather than the app-wide
+  theme scale, and the FoxTerm LCARS Antonio title/label/rail fonts take their
+  resolution from the per-monitor `FONT_UI` role font.
 - Chrome: `FXButtonState::scale` and `FXStyle::drawFocusRing(...,scale)` draw
   borders, corner radius and focus ring at the window scale.
 - Widgets holding the normal font (`FXText`, `FXTextField`, `FXList`,
@@ -295,9 +298,9 @@ is wired in (`docs/wayland-plan.md`).
 | 150% theme scale (manual) | verified (`[display] scale=150`) |
 | 200% theme scale (manual) | verified (`dpi-200.png`) |
 | Pointer hit testing at 100% and 150% | verified (`dpi-clicks*.png`) |
-| 150% / 200% real monitor | not yet run (this machine is 96 DPI) |
-| Per-monitor font realization | implemented per window (step 5), exercised by `tests/dpi simulate` |
-| Mixed-DPI monitor move | simulated: only the notified window changes; real monitors not measured |
+| 150% / 200% real monitor | still not run (test host offers 100% and 125%) |
+| Per-monitor font realization | implemented per window (step 5), exercised by `tests/dpi simulate` and the real 100%/125% FoxTerm check |
+| Mixed-DPI monitor move | verified on real 96/120 DPI monitors with `scripts/gate-win32-foxterm-scale.sh`: a FoxTerm window and a detached tab change only their own scale, fonts, metrics and hit targets |
 | X11 build unaffected | unchanged code paths |
 | Demo session log | verified (`dpi.exe simulate` and an interactive move/resize session) |
 | FXTRACE captured to file | verified with `--enable-foxtrace` and `2>trace.log` (667 lines) |
