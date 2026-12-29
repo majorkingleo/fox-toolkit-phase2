@@ -28,13 +28,13 @@ if ([string]::IsNullOrWhiteSpace($Identity)) {
   $Identity = $env:FOXTERM_MSIX_IDENTITY
 }
 if ([string]::IsNullOrWhiteSpace($Identity)) {
-  $Identity = "MartinOberzalek.FoxTermLCARS"
+  $Identity = "MartinOberzalek.FOXTermLCARS"
 }
 if ([string]::IsNullOrWhiteSpace($Publisher)) {
   $Publisher = $env:FOXTERM_MSIX_PUBLISHER
 }
 if ([string]::IsNullOrWhiteSpace($Publisher)) {
-  $Publisher = "CN=Martin Oberzalek"
+  $Publisher = "CN=53CADE00-B6BD-4507-A608-B3AA3D3853D7"
 }
 
 function Convert-MsixVersion {

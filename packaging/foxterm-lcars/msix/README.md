@@ -16,9 +16,15 @@ The generated package is written to `dist/foxterm-lcars-<version>-x64.msix`.
 
 The MSIX identity defaults to:
 
-- Identity Name: `MartinOberzalek.FoxTermLCARS`
-- Publisher: `CN=Martin Oberzalek`
+- Identity Name: `MartinOberzalek.FOXTermLCARS`
+- Publisher: `CN=53CADE00-B6BD-4507-A608-B3AA3D3853D7`
 - Publisher Display Name: `Martin Oberzalek`
+- Package Family Name: `MartinOberzalek.FOXTermLCARS_t8csbb7q1jm6t`
+
+The identity name and publisher match the app reserved in Microsoft Partner
+Center. The package family name is derived from those two values; if Partner
+Center reports a different expected family name, update both defaults here and
+in `build-msix.ps1`.
 
 If Partner Center assigns a different identity name or publisher distinguished
 name, set these repository variables or pass the corresponding script
