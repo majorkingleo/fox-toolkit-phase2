@@ -554,22 +554,70 @@ FXString LcarsFrame::railCaption(FXint slot) const {
   }
 
 
+// Star Trek stardate: 1000 units per year, 00000.0 at 1948-01-01 00:00
+// local time, rounded to one decimal place so contemporary dates stay positive
+static FXString formatStardate(const struct tm& local){
+  FXint year=local.tm_year+1900;
+  FXbool leap=((year%4)==0 && (year%100)!=0) || (year%400)==0;
+  FXint days=leap ? 366 : 365;
+  FXint yday=FXCLAMP(0,local.tm_yday,days-1);
+  FXlong seconds=(FXlong)yday*86400LL+local.tm_hour*3600LL+local.tm_min*60LL+local.tm_sec;
+  FXlong yearseconds=(FXlong)days*86400LL;
+  FXlong tenths=(FXlong)(year-1948)*10000LL+(seconds*10000LL+yearseconds/2)/yearseconds;
+  const FXchar* sign="";
+  if(tenths<0){ sign="-"; tenths=-tenths; }
+  FXString result;
+  result.format("%s%ld.%ld",sign,(long)(tenths/10),(long)(tenths%10));
+  return result;
+  }
+
+
+// Expand the custom %Q stardate token before passing the format to strftime
+static FXString expandRailFormat(const FXString& format,const struct tm& local){
+  FXString expanded;
+  FXint n=format.length();
+  for(FXint i=0; i<n; i++){
+    if(format[i]=='%' && i+1<n){
+      if(format[i+1]=='%'){
+        expanded+="%%";
+        i++;
+        continue;
+        }
+      if(format[i+1]=='Q'){
+        expanded+=formatStardate(local);
+        i++;
+        continue;
+        }
+      }
+    expanded+=format[i];
+    }
+  return expanded;
+  }
+
+
+// Format one rail clock entry at the given local time
+static FXString formatRailTime(const LcarsRailEntry& entry,const struct tm& local){
+  FXString format=entry.format.empty() ? FXString("%c") : entry.format;
+  format=expandRailFormat(format,local);
+  FXchar buffer[128];
+  FXString text;
+  if(strftime(buffer,sizeof(buffer),format.text(),&local)>0) text=buffer;
+  return text;
+  }
+
+
 // Refresh the cached clock texts; returns true when one changed
 FXbool LcarsFrame::updateClocks(){
   FXbool changed=false;
   FXint oldwidth=lcars ? leftRailWidth() : 0;
   time_t now=time(nullptr);
+  struct tm nowlocal=*localtime(&now);
   for(FXint i=0; i<LCARS_RAIL_TOTAL_SLOTS; i++){
     if(railEntries[i].type==LCARS_RAIL_CLOCK){
-      FXchar buffer[128];
-      FXString text;
-      const FXchar* format=railEntries[i].format.empty() ? "%c" : railEntries[i].format.text();
-      struct tm local=*localtime(&now);
-      if(strftime(buffer,sizeof(buffer),format,&local)>0) text=buffer;
+      FXString text=formatRailTime(railEntries[i],nowlocal);
       if(text!=railText[i]){ railText[i]=text; changed=true; }
       }
     else if(railEntries[i].type==LCARS_RAIL_FOOTER){
-      FXchar buffer[128];
       FXString text;
       // A transient status message takes precedence over the history time
       if(!footerStatus.empty()){
@@ -577,9 +625,8 @@ FXbool LcarsFrame::updateClocks(){
         }
       else if(historyTime>0){
         time_t when=(time_t)(historyTime/1000000000LL);
-        const FXchar* format=railEntries[i].format.empty() ? "%c" : railEntries[i].format.text();
         struct tm local=*localtime(&when);
-        if(strftime(buffer,sizeof(buffer),format,&local)>0) text=buffer;
+        text=formatRailTime(railEntries[i],local);
         }
       if(text!=railText[i]){ railText[i]=text; changed=true; }
       }

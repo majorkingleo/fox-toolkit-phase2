@@ -2691,7 +2691,7 @@ long TerminalWindow::onCmdRailConfigure(FXObject*,FXSelector,void*){
   FXButton *helpbutton=new FXButton(row,"?\tClock format help",nullptr,this,ID_RAIL_FORMAT_HELP,FXuint(FRAME_RAISED)|FXuint(FRAME_THICK)|FXuint(LAYOUT_FILL_Y)|FXuint(LAYOUT_FIX_WIDTH),0,0,26,0);
   typetarget.helpbutton=helpbutton;
   typetarget.updateFields();
-  new FXLabel(body,"A command entry opens a new tab and runs the command through the shell\nof the active profile.  A clock uses strftime codes, e.g. %H:%M:%S or %a %d.%m.\nTab count and profile show the live figure of the window.",nullptr,FXuint(LAYOUT_FILL_X)|FXuint(JUSTIFY_LEFT));
+  new FXLabel(body,"A command entry opens a new tab and runs the command through the shell\nof the active profile.  A clock uses strftime codes plus %Q for a stardate,\ne.g. %H:%M:%S, %a %d.%m. or STARDATE %Q.\nTab count and profile show the live figure of the window.",nullptr,FXuint(LAYOUT_FILL_X)|FXuint(JUSTIFY_LEFT));
   FXHorizontalFrame *buttons=new FXHorizontalFrame(body,FXuint(LAYOUT_FILL_X)|FXuint(PACK_UNIFORM_WIDTH));
   new FXButton(buttons,"&OK",nullptr,&dialog,FXDialogBox::ID_ACCEPT,FXuint(BUTTON_INITIAL)|FXuint(BUTTON_DEFAULT)|FXuint(FRAME_RAISED)|FXuint(FRAME_THICK)|FXuint(LAYOUT_RIGHT));
   new FXButton(buttons,"&Cancel",nullptr,&dialog,FXDialogBox::ID_CANCEL,FXuint(BUTTON_DEFAULT)|FXuint(FRAME_RAISED)|FXuint(FRAME_THICK)|FXuint(LAYOUT_RIGHT));
@@ -2719,13 +2719,15 @@ static void setupClockFormatHelp(FXDialogBox& dialog){
   static const FXchar helptext[]=
     "Clock format\n"
     "\n"
-    "Clock entries are formatted with the C library strftime() function.\n"
+    "Clock entries are formatted with the C library strftime() function,\n"
+    "plus %Q for a Star Trek stardate.\n"
     "Literal text is copied unchanged; conversion specifiers start with %.\n"
     "\n"
     "Examples:\n"
     "  %H:%M:%S            14:05:09\n"
     "  %a %d.%m.%Y         Sun 27.04.2020\n"
     "  %Y-%m-%d %H:%M:%S   2020-04-27 14:05:09\n"
+    "  STARDATE %Q         STARDATE 41153.7\n"
     "\n"
     "Date:\n"
     "  %Y  year with century           %y  year without century (00-99)\n"
@@ -2756,6 +2758,7 @@ static void setupClockFormatHelp(FXDialogBox& dialog){
     "  %Z  timezone name\n"
     "\n"
     "Special:\n"
+    "  %Q  stardate (1000 units/year, 1948-01-01 = 00000.0, one decimal)\n"
     "  %%  literal %                   %n  newline\n"
     "  %t  tab\n";
   FXVerticalFrame *body=new FXVerticalFrame(&dialog,FXuint(LAYOUT_FILL_X)|FXuint(LAYOUT_FILL_Y),0,0,0,0,8,8,8,8,6,6);

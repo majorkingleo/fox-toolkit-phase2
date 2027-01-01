@@ -159,7 +159,9 @@ configurable. A right click on a block opens a popup with \fBConfigure...\fR
 and \fBClear\fR. A block is a \fBLabel\fR (decoration only), a \fBCommand\fR
 (a click opens a new tab of the active profile that runs the command through
 the profile shell), a \fBClock\fR (shows the current time, formatted with
-strftime codes such as \fB%H:%M\fR), or a live \fBTab count\fR or
+strftime codes such as \fB%H:%M\fR, plus \fB%Q\fR for a Star Trek stardate
+using 1000 units per year from 1948-01-01 00:00 local time with one decimal,
+e.g. \fBSTARDATE %Q\fR), or a live \fBTab count\fR or
 \fBProfile\fR figure. The entries are shared by all windows and stored in
 \fB[LCARS_RAIL]\fR as \fBtype\fIN\fR, \fBlabel\fIN\fR, \fBcommand\fIN\fR and
 \fBformat\fIN\fR; slots 0 to 8 are the left rail and slots 9 to 13 the bottom
@@ -168,7 +170,8 @@ a \fBFooter\fR widget in the third block. The Footer widget shows transient
 status messages such as the skin, theme and font size; otherwise it is blank at
 the live terminal bottom, and while the active terminal is scrolled back it
 shows the date and time of the visible history row. An empty Footer format uses
-the locale date and time format (strftime \fB%c\fR). The normal skin shows
+the locale date and time format (strftime \fB%c\fR); \fB%Q\fR is available
+there as well. The normal skin shows
 status messages and the same timestamp in its bottom status line.
 .PP
 In LCARS mode on Wayland the top level window is borderless and asks the
