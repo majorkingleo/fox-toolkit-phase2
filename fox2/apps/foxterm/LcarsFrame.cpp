@@ -12,6 +12,7 @@
 ********************************************************************************/
 #include "fx.h"
 #include <time.h>
+#include <map>
 #include <vector>
 #include "LcarsFrame.h"
 #include "TerminalTabBar.h"
@@ -85,51 +86,54 @@ LcarsFrame::LcarsFrame(FXComposite* p,FXuint opts,FXint x,FXint y,FXint w,FXint 
   }
 
 
+namespace {
+
+// Build one table entry; the fields left out stay empty
+LcarsRailEntry makeRailEntry(FXint type,const FXchar* label=nullptr,const FXchar* command=nullptr,const FXchar* format=nullptr){
+  LcarsRailEntry entry;
+  entry.type=type;
+  if(label) entry.label=label;
+  if(command) entry.command=command;
+  if(format) entry.format=format;
+  return entry;
+  }
+
+
+// Default rail entries keyed by slot, built once.  Slots that are missing from
+// the table stay blank labels the shell scan can fill
+const std::map<FXint,LcarsRailEntry>& getDefaultRailTable(){
+  static std::map<FXint,LcarsRailEntry> table;
+  if(table.empty()){
+    // Mandatory top-left corner of the header; rescans the shells and resets
+    // the left rail buttons to them
+    table[LCARS_RAIL_HEADER_SLOT]=makeRailEntry(LCARS_RAIL_RESET);
+    // Right rail block below the profile and menu buttons
+    table[LCARS_RAIL_RIGHT_SLOT]=makeRailEntry(LCARS_RAIL_LABEL,"SUBSYSTEM");
+    // Left rail slot 0 launches a system monitor
+#if !defined(WIN32)
+    table[0]=makeRailEntry(LCARS_RAIL_COMMAND,"SYS STAT","top");
+#endif
+    // Bottom rail: caption, stardate and plain time, footer widgets
+    table[LCARS_RAIL_SLOTS+0]=makeRailEntry(LCARS_RAIL_LABEL,"LCARS // FOXTERM");
+    table[LCARS_RAIL_SLOTS+1]=makeRailEntry(LCARS_RAIL_CLOCK,"DATE",nullptr,"STARDATE %Q");
+    table[LCARS_RAIL_SLOTS+2]=makeRailEntry(LCARS_RAIL_CLOCK,"DATE");
+    table[LCARS_RAIL_SLOTS+3]=makeRailEntry(LCARS_RAIL_FOOTER);
+    //table[LCARS_RAIL_SLOTS+4]=makeRailEntry(LCARS_RAIL_FOOTER,"FOOTER");
+    }
+  return table;
+  }
+
+}
+
+
 // Default rails: decorative captions and clocks on the left, live figures and
 // access captions on the bottom
 void LcarsFrame::defaultRailEntry(FXint slot,LcarsRailEntry& entry){
-  static const FXchar* bottomlabels[LCARS_BOTTOM_SLOTS]={
-    "LCARS // FOXTERM","DATE","","","FOOTER" };
   entry=LcarsRailEntry();
   if(slot<0 || slot>=LCARS_RAIL_TOTAL_SLOTS) return;
-  if(slot==LCARS_RAIL_HEADER_SLOT){
-    // Mandatory top-left corner of the header; rescans the shells and resets
-    // the left rail buttons to them
-    entry.type=LCARS_RAIL_RESET;
-    entry.label=FXString::null;
-    return;
-    }
-  if(slot==LCARS_RAIL_RIGHT_SLOT){
-    // Right rail block below the profile and menu buttons
-    entry.type=LCARS_RAIL_LABEL;
-    entry.label="SUBSYSTEM";
-    return;
-    }
-  if(slot<LCARS_RAIL_SLOTS){
-    // Left rail slots are blank by default; the shell scan fills them
-    entry.type=LCARS_RAIL_LABEL;
-    entry.label=FXString::null;
-#ifndef WIN32
-    if(slot==0){
-      entry.type=LCARS_RAIL_COMMAND;
-      entry.label="SYS STAT";
-      entry.command="top";
-      }
-#endif
-    return;
-    }
-  FXint b=slot-LCARS_RAIL_SLOTS;
-  entry.label=bottomlabels[b];
-  if(b==1){
-    // Date and time next to the left caption, in the locale format
-    entry.type=LCARS_RAIL_CLOCK;
-    entry.format=FXString::null;
-    }
-  else if(b==2 || b==LCARS_BOTTOM_SLOTS-1){
-    // Footer widget: shows history time when scrolled, else label
-    entry.type=LCARS_RAIL_FOOTER;
-    entry.format=FXString::null;
-    }
+  const std::map<FXint,LcarsRailEntry>& table=getDefaultRailTable();
+  std::map<FXint,LcarsRailEntry>::const_iterator it=table.find(slot);
+  if(it!=table.end()) entry=it->second;
   }
 
 
